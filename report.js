@@ -36,7 +36,7 @@ async function makePdf(cases, profile, from, to) {
   y = table({ startY: y + 2, theme: 'plain', columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } }, styles: { fontSize: 10, cellPadding: 1.2, textColor: 20 }, body: [
     ['Name', profile.name], ['Level', LEVELS[profile.level]], ['Hospital', profile.hospital],
     ['Period', `${nice(from || list[0].date)} to ${nice(to || list.at(-1).date)}`],
-    ['Entries', `${procs.length} procedures, ${clerked.length} patients clerked and presented`]].map((r) => r.map(T)) });
+    ['Entries', `${procs.length} procedures, ${clerked.length} clerkships`]].map((r) => r.map(T)) });
 
   if (procs.length) {
     y = say('Totals by procedure', room(y + 10, 40), 13, 'bold');
@@ -59,7 +59,7 @@ async function makePdf(cases, profile, from, to) {
       body: procs.map((c) => [nice(c.date), who(c), `${c.dx}\nIndication: ${c.ind}`, `${c.proc}\n${c.size}, ${c.urgency.toLowerCase()}. ${c.setting}, ${c.hospital}`, `${c.role} ${ROLES[c.role - 1][0]}`, c.sup].map(T)) });
   }
   if (clerked.length) {
-    y = say('Patients clerked and presented', room(y + 10, 40), 13, 'bold');
+    y = say('Clerkships', room(y + 10, 40), 13, 'bold');
     y = table({ startY: y, head: [['Date', 'Patient', 'Diagnosis', 'Setting', 'Supervisor']], columnStyles: { 0: { cellWidth: 21 }, 1: { cellWidth: 25 } },
       body: clerked.map((c) => [nice(c.date), who(c), c.dx, `${c.setting}, ${c.hospital}`, c.sup].map(T)) });
   }

@@ -72,7 +72,7 @@ const views = {
     const f = form, op = f.kind === 'procedure';
     const sups = [...new Set(sorted().map((c) => c.sup).filter(Boolean))].slice(0, 30);
     return `<h2>${f.id ? 'Edit case' : 'Log a case'}</h2><form id="case" novalidate>
-    ${group('kind', 'What are you logging?', chips('kind', [['procedure', 'Procedure'], ['clerked', 'Patient clerked and presented']], f.kind))}
+    ${group('kind', 'What are you logging?', chips('kind', [['clerked', 'Clerkship'], ['procedure', 'Procedure']], f.kind))}
     ${op ? `<div class="f" data-f="proc"><label for="proc">Procedure</label><button type="button" class="pick" id="proc">${f.proc ? esc(f.proc) : 'Choose a procedure'}</button></div>
     ${group('role', 'Your role', chips('role', ROLES.map((r, i) => [i + 1, `${i + 1}. ${r[1]}`]), f.role, 'chips roles'))}` : ''}
     ${text('dx', 'Diagnosis', f.dx, `maxlength="200" aria-describedby="priv"`)}
@@ -94,7 +94,7 @@ const views = {
     if (!c) return views.cases();
     const rows = [['Date', nice(c.date)], c.kind === 'procedure' && ['Role', `${c.role}. ${ROLES[c.role - 1][1]}`], ['Diagnosis', c.dx], ['Indication', c.ind], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`],
       c.kind === 'procedure' && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Setting', c.setting], ['Hospital', c.hospital], ['Rotation', c.rotation], ['Supervisor', c.sup], ['Notes', c.notes]].filter((r) => r && r[1]);
-    return `<button class="link" data-go="cases">Back to cases</button><h2>${esc(c.kind === 'procedure' ? c.proc : 'Patient clerked and presented')}</h2>
+    return `<button class="link" data-go="cases">Back to cases</button><h2>${esc(c.kind === 'procedure' ? c.proc : 'Clerkship')}</h2>
       <dl>${rows.map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
       <div class="row"><button class="main" data-edit="${esc(c.id)}">Edit</button><button data-copy="${esc(c.id)}">Log another for this patient</button><button class="danger" data-del="${esc(c.id)}">Delete</button></div>`;
   },
@@ -114,7 +114,7 @@ const views = {
       need = `<h2>Required numbers: ${met} of ${ns.length} complete</h2><p class="small mute">From Tanzania's 2018 internship regulations. Assisting counts from level 2. Everything else counts from level 3.</p>
         ${[...new Set(ns.map((n) => n.group))].map((g) => `<h3>${g}</h3>${ns.filter((n) => n.group === g).map((n) => `<div class="bar"><span>${n.name}</span><b>${n.done} of ${n.need}${n.done >= n.need ? ', done' : ''}</b><i><u style="width:${Math.min(100, n.done / n.need * 100)}%"></u></i></div>`).join('')}`).join('')}`;
     }
-    return `<p class="big">${ops.length}</p><p>${ops.length === 1 ? 'procedure' : 'procedures'} logged, and ${cases.length - ops.length} ${cases.length - ops.length === 1 ? 'patient' : 'patients'} clerked and presented</p>
+    return `<p class="big">${ops.length}</p><p>${ops.length === 1 ? 'procedure' : 'procedures'} logged, and ${cases.length - ops.length} ${cases.length - ops.length === 1 ? 'clerkship' : 'clerkships'}</p>
       <h2>Entries per month</h2><div class="months">${months.map((m) => `<div title="${m.m} ${m.key.slice(0, 4)}: ${m.n}">${m.n || ''}<u style="height:${m.n / top * 82}%"></u></div>`).join('')}</div>
       <div class="mlab">${months.map((m) => `<span>${m.m[0]}<span hidden>${m.m.slice(1)}</span></span>`).join('')}</div><p class="small mute">${months[0].m} ${months[0].key.slice(0, 4)} to ${months[11].m} ${months[11].key.slice(0, 4)}</p>
       ${ops.length ? `<h2>Procedures by your role</h2>${bars(ROLES.map((r, i) => [`${i + 1}. ${r[1]}`, ops.filter((c) => c.role === i + 1).length, `--l${i + 1}`]))}
@@ -141,7 +141,7 @@ function caseList() {
   const q = search.trim().toLowerCase();
   const hit = sorted().filter((c) => !q || [c.proc, c.dx, c.sup, c.group, c.hospital, c.rotation, c.notes, nice(c.date)].join(' ').toLowerCase().includes(q));
   if (!hit.length) return '<p>No cases match that search.</p>';
-  return `<p class="mute">${hit.length} ${hit.length === 1 ? 'case' : 'cases'}</p>` + hit.slice(0, shown).map((c) => `<button class="case" data-open="${esc(c.id)}"><b>${esc(c.kind === 'procedure' ? c.proc : 'Clerked: ' + c.dx)}</b>${c.kind === 'procedure' ? esc(c.dx) : ''}<span class="mute">${nice(c.date)}, ${c.kind === 'procedure' ? ROLES[c.role - 1][0].toLowerCase() : esc(c.setting.toLowerCase())}</span></button>`).join('')
+  return `<p class="mute">${hit.length} ${hit.length === 1 ? 'case' : 'cases'}</p>` + hit.slice(0, shown).map((c) => `<button class="case" data-open="${esc(c.id)}"><b>${esc(c.kind === 'procedure' ? c.proc : 'Clerkship: ' + c.dx)}</b>${c.kind === 'procedure' ? esc(c.dx) : ''}<span class="mute">${nice(c.date)}, ${c.kind === 'procedure' ? ROLES[c.role - 1][0].toLowerCase() : esc(c.setting.toLowerCase())}</span></button>`).join('')
     + (hit.length > shown ? '<p></p><button data-do="more">Show more</button>' : '');
 }
 const backupDue = () => { const real = cases.filter((c) => !c.example); return real.length >= 5 && real.some((c) => c.made > (lastBackup || 0)) && Date.now() - (lastBackup || 0) > 7 * 864e5; };
