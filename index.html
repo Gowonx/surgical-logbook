@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Surgical logbook</title>
+<meta name="claude:search" content="A phone-friendly surgical logbook app for interns and for orthopaedic and neurosurgery residents. People log procedures and clerked patients, see progress charts, and export a PDF with space for a supervisor's signature. Entries stay on the device. White and deep teal, with a bottom tab bar.">
+<meta name="description" content="Log your surgical cases, see your progress and export a PDF. Entries stay on your phone.">
+<meta name="theme-color" content="#0b5058">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1 id="title">Surgical logbook</h1><p id="who"></p></header>
+<main id="main" tabindex="-1"><p class="pad">Opening your logbook…</p></main>
+<nav id="nav" hidden aria-label="Main">
+  <a href="#cases">Cases</a><a href="#log">Log a case</a><a href="#progress">Progress</a><a href="#export">Export</a>
+</nav>
+<dialog id="picker" aria-labelledby="pickTitle"></dialog>
+<div id="toast" role="status"></div>
+<script src="lists.js"></script>
+<script src="store.js"></script>
+<script src="report.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

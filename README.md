@@ -1,2 +1,13 @@
 # surgical-logbook
 digital logbook for medical students, interns or residents, even practitioners
+
+A static, offline web app. Host this folder as it is on any HTTPS host. There is no build step and no server code.
+
+- `lists.js`: procedure lists, required numbers and role levels
+- `app.js`: screens, case form, progress, backup and restore
+- `report.js`: the PDF
+- `store.js`: on-device storage (IndexedDB)
+- `sw.js`: offline copy. Raise `VERSION` with every release, or phones keep the old one.
+- `vendor/`: jsPDF 4.2.1 and jsPDF-AutoTable 5.0.9 (MIT), Atkinson Hyperlegible Next (SIL OFL)
+
+Entries belong to the web address they were made on. Moving the app to another address leaves them behind, unless users restore a backup.
