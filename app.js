@@ -50,7 +50,14 @@ const chips = (name, options, value, cls = 'chips') => `<div class="${cls}">${op
 // A ruled block of rows, like a page of a paper logbook: the label sits left of the margin line, the entry right of it.
 const card = (body, title = '', cls = '') => `${title ? `<h3 class="cap">${title}</h3>` : ''}<div class="card ${cls}">${body}</div>`;
 const field = (name, title, value, more = '') => `<div class="r" data-f="${name}"><label for="${name}">${title}</label><input id="${name}" name="${name}" value="${esc(value)}" autocomplete="off" ${more}></div>`;
-const choice = (name, title, options, value) => `<div class="r tall" data-f="${name}" role="radiogroup" aria-label="${title}"><b class="lab" aria-hidden="true">${title}</b>${chips(name, options, value)}</div>`;
+// Long answers wrap instead of scrolling out of sight.
+const area = (name, title, value, more = '') => `<div class="r" data-f="${name}"><label for="${name}">${title}</label><textarea id="${name}" name="${name}" rows="1" ${more}>${esc(value)}</textarea></div>`;
+// Plain words to tap. The chosen one turns bold.
+const choice = (name, title, options, value) => `<div class="r" data-f="${name}" role="radiogroup" aria-label="${title}"><span class="lab" aria-hidden="true">${title}</span>${chips(name, options, value, 'chips words')}</div>`;
+// Choices that have an order sit on a line of thread, and the chosen one is a stitch.
+const scale = (name, title, options, value, tip = '') => `<div class="scale" data-f="${name}" role="radiogroup" aria-label="${title}"><span class="lab" aria-hidden="true">${title}</span>${chips(name, options, value, 'chips pts').replace('<div', `<div style="--n:${options.length}"`)}${tip}</div>`;
+const SHORT = { 'Direct supervision': 'Direct', 'Indirect supervision': 'Indirect', '65 and over': '65+', 'Outpatient clinic': 'Clinic' };
+const roleTip = (n) => (+n === 3 || +n === 4 ? ROLES[n - 1][1] : '');
 const fact = (title, value) => `<div class="r"><span class="lab">${title}</span><span class="val">${value}</span></div>`;
 const link = (title, value, attr) => `<button class="r" ${attr}><span class="lab">${title}</span>${value ? `<span class="val">${value}</span>` : ''}${icon('next')}</button>`;
 const seg = (label, attr, options, now) => `<div class="seg" role="group" aria-label="${label}">${options.map(([k, t]) => `<button ${attr}="${k}" aria-pressed="${now === k}">${t}</button>`).join('')}</div>`;
@@ -110,21 +117,19 @@ const views = {
   },
 
   log() {
-    const f = form, op = f.kind === 'procedure', favs = f.id ? [] : favourites(4);
-    const sups = [...new Set(sorted().map((c) => c.sup).filter(Boolean))].slice(0, 30);
-    const isFav = (c) => f.proc === c.proc && f.list === c.list && f.group === c.group;
-    return `    <form id="case" novalidate>
-    <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['clerked', 'Clerkship'], ['procedure', 'Procedure']], f.kind, 'chips tabs2')}</div>
-    ${card(`${op ? `<div data-f="proc"><button type="button" class="r" id="proc"><span class="lab">Procedure</span><span class="val">${f.proc ? esc(f.proc) : 'Choose'}</span>${icon('next')}</button>
-      ${favs.length ? `<div class="favs"><span class="mute">Most used</span>${favs.map((c, i) => `<button type="button" class="tog" data-fav="${i}" aria-pressed="${isFav(c)}">${esc(c.proc)}</button>`).join('')}</div>` : ''}</div>` : ''}
-      ${field('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op ? field('ind', 'Indication', f.ind, 'maxlength="200"') : ''}`)}
-    <p class="under" id="priv">${PRIVATE}</p>
-    ${op ? card(choice('role', 'Your role', ROLES.map((r, i) => [i + 1, `${i + 1}. ${r[0]}`]), f.role) + choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) + choice('size', 'Size', ['Major', 'Minor'], f.size), 'Your part') : ''}
-    ${card(choice('age', 'Age', AGES, f.age) + choice('sex', 'Sex', ['Male', 'Female'], f.sex), 'The patient')}
-    ${card(choice('setting', 'Setting', SETTINGS, f.setting) + field('date', 'Date', f.date, `type="date" max="${day()}"`) + field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"') + field('hospital', 'Hospital', f.hospital, 'maxlength="100"') + field('rotation', 'Rotation or firm', f.rotation, 'maxlength="80"'), 'When and where')}
-    <datalist id="sups">${sups.map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
-    ${card(`<div class="r tall" data-f="notes"><label for="notes">Reflection (optional)</label><textarea id="notes" name="notes" maxlength="2000" placeholder="What did you learn? What would you do differently?">${esc(f.notes)}</textarea></div>`)}
-    ${f.id ? '' : '<button type="button" class="link wide" data-do="clearform">Clear form</button>'}
+    const f = form, op = f.kind === 'procedure', brief = (a) => a.map((x) => [x, SHORT[x] || x]);
+    const sups = [...new Set(sorted().map((c) => c.sup).filter(Boolean))].slice(0, 30), placed = f.hospital && f.rotation;
+    return `<form id="case" novalidate>
+    <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['clerked', 'Clerkship'], ['procedure', 'Procedure']], f.kind, 'chips words')}</div>
+    ${card(`${op ? `<div data-f="proc"><button type="button" class="r" id="proc"><span class="lab">Procedure</span><span class="val ${f.proc ? 'set' : ''}">${f.proc ? esc(f.proc) : 'Choose'}</span>${icon('next')}</button></div>` : ''}
+      ${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`, op ? 'The procedure' : 'The case')}
+    ${op ? card(scale('role', 'Role', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) + choice('size', 'Size', ['Major', 'Minor'], f.size), 'Your part') : ''}
+    ${card(scale('age', 'Age', brief(AGES), f.age) + choice('sex', 'Sex', ['Male', 'Female'], f.sex), 'The patient')}
+    ${card(`${choice('setting', 'Setting', brief(['Theatre', 'Casualty', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
+      <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and rotation</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Rotation', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
+    <datalist id="sups">${sups.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+    <details class="think" ${f.notes ? 'open' : ''}><summary>Add a reflection</summary>${area('notes', 'Reflection', f.notes, 'maxlength="2000" placeholder="What did you learn?"')}</details>
+    ${f.id ? '' : '<button type="button" class="link" data-do="clearform">Clear form</button>'}
     <div class="save"><div id="seam" aria-hidden="true"></div><span id="togo" role="status"></span><button class="amber" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button></div></form>`;
   },
 
@@ -282,7 +287,7 @@ function show(focus = true) {
   $('who').innerHTML = !me ? '' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'intern' ? 'Intern' : LISTS[me.level].label + (me.year ? `, year ${me.year}` : '')}</span></button>`;
   $('main').innerHTML = openCase ? views.case(openCase) : views[v]();
-  countLeft();
+  countLeft(); grow();
   if (focus) { scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
@@ -299,6 +304,8 @@ function useProc(c) {
   keepDraft();
   const y = scrollY; show(false); scrollTo(0, y);
 }
+// Text boxes grow with what is typed.
+function grow() { document.querySelectorAll('#case textarea').forEach((t) => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = `${t.scrollHeight}px`; }); }
 function keepDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(() => Store.set('draft', form).catch(() => {}), 250); }
 function dropDraft() { clearTimeout(draftTimer); form = null; return Store.set('draft', null).catch(() => {}); }
 
@@ -312,7 +319,7 @@ function mark(root, errors) {
     first = first || box;
     const d = box.closest('details'); if (d) d.open = true;
   });
-  if (first) { first.scrollIntoView({ block: 'center' }); first.querySelector('input,select,button,textarea')?.focus({ preventScroll: true }); }
+  if (first) { first.scrollIntoView({ block: 'center' }); first.querySelector('input,button,textarea')?.focus({ preventScroll: true }); }
   return !first;
 }
 
@@ -337,7 +344,7 @@ function problems(f) {
 function countLeft() {
   if (!$('togo')) return;
   const n = Object.keys(problems(form)).length;
-  const all = form.kind === 'procedure' ? 12 : 7, done = Math.max(0, all - n);
+  const all = form.kind === 'procedure' ? 9 : 4, done = Math.max(0, all - n);
   $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save';
   $('seam').innerHTML = seam(n && done === all ? all - 1 : done, all);
   $('saveit').classList.toggle('wait', n > 0);
@@ -346,6 +353,7 @@ function countLeft() {
 async function saveCase() {
   const f = form;
   ['dx', 'ind', 'sup', 'hospital', 'rotation', 'notes'].forEach((k) => { f[k] = String(f[k] || '').trim(); });
+  ['dx', 'ind'].forEach((k) => { f[k] = f[k].replace(/\s*\n\s*/g, ' '); });
   if (!f.id && !f.dateSet) f.date = day();
   if (!mark($('case'), problems(f))) return;
   const old = cases.find((c) => c.id === f.id);
@@ -392,7 +400,8 @@ function drawPicker() {
   const own = [...new Set(cases.filter((c) => c.group === 'Other').map((c) => c.proc))];
   const gs = LISTS[pickList].groups.map((g, gi) => [g.name, g.items.map((p, i) => [p.name, `${gi}.${i}`])]).concat([['Your own', own.map((n) => [n, 'own'])]])
     .map(([n, items]) => [n, items.filter((p) => !q || (p[0] + ' ' + n).toLowerCase().includes(q))]).filter((g) => g[1].length);
-  $('popts').innerHTML = gs.map(([n, items]) => card(items.map((p) => `<button class="r" data-pick="${p[1]}" data-name="${esc(p[0])}"><span class="lab">${esc(p[0])}</span>${form.proc === p[0] ? icon('tick') : ''}</button>`).join(''), n)).join('')
+  const favs = q ? [] : favourites(4), row = (attr, name) => `<button class="r" ${attr}><span class="lab">${esc(name)}</span></button>`;
+  $('popts').innerHTML = (favs.length ? card(favs.map((c, i) => row(`data-fav="${i}"`, c.proc)).join(''), 'Your most used') : '') + gs.map(([n, items]) => card(items.map((p) => `<button class="r" data-pick="${p[1]}" data-name="${esc(p[0])}"><span class="lab">${esc(p[0])}</span>${form.proc === p[0] ? icon('tick') : ''}</button>`).join(''), n)).join('')
     + (typed ? card(`<button class="r" data-pick="own" data-name="${esc(typed)}"><span class="lab">Add “${esc(typed)}” as your own</span></button>`, 'Not in the list?') : '');
 }
 function pick(b) {
@@ -502,7 +511,7 @@ document.addEventListener('click', async (e) => {
   else if (d.pick) pick(b);
   else if (d.go) { openCase = null; go(d.go); }
   else if (d.open) { openCase = d.open; go('cases'); }
-  else if (d.fav) { useProc(favourites(4)[d.fav]); document.querySelector(`[data-fav="${d.fav}"]`)?.focus({ preventScroll: true }); }
+  else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); $('proc').focus({ preventScroll: true }); }
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
   else if (d.skill) { filter = { kind: '', spec: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
   else if (d.month) { $('wk').textContent = d.month; document.querySelectorAll('[data-month]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
@@ -518,6 +527,8 @@ document.addEventListener('click', async (e) => {
     toast('Case deleted', 'Undo', async () => { try { await Store.put(c); cases.push(c); show(); } catch (x) { failed(x); } });
   } else if (d.do) actions[d.do](b);
 });
+// Opening a folded part of the form lets its text box take its full height.
+document.addEventListener('toggle', (e) => { if (e.target.open && e.target.closest('#case')) grow(); }, true);
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'case') return saveCase();
@@ -546,6 +557,8 @@ document.addEventListener('input', (e) => {
   form[t.name] = t.name === 'role' ? +t.value : t.value;
   if (t.name === 'date') form.dateSet = true;
   t.closest('[data-f]')?.querySelector('.err')?.remove();
+  if (t.name === 'role') $('roletip').textContent = roleTip(t.value);
+  if (t.tagName === 'TEXTAREA') grow();
   keepDraft(); countLeft();
   if (t.name === 'kind') { show(false); document.querySelector('[name=kind]:checked').focus(); }
 });

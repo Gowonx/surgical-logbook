@@ -44,7 +44,9 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 
 /* Ruled page: labels left of the margin line, entries right of it */
 .card{border-top:1px solid var(--line);margin:0 0 26px}
-.cap{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;margin:28px 0 8px}.cap::before{content:"";width:9px;height:9px;background:var(--amber);transform:rotate(45deg);margin-left:3px}
+.cap{position:relative;font-size:17px;font-weight:750;margin:28px 0 8px}
+.cap::before{content:"";position:absolute;left:-10px;top:.55em;width:6px;height:6px;background:var(--stitch) center/6px no-repeat}
+:root{--stitch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M1 1l4 4m0-4L1 5' stroke='%23f2a81d' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")}
 .r{display:grid;grid-template-columns:var(--margin) minmax(0,1fr) auto;align-items:center;min-height:52px;width:100%;border-bottom:1px solid var(--line);font-weight:450;position:relative;text-align:left}
 .r:not(.tall)::before{content:"";position:absolute;left:var(--margin);top:0;bottom:0;width:1.5px;background:var(--amber)}
 button.r{border-radius:0;background:none;padding:0;border-width:0 0 1px;border-style:solid;border-color:var(--line)}
@@ -56,7 +58,7 @@ button.r{border-radius:0;background:none;padding:0;border-width:0 0 1px;border-s
 .r input:focus-visible{outline-offset:-3px}
 #proc .val{font-weight:650}
 .r.tall{display:block;padding:12px 0 14px}.tall>label,.tall>.lab{display:block;margin-bottom:8px}.r.tall textarea,.r.tall input[type=file]{padding:12px;border:1px solid var(--line);background:var(--soft);border-radius:6px}
-.err{color:var(--iodine);font-weight:600;font-size:14px;margin:0;padding:4px 0 8px;grid-column:1/-1}.tall .err{padding-bottom:0}
+.err{color:var(--iodine);font-weight:600;font-size:14px;margin:0;padding:4px 0 8px;grid-column:1/-1}.r:not(.tall)>.err{grid-column:2/-1;padding:0 0 8px 14px}.tall .err{padding-bottom:0}
 .in{padding:4px 0 18px}p.in{padding-top:12px;margin:0;white-space:pre-line}
 summary{cursor:pointer;font-weight:650;min-height:52px;padding:6px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;border-bottom:1px solid var(--line)}summary::-webkit-details-marker{display:none}summary>span:first-child{flex:1}
 summary::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}[open]>summary::after{transform:rotate(225deg)}
@@ -85,7 +87,6 @@ textarea{min-height:92px;resize:vertical;display:block}
 .seg button,.tabs2 span,.tabs2 input:checked+span{border:0;border-radius:0;background:none;outline:0;color:var(--mute);min-height:48px;padding:6px 4px;font-weight:550}
 .seg button[aria-pressed=true],.tabs2 input:checked+span{color:var(--ink);font-weight:700;box-shadow:inset 0 -4px var(--amber)}
 .sort{margin:14px 0 18px;align-items:center}.sort .link{margin-left:auto}
-.favs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 14px;font-size:15px;border-bottom:1px solid var(--line)}.favs>span{flex:0 0 100%}
 
 /* Tab bar: the bottom hem, with a kanga diamond for logging */
 nav{position:fixed;inset:auto 0 0;z-index:5;display:flex;justify-content:center;background:url(stitch.svg) top/28px 14px repeat-x,var(--teal);padding:16px 4px calc(2px + env(safe-area-inset-bottom,0px))}
@@ -94,10 +95,31 @@ nav svg{width:24px;height:24px;stroke-width:1.8}
 nav a[aria-current]{color:#ffd27d;font-weight:700}
 nav .plus{position:relative}.plus i{position:absolute;top:-34px;width:58px;height:58px;display:grid;place-items:center;background:var(--amber);color:var(--onamber);transform:rotate(45deg);border-radius:8px;box-shadow:0 0 0 5px var(--teal);outline:1.5px dashed var(--onamber);outline-offset:-6px}.plus svg{transform:rotate(45deg);width:28px;height:28px;stroke-width:2.6}
 
-/* Logging: one stitch for each field, sewn as you go */
-.logging{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}.logging main{padding-top:10px}
-.save{position:fixed;inset:auto 0 0;z-index:5;background:url(stitch.svg) top/28px 14px repeat-x,var(--teal);color:#fff;padding:24px var(--side) calc(10px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;font-weight:600}
-.save button{grid-area:1/2/3/3;min-width:128px;min-height:52px}.save .wait{background:none;color:#fff;outline-color:#ffffff80}
+/* Plain words to tap, and ordered choices on a line of thread */
+.words{gap:0 22px}.r .words{padding-left:14px}
+.words span{border:0;border-radius:3px;padding:6px 0;min-width:24px;color:var(--mute);font-weight:450}
+.words input:checked+span{background:none;outline:0;color:var(--act);font-weight:750}
+.r .words label,.pts label{padding:0}
+.scale{padding:12px 0 4px}.scale>.lab{display:block;font-size:14px}
+.pts{flex-wrap:nowrap;gap:0;position:relative}.pts::before{content:"";position:absolute;left:calc(50%/var(--n));right:calc(50%/var(--n));top:18px;border-top:1.5px solid var(--line)}
+.pts label{flex:1 1 0}.pts span{display:block;border:0;border-radius:3px;padding:14px 0 6px;min-height:56px;font-size:clamp(11.5px,3.25vw,13.5px);color:var(--mute);font-weight:450}
+.pts span::before{content:"";display:block;width:8px;height:8px;margin:0 auto 12px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 4px var(--bg);position:relative}
+.pts input:checked+span{background:none;outline:0;color:var(--act);font-weight:750}
+.pts input:checked+span::before{width:18px;height:18px;margin:-5px auto 7px;border-radius:0;background:var(--bg) var(--stitch) center/16px no-repeat;box-shadow:none}
+.words input:focus-visible+span,.pts input:focus-visible+span{outline:3px solid var(--iodine);outline-offset:1px}
+.tip{font-size:14px;color:var(--mute);margin:6px 0 0}.tip:empty{display:none}
+
+/* Logging: a quiet page, with one stitch sewn for each field */
+.logging{--margin:82px;--side:max(20px,calc(50vw - 300px));padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}.logging main{padding:14px 20px}
+.logging header{padding-top:8px;padding-bottom:20px}.logging header span{display:none}.logging h1{font-size:20px}.logging .patch{border:0;box-shadow:none;background:none;font-weight:600;padding-right:0}
+#case .card{border:0;margin:0 0 46px}#case .cap{margin:0 0 6px}#case>[data-f=kind]{margin-bottom:26px}#case>[data-f=kind] .words{gap:0 28px}
+#case .r{border:0;min-height:46px}#case .r label,#case .lab{font-size:14px}#case .words label{font-size:15px}#case .r .words{gap:0 13px}#case>.link{padding-left:0;font-size:14px}#case .pts+.tip{margin:0 0 8px}
+#case .scale+.r{margin-top:10px}#case .r .val{padding:6px 0 6px 14px;color:var(--mute);font-weight:450}#case .r .val.set{color:var(--ink);font-weight:650}
+#case textarea{border:0;border-radius:0;background:none;min-height:46px;padding:11px 0 11px 14px;resize:none;overflow:hidden}
+#case summary{border:0;font-weight:450;font-size:14px;color:var(--mute);min-height:46px}#case summary::after{display:none}#case summary b,.think summary{color:var(--act)!important;font-weight:650}
+.think{margin-bottom:8px}.think[open] summary{display:none!important}
+.save{position:fixed;inset:auto 0 0;z-index:5;background:url(stitch.svg) top/20px 10px repeat-x,var(--teal);color:#fff;padding:19px var(--side) calc(9px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;font-size:14px;font-weight:500}
+.save button{grid-area:1/2/3/3;min-width:112px;font-size:15px}.save .wait{background:none;color:#fff;outline-color:#ffffff80}
 .save .seam{color:var(--amber)}.save .seam .cut{stroke:#ffffff59}.save .seam circle{fill:#fff}
 
 /* Sutures */
