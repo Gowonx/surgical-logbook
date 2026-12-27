@@ -158,6 +158,20 @@ dialog::backdrop{background:#000a}
 .ph{position:sticky;top:0;z-index:2;background:var(--bg);padding:0 16px 12px}.ph .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 -16px;padding:14px 20px 26px 16px;color:#fff;background:url(stitch.svg) bottom/28px 14px repeat-x,var(--teal)}.ph h2{margin:0}.ph .tabs2{margin-bottom:12px}
 .pb{padding:0 16px 40px}.pb .cap{margin-top:18px}.pb .r .lab{color:var(--ink)!important;font-weight:500!important}
 
-#confirm{width:min(340px,calc(100% - 40px));height:fit-content;margin:auto;padding:24px 20px 20px;border-radius:8px;border-top:4px solid var(--amber)}#confirm h2{margin-bottom:8px}#confirm p{margin-bottom:20px}#confirm button{margin:0 0 10px}#confirm button:last-child{margin:0}
+.ask{width:min(340px,calc(100% - 40px));height:fit-content;margin:auto;padding:24px 20px 20px;border-radius:8px;border-top:4px solid var(--amber)}.ask h2{margin-bottom:8px}.ask p{margin-bottom:20px}.ask button{margin:0 0 10px}.ask button:last-child{margin:0}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(106px + env(safe-area-inset-bottom,0px));max-width:560px;margin:auto;background:var(--ink);color:var(--bg);border-radius:6px;padding:6px 10px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;z-index:9;min-height:52px}
 #toast.on{display:flex}#toast button{border:0;background:none;color:inherit;text-decoration:underline}
+
+/* Supervisor sign-off */
+.ok{float:right;display:flex;align-items:center;gap:3px;margin-left:12px;font-size:13px;line-height:22px;font-weight:600;color:var(--act)}.ok svg{width:15px;height:15px;stroke-width:2.6}
+.tosign{margin:-14px 0 26px;align-items:center;font-weight:500}
+.tick{border:0;padding:0;margin:0 0 34px}.tick label{display:grid;grid-template-columns:42px minmax(0,1fr);margin:0;padding:9px 0;min-height:48px;position:relative;line-height:1.35;cursor:pointer}.tick label>span,.tick label b,.tick .mute{display:block;overflow-wrap:anywhere}.tick label b{font-weight:600}.tick .mute{font-size:14px;font-weight:450}
+.tick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer}.tick i{width:24px;height:24px;border:1.5px solid var(--mute);border-radius:4px;margin-top:1px}.tick input:checked+i{border-color:var(--amber);background:var(--stitch) center/16px no-repeat}.tick input:focus-visible+i{outline:3px solid var(--iodine);outline-offset:2px}
+.dock{position:sticky;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:3;background:var(--bg);box-shadow:0 0 0 8px var(--bg)}.dock button.main.wide{margin:0}.dock button:disabled{background:var(--soft);color:var(--mute)}.dock button:disabled::after{display:none}
+.check{margin:0 0 34px}.check dl{margin:0}.check dl div{display:grid;grid-template-columns:var(--margin) minmax(0,1fr)}.check dt{color:var(--mute);font-size:15px;padding:5px 10px 5px 0}.check dd{margin:0;padding:5px 0 5px 14px;border-left:1.5px solid var(--amber);overflow-wrap:anywhere}
+#signform{margin-top:44px}#signform .card,.sign .r{border:0}
+.ink{display:block;width:100%;aspect-ratio:600/220;height:auto;stroke-width:5;color:var(--ink)}
+#pad{border:1px solid var(--mute);border-radius:6px;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}#pad::after{content:"";position:absolute;left:18px;right:18px;bottom:24%;border-top:1.5px dashed var(--amber);pointer-events:none}
+.vow{margin:18px 0}
+.signed .ink{max-width:280px}.signer{margin:4px 0 0}.signer b,.signer .mute{display:block}
+.stack .amber{margin-bottom:12px}.sign main>.mute{margin-bottom:26px}

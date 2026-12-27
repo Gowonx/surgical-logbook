@@ -36,7 +36,8 @@ async function makePdf(cases, profile, from, to) {
   y = table({ startY: y + 2, theme: 'plain', columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } }, styles: { fontSize: 10, cellPadding: 1.2, textColor: 20 }, body: [
     ['Name', profile.name], ['Level', levelText(profile)], ['Hospital', profile.hospital],
     ['Period', `${nice(from || list[0].date)} to ${nice(to || list.at(-1).date)}`],
-    ['Entries', `${procs.length} procedures, ${clerked.length} clerkships`]].map((r) => r.map(T)) });
+    ['Entries', `${procs.length} procedures, ${clerked.length} clerkships`],
+    ['Signed', `${list.filter((c) => c.sign).length} of ${list.length} entries signed by a supervisor`]].map((r) => r.map(T)) });
 
   if (procs.length) {
     y = say('Totals by procedure', room(y + 10, 40), 13, 'bold');
@@ -52,16 +53,33 @@ async function makePdf(cases, profile, from, to) {
     y = table({ startY: y, head: [['Procedure', 'Counted from level', 'Logged', 'Required']], body: needs(list).map((n) => [T(n.name), String(n.from), String(n.done), String(n.need)]) });
     y = say('Required numbers: Medical, Dental and Allied Health Professionals (Internship) Regulations, 2018 (GN 703), Tanzania.', y + 5, 8.5);
   }
+  // A signed case carries its signature in the supervisor column, as in a paper logbook.
+  const signedBy = (c) => (!c.sign ? T(c.sup) : { ink: c.sign.ink, content: T(`${c.sup && c.sup.trim().toLowerCase() !== c.sign.name.toLowerCase() ? `${c.sup}\nSigned by ` : ''}${c.sign.name}\n${signedOn(c.sign)}`), styles: { cellPadding: { top: 1.6, left: 1.6, right: 1.6, bottom: 11 } } });
+  const drawInk = (ink, x, yy, w) => {
+    const k = w / PAD[0];
+    doc.setDrawColor(20).setLineWidth(0.25).setLineCap('round').setLineJoin('round');
+    strokes(ink).forEach((s) => doc.lines(s.slice(1).map((p, i) => [(p[0] - s[i][0]) * k, (p[1] - s[i][1]) * k]), x + s[0][0] * k, yy + s[0][1] * k));
+  };
+  const didDrawCell = ({ cell, section }) => { if (section === 'body' && cell.raw?.ink) drawInk(cell.raw.ink, cell.x + 1, cell.y + cell.height - 10, 25); };
   const who = (c) => `${c.age}, ${c.sex}`;
   if (procs.length) {
     y = say('Procedures', room(y + 8, 40), 13, 'bold');
-    y = table({ startY: y, head: [['Date', 'Patient', 'Diagnosis and indication', 'Procedure', 'Role', 'Supervisor']], columnStyles: { 0: { cellWidth: 21 }, 1: { cellWidth: 23 }, 4: { cellWidth: 27 }, 5: { cellWidth: 27 } },
-      body: procs.map((c) => [nice(c.date), who(c), `${c.dx}\nIndication: ${c.ind}`, `${c.proc}\n${c.size}, ${c.urgency.toLowerCase()}. ${c.setting}, ${c.hospital}`, `${c.role} ${ROLES[c.role - 1][0]}`, c.sup].map(T)) });
+    y = table({ startY: y, didDrawCell, head: [['Date', 'Patient', 'Diagnosis and indication', 'Procedure', 'Role', 'Supervisor']], columnStyles: { 0: { cellWidth: 21 }, 1: { cellWidth: 23 }, 4: { cellWidth: 27 }, 5: { cellWidth: 27 } },
+      body: procs.map((c) => [nice(c.date), who(c), `${c.dx}\nIndication: ${c.ind}`, `${c.proc}\n${c.size}, ${c.urgency.toLowerCase()}. ${c.setting}, ${c.hospital}`, `${c.role} ${ROLES[c.role - 1][0]}`].map(T).concat([signedBy(c)])) });
   }
   if (clerked.length) {
     y = say('Clerkships', room(y + 10, 40), 13, 'bold');
-    y = table({ startY: y, head: [['Date', 'Patient', 'Diagnosis', 'Setting', 'Supervisor']], columnStyles: { 0: { cellWidth: 21 }, 1: { cellWidth: 25 } },
-      body: clerked.map((c) => [nice(c.date), who(c), c.dx, `${c.setting}, ${c.hospital}`, c.sup].map(T)) });
+    y = table({ startY: y, didDrawCell, head: [['Date', 'Patient', 'Diagnosis', 'Setting', 'Supervisor']], columnStyles: { 0: { cellWidth: 21 }, 1: { cellWidth: 25 }, 4: { cellWidth: 35 } },
+      body: clerked.map((c) => [nice(c.date), who(c), c.dx, `${c.setting}, ${c.hospital}`].map(T).concat([signedBy(c)])) });
+  }
+  // One line for each time a supervisor signed, so a reader can follow up with them.
+  const signs = new Map();
+  list.forEach((c) => { if (!c.sign) return; if (!signs.has(c.sign.id)) signs.set(c.sign.id, { s: c.sign, n: 0 }); signs.get(c.sign.id).n++; });
+  if (signs.size) {
+    y = say('Signatures', room(y + 10, 45), 13, 'bold');
+    y = table({ startY: y, didDrawCell, head: [['Signed on', 'Name', 'Position', 'Entries', 'Signature']], columnStyles: { 0: { cellWidth: 25 }, 3: { cellWidth: 18 }, 4: { cellWidth: 29 } },
+      body: [...signs.values()].sort((a, b) => a.s.at - b.s.at).map(({ s, n }) => [signedOn(s), T(s.name), T(s.post), String(n), { content: '', ink: s.ink, styles: { minCellHeight: 11.5 } }]) });
+    y = say('Signatures were drawn on the phone of the logbook owner. The app does not check who signed. A case that was changed after signing loses its signature.', y + 5, 8.5);
   }
   y = say("Supervisor's review", room(y + 12, 72), 13, 'bold');
   doc.setDrawColor(150).setLineWidth(0.2);
