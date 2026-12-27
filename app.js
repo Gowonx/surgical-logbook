@@ -184,9 +184,8 @@ const views = {
 const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) && (!range.to || c.date <= range.to));
 
 // The date sits in the margin, as in a paper logbook.
-const place = (s) => (s === 'EMD' ? s : (SHORT[s] || s).toLowerCase());
-// A row is one stitch on the thread: what it was, then what you did and where. The day is written once for all the cases that share it.
-const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry"><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerked'}, ${place(c.setting)}</span></span></button>`; };
+// A row is one stitch on the thread. A procedure shows its diagnosis and your role below it. A clerkship is already titled by its diagnosis. The day is written once for all the cases that share it.
+const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry"><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
@@ -207,9 +206,10 @@ function favourites(n) {
 const skillKey = (c) => (c.kind === 'procedure' ? `${c.list}|${c.group}|${c.proc}` : '');
 // A line of sutures: a cross for each case done, a dot for each still needed, in fives so they are easy to count.
 const cross = (x, y, cls = '', r = 4) => `<path class="${cls}" d="M${x - r} ${y - r}l${2 * r} ${2 * r}m0-${2 * r}l-${2 * r} ${2 * r}"/>`;
-function seam(done, of) {
-  const n = Math.max(done, of), at = (i) => 8 + i * 15 + Math.floor(i / 5) * 6, w = at(n - 1) + 8;
-  return `<svg class="seam ${of && done >= of ? 'full' : ''}" viewBox="0 0 ${w} 16" width="${w}" height="16" aria-hidden="true"><path class="cut" d="M0 8h${w}"/>${[...Array(n)].map((_, i) => (i < done ? cross(at(i), 8, '', 5) : `<circle cx="${at(i)}" cy="8" r="1.8"/>`)).join('')}</svg>`;
+const seam = (done, of) => stitches([...Array(Math.max(done, of))].map((_, i) => i < done), of && done >= of);
+function stitches(sewn, full) {
+  const n = sewn.length, at = (i) => 8 + i * 15 + Math.floor(i / 5) * 6, w = at(n - 1) + 8;
+  return `<svg class="seam ${full ? 'full' : ''}" viewBox="0 0 ${w} 16" width="${w}" height="16" aria-hidden="true"><path class="cut" d="M0 8h${w}"/>${sewn.map((yes, i) => (yes ? cross(at(i), 8, '', 5) : `<circle cx="${at(i)}" cy="8" r="1.8"/>`)).join('')}</svg>`;
 }
 
 // One entry per procedure logged, most logged first.
@@ -350,11 +350,12 @@ function problems(f) {
 }
 function countLeft() {
   if (!$('togo')) return;
-  const n = Object.keys(problems(form)).length;
-  const all = form.kind === 'procedure' ? 9 : 4, done = Math.max(0, all - n);
+  // One stitch for each field, in the order they appear, so a gap in the line points to the field that is missing.
+  // The date, place and notes start out fine, so they only take a spot when they need fixing.
+  const left = problems(form), n = Object.keys(left).length;
+  const order = (form.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'urgency', 'size', 'age', 'sex', 'setting'] : ['dx', 'age', 'sex', 'setting']).concat(['date', 'hospital', 'rotation', 'notes'].filter((k) => left[k]));
   $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save';
-  $('seam').innerHTML = seam(n && done === all ? all - 1 : done, all);
-  $('saveit').classList.toggle('wait', n > 0);
+  $('seam').innerHTML = stitches(order.map((k) => !left[k]));
 }
 
 async function saveCase() {

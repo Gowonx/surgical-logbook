@@ -121,7 +121,7 @@ nav .plus{position:relative}.plus i{position:absolute;top:-34px;width:58px;heigh
 #case .scale+.r{margin-top:10px}#case .r .val{padding:6px 0 6px 14px;color:var(--mute);font-weight:450}#case .r .val.set{color:var(--ink);font-weight:650}
 #case textarea{border:0;border-radius:0;background:none;min-height:46px;padding:11px 0 11px 14px;resize:none;overflow:hidden}
 #case summary{border:0;font-weight:450;font-size:14px;color:var(--mute);min-height:46px}#case summary::after{display:none}#case summary b{color:var(--act)!important;font-weight:650}
-#case #notes{min-height:74px}#saveit.wait{background:none;color:var(--act)}
+#case #notes{min-height:74px}
 .count{position:fixed;inset:auto 0 0;z-index:4;background:url(stitch.svg) 50% 0/20px 10px repeat-x,var(--teal);color:#fff;padding:20px 16px calc(10px + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:5px;font-size:14px;font-weight:500}
 .count .seam{color:var(--amber)}.count .seam .cut{stroke:#ffffff59}.count .seam circle{fill:#fff}
 
