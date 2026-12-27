@@ -129,9 +129,10 @@ const views = {
     ${card(`${choice('setting', 'Setting', brief(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and rotation</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Rotation', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
     <datalist id="sups">${sups.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-    <details class="think" ${f.notes ? 'open' : ''}><summary>Add a reflection</summary>${area('notes', 'Reflection', f.notes, 'maxlength="2000" placeholder="What did you learn?"')}</details>
-    ${f.id ? '' : '<button type="button" class="link" data-do="clearform">Clear form</button>'}
-    <div class="save"><div id="seam" aria-hidden="true"></div><span id="togo" role="status"></span><button class="amber wide" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button></div></form>`;
+    ${card(area('notes', 'Notes (optional)', f.notes, 'maxlength="2000"'))}
+    <button class="amber wide" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button>
+    ${f.id ? '' : '<button type="button" class="link wide" data-do="askclear">Clear form</button>'}
+    <div class="count"><div id="seam" aria-hidden="true"></div><span id="togo" role="status"></span></div></form>`;
   },
 
   case(id) {
@@ -141,7 +142,7 @@ const views = {
     return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>
       ${card(rows([['Diagnosis', c.dx], ['Indication', c.ind], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`]]))}
       ${card(rows([['Date', nice(c.date)], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Setting', c.setting], ['Supervisor', c.sup], ['Hospital', c.hospital], ['Rotation', c.rotation]]))}
-      ${c.notes ? card(`<p class="in">${esc(c.notes)}</p>`, 'Reflection') : ''}
+      ${c.notes ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
       <div class="stack"><button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
   },
 
@@ -184,8 +185,8 @@ const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) 
 
 // The date sits in the margin, as in a paper logbook.
 const place = (s) => (s === 'EMD' ? s : (SHORT[s] || s).toLowerCase());
-// A row is one stitch on the thread. The day is written once for all the cases that share it.
-const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry"><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)}, ${ROLES[c.role - 1][0].toLowerCase()}` : `Clerkship, ${place(c.setting)}`}</span></span></button>`; };
+// A row is one stitch on the thread: what it was, then what you did and where. The day is written once for all the cases that share it.
+const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry"><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerked'}, ${place(c.setting)}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
@@ -226,7 +227,7 @@ const needRow = (n) => {
   const known = cases.some((c) => c.list === 'intern' && c.proc === n.name), body = `<span class="line"><b>${n.name}</b><span>${n.done} of ${n.need}</span></span>${seam(Math.min(n.done, n.need), n.need)}`;
   return known ? `<button class="skill" data-skill="${esc(`intern|${n.group}|${n.name}`)}">${body}</button>` : `<div class="skill">${body}</div>`;
 };
-const skillRow = (x) => `<button class="skill" data-skill="${esc(x.k)}"><span class="line"><b>${esc(x.c.proc)}</b><span>${x.n}</span></span>${seam(Math.min(x.n, 20), 0)}<span class="mute">Highest role: ${ROLES[x.best - 1][0].toLowerCase()}. Last on ${nice(x.c.date)}${x.notes ? `. ${x.notes} ${x.notes === 1 ? 'reflection' : 'reflections'}` : ''}</span></button>`;
+const skillRow = (x) => `<button class="skill" data-skill="${esc(x.k)}"><span class="line"><b>${esc(x.c.proc)}</b><span>${x.n}</span></span>${seam(Math.min(x.n, 20), 0)}<span class="mute">Highest role: ${ROLES[x.best - 1][0].toLowerCase()}. Last on ${nice(x.c.date)}${x.notes ? `. ${x.notes} with notes` : ''}</span></button>`;
 // On Home: interns see what is closest to complete. Residents have no required numbers, so they see what they do most.
 function nearly() {
   const intern = me.level === 'intern', left = (n) => (n.done >= n.need ? 2 : n.done ? 0 : 1);
@@ -470,6 +471,9 @@ const actions = {
   },
   more() { shown += 50; $('list').innerHTML = caseList(); },
   async clearform() { const was = form; await dropDraft(); if (was.id) return go('cases'); show(); toast('Form cleared', 'Undo', () => { form = was; keepDraft(); go('log'); }); },
+  askclear() { $('confirm').showModal(); },
+  keep() { $('confirm').close(); },
+  async clear() { $('confirm').close(); await actions.clearform(); },
   noproc() { filter.proc = ''; show(false); },
   closepick() { $('picker').close(); },
   async wipe() {
