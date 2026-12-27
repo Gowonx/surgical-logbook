@@ -9,7 +9,7 @@ const installed = matchMedia('(display-mode: standalone)').matches || navigator.
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
 const ios = /iPhone|iPad/i.test(navigator.userAgent);
 
-let cases = [], me = null, lastBackup = null, form = null, search = '', shown = 50, range = { from: '', to: '' };
+let cases = [], me = null, lastBackup = null, form = null, search = '', shown = 50, filter = { kind: '', spec: '' }, groupBy = 'month', theme = '', range = { from: '', to: '' };
 
 /* ---------- counting ---------- */
 function needs(list) {
@@ -24,6 +24,16 @@ function needs(list) {
 const sorted = () => [...cases].sort((a, b) => b.date.localeCompare(a.date) || b.made - a.made);
 
 /* ---------- small pieces ---------- */
+const ICONS = {
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', cases: '<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/>', plus: '<path d="M12 4v16M4 12h16"/>',
+  progress: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.5 8H16z"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  knife: '<path d="M4 20l9-9M13 11l5-7c2 3 1 7-2 10z"/>', clip: '<path d="M6 5h12v16H6zM9 3h6v4H9zM9 12h6M9 16h4"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+function applyTheme() {
+  if (theme) document.documentElement.dataset.theme = theme;
+  else if (!inClaude) delete document.documentElement.dataset.theme;
+}
 let toastTimer;
 function toast(text, label, fn) {
   const t = $('toast');
@@ -59,21 +69,35 @@ const views = {
     <details><summary>I have a backup file</summary><label for="restore">Choose your backup file</label><input type="file" id="restore" accept=".json,application/json"></details>`;
   },
 
+  home() {
+    const n = weekDays(), total = n.reduce((a, d) => a + d.n, 0), last = sorted().slice(0, 3), half = form && !form.id && (form.proc || form.dx);
+    const next = me.level === 'intern' ? needs(cases).filter((x) => x.done && x.done < x.need).sort((a, b) => (a.need - a.done) - (b.need - b.done)).slice(0, 3) : [];
+    return `${exampleNote()}
+      <button class="log" data-go="log">${icon('plus')}<span>${half ? 'Finish the case you started' : 'Log a case'}</span></button>
+      <section class="week"><p><b class="big">${total}</b> ${total === 1 ? 'case' : 'cases'} this week</p>
+      <div class="days">${n.map((d) => `<div class="${d.n ? 'on' : ''}${d.today ? ' today' : ''}"><i>${d.n || ''}</i><span aria-hidden="true">${d.name[0]}</span><span class="sr">${d.name}: ${d.n}</span></div>`).join('')}</div></section>
+      ${backupNote()}
+      ${last.length ? `<div class="head"><h2>Latest cases</h2><button class="link" data-go="cases">See all</button></div>${last.map(caseRow).join('')}`
+        : `<h2>Your latest cases will show here</h2><p>The first one takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p>${inClaude ? '<button data-do="examples">Fill with example cases</button>' : ''}`}
+      ${next.length ? `<div class="head"><h2>Closest to complete</h2><button class="link" data-go="progress">See all</button></div>${next.map(needBar).join('')}` : ''}`;
+  },
+
   cases() {
-    if (!cases.length) return `<h2>No cases yet</h2><p>Log your first case now. It takes about a minute, and the app remembers your hospital, rotation and supervisors for next time.</p>
-      <div class="row"><button class="main" data-go="log">Log a case</button>${inClaude ? '<button data-do="examples">Fill with example cases</button>' : ''}</div>`;
-    return `${cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : ''}
-      ${backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : ''}
-      <div class="f"><label for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Procedure, diagnosis, supervisor" autocomplete="off"></div>
+    if (!cases.length) return '<h2>No cases yet</h2><p>Cases you log are listed here, grouped by month or by rotation.</p><button class="main" data-go="log">Log a case</button>';
+    const has = new Set(cases.map(specialty));
+    const flip = (k, v, t) => `<button class="tog" data-filter="${k}" data-v="${v}" aria-pressed="${filter[k] === v}">${t}</button>`;
+    return `${exampleNote()}<div class="f"><label class="sr" for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search cases" autocomplete="off"></div>
+      <div class="chips" role="group" aria-label="Filter cases">${flip('kind', 'clerked', 'Clerkship')}${flip('kind', 'procedure', 'Procedure')}${['ortho', 'neuro'].filter((k) => has.has(k)).map((k) => flip('spec', k, LISTS[k].label)).join('')}</div>
+      <div class="seg" role="group" aria-label="Group cases">${[['month', 'By month'], ['rotation', 'By rotation']].map(([k, t]) => `<button data-by="${k}" aria-pressed="${groupBy === k}">${t}</button>`).join('')}</div>
       <div id="list">${caseList()}</div>`;
   },
 
   log() {
-    const f = form, op = f.kind === 'procedure';
+    const f = form, op = f.kind === 'procedure', favs = f.id ? [] : favourites(4);
     const sups = [...new Set(sorted().map((c) => c.sup).filter(Boolean))].slice(0, 30);
     return `<h2>${f.id ? 'Edit case' : 'Log a case'}</h2><form id="case" novalidate>
     ${group('kind', 'What are you logging?', chips('kind', [['clerked', 'Clerkship'], ['procedure', 'Procedure']], f.kind))}
-    ${op ? `<div class="f" data-f="proc"><label for="proc">Procedure</label><button type="button" class="pick" id="proc">${f.proc ? esc(f.proc) : 'Choose a procedure'}</button></div>
+    ${op ? `<div class="f" data-f="proc"><label for="proc">Procedure</label>${favs.length ? `<p class="small mute">Your most used</p><div class="chips fav">${favs.map((c, i) => `<button type="button" class="tog" data-fav="${i}" aria-pressed="${f.proc === c.proc && f.list === c.list && f.group === c.group}">${esc(c.proc)}</button>`).join('')}</div>` : ''}<button type="button" class="pick" id="proc">${f.proc && !favs.some((c) => c.proc === f.proc && c.list === f.list && c.group === f.group) ? esc(f.proc) : favs.length ? 'Choose another procedure' : 'Choose a procedure'}</button></div>
     ${group('role', 'Your role', chips('role', ROLES.map((r, i) => [i + 1, `${i + 1}. ${r[1]}`]), f.role, 'chips roles'))}` : ''}
     ${text('dx', 'Diagnosis', f.dx, `maxlength="200" aria-describedby="priv"`)}
     ${op ? text('ind', 'Indication', f.ind, 'maxlength="200"') : ''}
@@ -108,20 +132,25 @@ const views = {
     const bars = (rows) => { const max = Math.max(1, ...rows.map((r) => r[1])); return rows.map(([t, n, col]) => `<div class="bar"><span>${esc(t)}</span><b>${n}</b><i style="background:none"><u style="width:${n / max * 100}%${col ? `;background:var(${col})` : ''}"></u></i></div>`).join(''); };
     const groups = new Map();
     ops.forEach((c) => { const k = c.list && c.list !== me.level && LISTS[c.list] ? `${c.group} (${LISTS[c.list].label.toLowerCase()} list)` : c.group; groups.set(k, (groups.get(k) || 0) + 1); });
-    let need = '';
+    let need = '', rings = '';
     if (me.level === 'intern') {
       const ns = needs(cases), met = ns.filter((n) => n.done >= n.need).length;
-      need = `<h2>Required numbers: ${met} of ${ns.length} complete</h2><p class="small mute">From Tanzania's 2018 internship regulations. Assisting counts from level 2. Everything else counts from level 3.</p>
-        ${[...new Set(ns.map((n) => n.group))].map((g) => `<h3>${g}</h3>${ns.filter((n) => n.group === g).map((n) => `<div class="bar"><span>${n.name}</span><b>${n.done} of ${n.need}${n.done >= n.need ? ', done' : ''}</b><i><u style="width:${Math.min(100, n.done / n.need * 100)}%"></u></i></div>`).join('')}`).join('')}`;
+      rings = `<div class="rings">${[...new Set(ns.map((n) => n.group))].map((g) => {
+        const of = ns.filter((n) => n.group === g), need = of.reduce((a, n) => a + n.need, 0), done = of.reduce((a, n) => a + Math.min(n.done, n.need), 0);
+        return ring(g, done, need);
+      }).join('')}</div><p class="small mute">Rings fill as you reach the required numbers. Extra cases of one procedure do not count towards another.</p>`;
+      need = `<h2>${met} of ${ns.length} procedures complete</h2><p class="small mute">From Tanzania's 2018 internship regulations. Assisting counts from level 2. Everything else counts from level 3.</p>
+        ${[...new Set(ns.map((n) => n.group))].map((g) => `<h3>${g}</h3>${ns.filter((n) => n.group === g).map(needBar).join('')}`).join('')}`;
     }
-    return `<p class="big">${ops.length}</p><p>${ops.length === 1 ? 'procedure' : 'procedures'} logged, and ${cases.length - ops.length} ${cases.length - ops.length === 1 ? 'clerkship' : 'clerkships'}</p>
+    const kinds = cases.length - ops.length, stat = (n, t) => `<div><b class="big">${n}</b><span>${t}</span></div>`;
+    return `${rings}<div class="stats">${stat(ops.length, ops.length === 1 ? 'procedure' : 'procedures')}${stat(kinds, kinds === 1 ? 'clerkship' : 'clerkships')}${stat(months[11].n, `this month, ${months[10].n} last month`)}</div>
       <h2>Entries per month</h2><div class="months">${months.map((m) => `<div title="${m.m} ${m.key.slice(0, 4)}: ${m.n}">${m.n || ''}<u style="height:${m.n / top * 82}%"></u></div>`).join('')}</div>
       <div class="mlab">${months.map((m) => `<span>${m.m[0]}<span hidden>${m.m.slice(1)}</span></span>`).join('')}</div><p class="small mute">${months[0].m} ${months[0].key.slice(0, 4)} to ${months[11].m} ${months[11].key.slice(0, 4)}</p>
       ${ops.length ? `<h2>Procedures by your role</h2>${bars(ROLES.map((r, i) => [`${i + 1}. ${r[1]}`, ops.filter((c) => c.role === i + 1).length, `--l${i + 1}`]))}
       <h2>Procedures by group</h2>${bars([...groups].sort((a, b) => b[1] - a[1]))}` : ''}${need}`;
   },
 
-  export() {
+  more() {
     return `<h2>PDF for your supervisor</h2><p>The PDF holds your totals, your case list and a space for your supervisor to comment and sign.</p>
       <div class="two">${text('from', 'From (optional)', range.from, 'type="date"')}${text('to', 'To (optional)', range.to, 'type="date"')}</div>
       <button class="main" data-do="pdf">Create PDF</button>
@@ -132,24 +161,63 @@ const views = {
       ${group('level', 'You are', chips('level', Object.entries(LEVELS), me.level))}
       <div class="two">${text('name', 'Name', me.name, 'maxlength="80"')}${text('hospital', 'Hospital', me.hospital, 'maxlength="100"')}${text('rotation', 'Rotation or firm', me.rotation, 'maxlength="80"')}</div>
       <button>Save details</button></form>
+      <h2>Appearance</h2>${group('theme', 'Colours', chips('theme', [['', 'Same as phone'], ['light', 'Light'], ['dark', 'Dark, for night calls']], theme))}
       <h2>Privacy</h2><p>Your entries stay on this device. The app has no accounts, no tracking and no server that receives your cases. Anyone who can unlock this phone can read them. PDFs and backup files hold your cases too, so share them with care. ${PRIVATE}</p>
       <details><summary>Delete everything on this device</summary><p>This removes every case and your details. It cannot be undone, so save a backup first.</p><div class="f"><label for="sure">Type DELETE to confirm</label><input id="sure" autocomplete="off"></div><button class="danger" data-do="wipe">Delete everything</button></details>`;
   },
 };
 
+const caseRow = (c) => `<button class="case" data-open="${esc(c.id)}"><span class="dot ${c.kind}" aria-hidden="true">${icon(c.kind === 'procedure' ? 'knife' : 'clip')}</span><span><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b>${c.kind === 'procedure' ? esc(c.dx) : 'Clerkship'}<span class="mute">${nice(c.date)}, ${c.kind === 'procedure' ? ROLES[c.role - 1][0].toLowerCase() : esc(c.setting.toLowerCase())}</span></span></button>`;
+const needBar = (n) => `<div class="bar"><span>${n.name}</span><b>${n.done} of ${n.need}${n.done >= n.need ? ', done' : ''}</b><i><u class="${n.done >= n.need ? 'full' : ''}" style="width:${Math.min(100, n.done / n.need * 100)}%"></u></i></div>`;
+const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
+const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
+
+// Which specialty a case belongs to: from its procedure list, or else from the rotation it was logged under.
+function specialty(c) {
+  if (c.list === 'ortho' || c.group === 'Orthopaedics and trauma') return 'ortho';
+  if (c.list === 'neuro' || c.group === 'Neurosurgery') return 'neuro';
+  if (c.list) return '';
+  return /neuro/i.test(c.rotation) ? 'neuro' : /ortho|trauma/i.test(c.rotation) ? 'ortho' : '';
+}
+function weekDays() {
+  const now = new Date(), back = (now.getDay() + 6) % 7;
+  return ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, i) => {
+    const key = day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back + i));
+    return { name, today: i === back, n: cases.filter((c) => c.date === key).length };
+  });
+}
+// The procedures this person logs most, newest first where counts are equal.
+function favourites(n) {
+  const m = new Map();
+  sorted().forEach((c) => { if (c.kind !== 'procedure') return; const k = `${c.list}|${c.group}|${c.proc}`; if (!m.has(k)) m.set(k, { c, n: 0 }); m.get(k).n++; });
+  return [...m.values()].sort((a, b) => b.n - a.n).slice(0, n).map((x) => x.c);
+}
+const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 function caseList() {
   const q = search.trim().toLowerCase();
-  const hit = sorted().filter((c) => !q || [c.proc, c.dx, c.sup, c.group, c.hospital, c.rotation, c.notes, nice(c.date)].join(' ').toLowerCase().includes(q));
-  if (!hit.length) return '<p>No cases match that search.</p>';
-  return `<p class="mute">${hit.length} ${hit.length === 1 ? 'case' : 'cases'}</p>` + hit.slice(0, shown).map((c) => `<button class="case" data-open="${esc(c.id)}"><b>${esc(c.kind === 'procedure' ? c.proc : 'Clerkship: ' + c.dx)}</b>${c.kind === 'procedure' ? esc(c.dx) : ''}<span class="mute">${nice(c.date)}, ${c.kind === 'procedure' ? ROLES[c.role - 1][0].toLowerCase() : esc(c.setting.toLowerCase())}</span></button>`).join('')
-    + (hit.length > shown ? '<p></p><button data-do="more">Show more</button>' : '');
+  const hit = sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.spec || specialty(c) === filter.spec)
+    && (!q || [c.proc, c.dx, c.sup, c.group, c.hospital, c.rotation, c.notes, nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
+  if (!hit.length) return '<p>No cases match. Try another search, or turn off a filter.</p>';
+  const groups = new Map();
+  hit.forEach((c) => {
+    const name = groupBy === 'month' ? `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}` : (c.rotation || 'No rotation').trim(), k = name.toLowerCase();
+    if (!groups.has(k)) groups.set(k, { name, list: [] });
+    groups.get(k).list.push(c);
+  });
+  let left = shown;
+  return [...groups.values()].map((g) => {
+    if (left <= 0) return '';
+    const some = g.list.slice(0, left); left -= some.length;
+    return `<div class="gh"><h2>${esc(g.name)}</h2><span>${g.list.length} ${g.list.length === 1 ? 'case' : 'cases'}</span></div>${some.map(caseRow).join('')}`;
+  }).join('') + (hit.length > shown ? '<p></p><button data-do="more">Show more</button>' : '');
 }
 const backupDue = () => { const real = cases.filter((c) => !c.example); return real.length >= 5 && real.some((c) => c.made > (lastBackup || 0)) && Date.now() - (lastBackup || 0) > 7 * 864e5; };
 
 let openCase = null;
 function show(focus = true) {
-  const at = location.hash.slice(1);
-  const v = !me ? 'welcome' : ['cases', 'log', 'progress', 'export'].includes(at) ? at : 'cases';
+  const at = location.hash.slice(1).replace('export', 'more');
+  const v = !me ? 'welcome' : ['cases', 'log', 'progress', 'more'].includes(at) ? at : 'home';
   if (v !== 'cases') openCase = null;
   if (v === 'log' && !form) form = blank();
   $('nav').hidden = !me;
@@ -166,6 +234,13 @@ function blank() {
   return { id: '', kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', dx: '', ind: '', age: '', sex: '', urgency: '', setting: '', date: day(), dateSet: false, sup: '', hospital: me.hospital || last.hospital || '', rotation: me.rotation || last.rotation || '', notes: '' };
 }
 let draftTimer;
+function useProc(c) {
+  // The setting is carried over from last time. The role is always chosen afresh.
+  Object.assign(form, { proc: c.proc, group: c.group, list: c.list, size: c.size, setting: form.setting || c.setting });
+  keepDraft();
+  const y = scrollY; show(false); scrollTo(0, y);
+}
+const ring = (name, done, need) => { const p = Math.floor(done / need * 100), r = 42, len = 2 * Math.PI * r; return `<div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="${name}: ${done} of ${need} required cases"><circle class="track" cx="50" cy="50" r="${r}"/>${done ? `<circle class="${done >= need ? 'full' : ''}" cx="50" cy="50" r="${r}" stroke-dasharray="${len * done / need} ${len}" transform="rotate(-90 50 50)"/>` : ''}<text x="50" y="57">${p}%</text></svg><b>${name}</b><span class="mute">${done} of ${need} cases</span></div>`; };
 function keepDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(() => Store.set('draft', form).catch(() => {}), 250); }
 function dropDraft() { clearTimeout(draftTimer); form = null; return Store.set('draft', null).catch(() => {}); }
 
@@ -207,7 +282,7 @@ async function saveCase() {
   await dropDraft();
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = '';
-  go('cases');
+  go(old ? 'cases' : 'home');
   toast(old ? 'Changes saved' : 'Case saved');
 }
 
@@ -301,7 +376,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; me = form = lastBackup = null; go('cases'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; me = form = lastBackup = null; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -343,7 +418,10 @@ document.addEventListener('click', async (e) => {
   if (b.id === 'proc') openPicker();
   else if (d.pick) pick(b);
   else if (d.go) { openCase = null; go(d.go); }
-  else if (d.open) { openCase = d.open; show(); }
+  else if (d.open) { openCase = d.open; go('cases'); }
+  else if (d.fav) { useProc(favourites(4)[d.fav]); document.querySelector(`[data-fav="${d.fav}"]`)?.focus({ preventScroll: true }); }
+  else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
+  else if (d.by) { groupBy = d.by; Store.set('groupBy', groupBy).catch(() => {}); document.querySelectorAll('[data-by]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.by === groupBy)); $('list').innerHTML = caseList(); }
   else if (d.edit) { form = { ...blank(), ...cases.find((c) => c.id === d.edit), dateSet: true }; keepDraft(); go('log'); }
   else if (d.copy) { const c = cases.find((x) => x.id === d.copy); form = { ...blank(), ...c, id: '', made: 0, example: false, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', urgency: c.urgency || '', dateSet: true }; keepDraft(); go('log'); }
   else if (d.del) {
@@ -364,10 +442,11 @@ document.addEventListener('submit', async (e) => {
   try { await Store.set('me', v); } catch (x) { return failed(x); }
   me = { level: v.level, name: v.name, hospital: v.hospital, rotation: v.rotation };
   if (form && !form.id) Object.assign(form, { hospital: me.hospital, rotation: me.rotation });
-  if (first) { go('cases'); show(); } else { show(false); toast('Details saved'); }
+  if (first) { go('home'); show(); } else { show(false); toast('Details saved'); }
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.name === 'theme') { theme = t.value; applyTheme(); Store.set('theme', theme).catch(failed); try { localStorage.setItem('logbook-theme', theme); } catch (x) { /* the saved copy above is enough */ } return; }
   if (t.id === 'search') { search = t.value; shown = 50; $('list').innerHTML = caseList(); return; }
   if (t.id === 'psearch') return drawPicker();
   if (t.name === 'plist') { pickList = t.value; return drawPicker(); }
@@ -386,7 +465,8 @@ addEventListener('hashchange', () => { show(); });
 (async () => {
   try {
     await Store.open();
-    [cases, me, lastBackup, form] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft')]);
+    [cases, me, lastBackup, form, theme, groupBy] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy')]);
+    theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me || null; form = form || null;
     if (form && !form.id && !form.dateSet) form.date = day();
     show(false);
@@ -394,5 +474,6 @@ addEventListener('hashchange', () => { show(); });
     console.error(e);
     $('main').innerHTML = '<h2>This browser cannot keep a logbook</h2><p>The app needs to store entries on your device, and this browser is blocking that. Turn off private browsing, or open the app in another browser.</p>';
   }
+  if (!inClaude && navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => toast('A new version is ready', 'Update', () => location.reload()), { once: true });
   if (!inClaude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

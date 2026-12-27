@@ -1,6 +1,6 @@
 // Keeps the app working offline. Raise VERSION with every release.
-const VERSION = 'logbook-2';
-const FILES = ['./', 'index.html', 'style.css', 'lists.js', 'store.js', 'report.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+const VERSION = 'logbook-3';
+const FILES = ['./', 'index.html', 'style.css', 'cloth.svg', 'stitch.svg', 'lists.js', 'store.js', 'report.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/atkinson-hyperlegible-next-latin-wght-normal.woff2'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('logbook-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
