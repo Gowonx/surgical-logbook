@@ -34,7 +34,7 @@ async function makePdf(cases, profile, from, to) {
   let y = say('Surgical logbook', 24, 22, 'bold');
   if (list.some((c) => c.example)) y = say('EXAMPLE DATA: not a real record', y + 1, 11, 'bold');
   y = table({ startY: y + 2, theme: 'plain', columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } }, styles: { fontSize: 10, cellPadding: 1.2, textColor: 20 }, body: [
-    ['Name', profile.name], ['Level', LEVELS[profile.level]], ['Hospital', profile.hospital],
+    ['Name', profile.name], ['Level', levelText(profile)], ['Hospital', profile.hospital],
     ['Period', `${nice(from || list[0].date)} to ${nice(to || list.at(-1).date)}`],
     ['Entries', `${procs.length} procedures, ${clerked.length} clerkships`]].map((r) => r.map(T)) });
 
