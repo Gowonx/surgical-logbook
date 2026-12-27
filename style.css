@@ -55,6 +55,8 @@ button.r{border-radius:0;background:none;padding:0;border-width:0 0 1px;border-s
 .r:not(:has(.val,input,label)){grid-template-columns:minmax(0,1fr) auto}.r:not(:has(.val,input,label))::before{display:none}.r:not(:has(.val,input,label)) .lab{color:var(--act);font-weight:650;font-size:16px}
 .r>svg,.link svg{width:18px;height:18px;flex:none;color:var(--mute)}
 .r input{min-height:50px;border:0;background:none;padding:4px 0 4px 14px;border-radius:0}
+/* iPhones centre dates unless told otherwise */
+input[type=date]{appearance:none;-webkit-appearance:none;text-align:left;justify-content:flex-start}input::-webkit-date-and-time-value{text-align:left;margin:0}
 .r input:focus-visible{outline-offset:-3px}
 #proc .val{font-weight:650}
 .r.tall{display:block;padding:12px 0 14px}.tall>label,.tall>.lab{display:block;margin-bottom:8px}.r.tall textarea,.r.tall input[type=file]{padding:12px;border:1px solid var(--line);background:var(--soft);border-radius:6px}
@@ -110,7 +112,7 @@ nav .plus{position:relative}.plus i{position:absolute;top:-34px;width:58px;heigh
 .tip{font-size:14px;color:var(--mute);margin:6px 0 0}.tip:empty{display:none}
 
 /* Logging: a quiet page, with one stitch sewn for each field */
-.logging{--margin:82px;--side:max(20px,calc(50vw - 300px));padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}.logging main{padding:14px 20px}
+.logging{--margin:82px;--side:max(20px,calc(50vw - 300px));padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}.logging main{padding:14px 20px}
 .logging header{padding-top:8px;padding-bottom:20px}.logging header span{display:none}.logging h1{font-size:20px}.logging .patch{border:0;box-shadow:none;background:none;font-weight:600;padding-right:0}
 #case .card{border:0;margin:0 0 46px}#case .cap{margin:0 0 6px}#case>[data-f=kind]{margin-bottom:26px}#case>[data-f=kind] .words{gap:0 28px}
 #case .r{border:0;min-height:46px}#case .r label,#case .lab{font-size:14px}#case .words label{font-size:15px}#case .r .words{gap:0 13px}#case>.link{padding-left:0;font-size:14px}#case .pts+.tip{margin:0 0 8px}
@@ -118,9 +120,8 @@ nav .plus{position:relative}.plus i{position:absolute;top:-34px;width:58px;heigh
 #case textarea{border:0;border-radius:0;background:none;min-height:46px;padding:11px 0 11px 14px;resize:none;overflow:hidden}
 #case summary{border:0;font-weight:450;font-size:14px;color:var(--mute);min-height:46px}#case summary::after{display:none}#case summary b,.think summary{color:var(--act)!important;font-weight:650}
 .think{margin-bottom:8px}.think[open] summary{display:none!important}
-.save{position:fixed;inset:auto 0 0;z-index:5;background:url(stitch.svg) top/20px 10px repeat-x,var(--teal);color:#fff;padding:19px var(--side) calc(9px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;font-size:14px;font-weight:500}
-.save button{grid-area:1/2/3/3;min-width:112px;font-size:15px}.save .wait{background:none;color:#fff;outline-color:#ffffff80}
-.save .seam{color:var(--amber)}.save .seam .cut{stroke:#ffffff59}.save .seam circle{fill:#fff}
+#case>.link{display:flex}
+.save{display:grid;gap:8px;margin-top:22px;font-size:14px;color:var(--mute)}.save button{margin-top:8px}.save .wait{background:none;color:var(--act);outline-color:var(--act)}
 
 /* Sutures */
 .seam{display:block;max-width:100%;height:auto;color:var(--act);stroke-width:2.4}.seam .cut{stroke:var(--line);stroke-width:1.5}.seam circle{fill:var(--mute);stroke:none}.seam.full{color:var(--full)}
@@ -129,10 +130,18 @@ nav .plus{position:relative}.plus i{position:absolute;top:-34px;width:58px;heigh
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0 0 12px;line-height:1.3}.bar i{grid-column:1/-1;height:10px;display:block}.bar u{display:block;height:100%;border-radius:0 4px 4px 0}
 
 /* Cases */
-.gh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 8px}.gh h2{margin:0;font-size:18px}.gh span{color:var(--mute);font-size:14px;flex:none}
-.case{--margin:54px;display:grid;grid-template-columns:var(--margin) minmax(0,1fr);width:100%;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;font-weight:450;line-height:1.35}
-.when{padding:10px 0;font-size:13px;color:var(--mute);line-height:1.2}.when b{display:block;font-size:24px;line-height:1.1;color:var(--ink);font-weight:750}
-.entry{border-left:1.5px solid var(--amber);padding:12px 0 12px 14px;overflow-wrap:anywhere}.entry b,.entry .mute{display:block}.entry b{font-weight:650}.entry .mute{font-size:14px;margin-top:2px}.entry em{font-style:normal}
+#search{border:0;border-bottom:1.5px solid var(--line);border-radius:0;padding:10px 0;background:none;appearance:none;-webkit-appearance:none}
+.show,.show div{display:flex;align-items:center;gap:0 18px}.show{justify-content:space-between;margin:8px 0 30px}
+.show button{border:0;background:none;padding:0;min-height:44px;font-size:15px;font-weight:450;color:var(--mute);white-space:nowrap}.show [aria-pressed=true]{color:var(--act);font-weight:750}.show svg{width:15px;height:15px;margin-left:3px;vertical-align:-2px}
+.only{border:0;background:none;padding:0;display:flex;justify-content:space-between;gap:14px;width:100%;text-align:left;margin:-18px 0 22px}.only b{color:var(--act);flex:none;font-size:15px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 6px}.gh .cap{margin:0}.gh>span{color:var(--mute);font-size:14px;flex:none}
+.thread{margin-bottom:40px}
+.case{display:grid;grid-template-columns:42px minmax(0,1fr);width:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;text-align:left;font-weight:450;line-height:1.35}
+.when{padding:9px 0;font-size:13px;color:var(--mute);line-height:1.2}.when b{display:block;font-size:17px;line-height:1.3;color:var(--ink);font-weight:650}
+.entry{grid-column:2;position:relative;border-left:1.5px solid var(--line);padding:9px 0 13px 18px;overflow-wrap:anywhere}
+.entry::before{content:"";position:absolute;left:-6.75px;top:14px;width:12px;height:12px;background:var(--bg) var(--stitch) center/9px no-repeat}
+.entry b,.entry .mute{display:block}.entry b{font-weight:600}.entry .mute{font-size:14px;margin-top:1px}
+.cases .card{border:0;margin-bottom:28px}.cases .r{border:0;min-height:42px}
 .what{margin:8px 0 16px}.r.past{display:flex;justify-content:space-between;gap:12px;padding:10px 0}.past::before{display:none}.past b,.past .mute{display:block}
 
 /* Welcome: the cover of the book */

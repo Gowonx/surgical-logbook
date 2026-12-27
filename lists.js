@@ -141,7 +141,7 @@ window.ROLES = [
   ['Independent', 'Performed independently'],
 ];
 window.AGES = ['Under 1', '1–4', '5–17', '18–39', '40–64', '65 and over'];
-window.SETTINGS = ['Casualty', 'Outpatient clinic', 'Ward', 'Theatre'];
+window.SETTINGS = ['EMD', 'Outpatient clinic', 'Ward', 'Theatre'];
 window.LEVELS = { intern: 'Intern', ortho: 'Orthopaedic resident', neuro: 'Neurosurgery resident' };
 // Suggestions only. People can type any hospital.
 window.HOSPITALS = ['Muhimbili Orthopaedic Institute (MOI)', 'Muhimbili National Hospital', 'Bugando Medical Centre', 'Kilimanjaro Christian Medical Centre (KCMC)', 'Mbeya Zonal Referral Hospital', 'Benjamin Mkapa Hospital', 'Mnazi Mmoja Hospital', 'Amana Regional Referral Hospital', 'Temeke Regional Referral Hospital', 'Mwananyamala Regional Referral Hospital'];

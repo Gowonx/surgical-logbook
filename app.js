@@ -9,7 +9,7 @@ const installed = matchMedia('(display-mode: standalone)').matches || navigator.
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
 const ios = /iPhone|iPad/i.test(navigator.userAgent);
 
-let cases = [], me = null, lastBackup = null, form = null, search = '', shown = 50, filter = { kind: '', spec: '', proc: '' }, groupBy = 'month', theme = '', posts = [], range = { from: '', to: '' };
+let cases = [], me = null, lastBackup = null, form = null, search = '', shown = 50, filter = { kind: '', proc: '' }, groupBy = 'month', theme = '', posts = [], range = { from: '', to: '' };
 
 /* ---------- counting ---------- */
 function needs(list) {
@@ -57,6 +57,8 @@ const choice = (name, title, options, value) => `<div class="r" data-f="${name}"
 // Choices that have an order sit on a line of thread, and the chosen one is a stitch.
 const scale = (name, title, options, value, tip = '') => `<div class="scale" data-f="${name}" role="radiogroup" aria-label="${title}"><span class="lab" aria-hidden="true">${title}</span>${chips(name, options, value, 'chips pts').replace('<div', `<div style="--n:${options.length}"`)}${tip}</div>`;
 const SHORT = { 'Direct supervision': 'Direct', 'Indirect supervision': 'Indirect', '65 and over': '65+', 'Outpatient clinic': 'Clinic' };
+// EMD was called Casualty until 27 Dec 2026, so older cases, drafts and backups still say that.
+const renamed = (c) => (c && c.setting === 'Casualty' ? { ...c, setting: 'EMD' } : c);
 const roleTip = (n) => (+n === 3 || +n === 4 ? ROLES[n - 1][1] : '');
 const fact = (title, value) => `<div class="r"><span class="lab">${title}</span><span class="val">${value}</span></div>`;
 const link = (title, value, attr) => `<button class="r" ${attr}><span class="lab">${title}</span>${value ? `<span class="val">${value}</span>` : ''}${icon('next')}</button>`;
@@ -93,7 +95,7 @@ const views = {
       ${half ? card(link('Finish the case you started', '', 'data-go="log"'), '', 'draft') : ''}
       ${backupNote()}
       ${cases.length ? nearly() : ''}
-      ${last.length ? `<div class="head"><h2>Latest cases</h2><button class="link" data-go="cases">See all</button></div>${card(last.map(caseRow).join(''), '', 'ledger')}`
+      ${last.length ? `<div class="head"><h2>Latest cases</h2><button class="link" data-go="cases">See all</button></div>${caseRows(last, true)}`
         : `<h2>Your latest cases will show here</h2><p class="mute">The first one takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
 
@@ -107,12 +109,11 @@ const views = {
 
   cases() {
     if (!cases.length) return '<h2>No cases yet</h2><p class="mute">Cases you log are listed here, grouped by month or by rotation.</p><button class="main wide" data-go="log">Log a case</button>';
-    const has = new Set(cases.map(specialty)), other = groupBy === 'month' ? 'rotation' : 'month';
-    const flip = (k, v, t) => `<button class="tog" data-filter="${k}" data-v="${v}" aria-pressed="${filter[k] === v}">${t}</button>`;
-    return `${exampleNote()}${seg('Show', 'data-filter="kind" data-v', KINDS, filter.kind)}
-      <label class="sr" for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search cases" autocomplete="off">
-      <div class="chips sort">${['ortho', 'neuro'].filter((k) => has.has(k)).map((k) => flip('spec', k, LISTS[k].label)).join('')}${filter.proc ? `<button class="tog" data-do="noproc" aria-pressed="true">${esc(filter.proc.split('|')[2])} ✕</button>` : ''}
-      <button class="link" data-by="${other}" aria-label="Grouped by ${groupBy}. Group by ${other}">By ${groupBy}${icon('swap')}</button></div>
+    const other = groupBy === 'month' ? 'rotation' : 'month';
+    return `${exampleNote()}<label class="sr" for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search a department, diagnosis…" autocomplete="off">
+      <div class="show"><div role="group" aria-label="Show">${KINDS.map(([k, t]) => `<button data-filter="kind" data-v="${k}" aria-pressed="${filter.kind === k}">${t}</button>`).join('')}</div>
+      <button data-by="${other}" aria-label="Grouped by ${groupBy}. Group by ${other}">By ${groupBy}${icon('swap')}</button></div>
+      ${filter.proc ? `<button class="only" data-do="noproc">${esc(filter.proc.split('|')[2])}<b>Show all</b></button>` : ''}
       <div id="list">${caseList()}</div>`;
   },
 
@@ -125,12 +126,12 @@ const views = {
       ${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`, op ? 'The procedure' : 'The case')}
     ${op ? card(scale('role', 'Role', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) + choice('size', 'Size', ['Major', 'Minor'], f.size), 'Your part') : ''}
     ${card(scale('age', 'Age', brief(AGES), f.age) + choice('sex', 'Sex', ['Male', 'Female'], f.sex), 'The patient')}
-    ${card(`${choice('setting', 'Setting', brief(['Theatre', 'Casualty', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
+    ${card(`${choice('setting', 'Setting', brief(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and rotation</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Rotation', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
     <datalist id="sups">${sups.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
     <details class="think" ${f.notes ? 'open' : ''}><summary>Add a reflection</summary>${area('notes', 'Reflection', f.notes, 'maxlength="2000" placeholder="What did you learn?"')}</details>
     ${f.id ? '' : '<button type="button" class="link" data-do="clearform">Clear form</button>'}
-    <div class="save"><div id="seam" aria-hidden="true"></div><span id="togo" role="status"></span><button class="amber" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button></div></form>`;
+    <div class="save"><div id="seam" aria-hidden="true"></div><span id="togo" role="status"></span><button class="amber wide" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button></div></form>`;
   },
 
   case(id) {
@@ -182,7 +183,10 @@ const views = {
 const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) && (!range.to || c.date <= range.to));
 
 // The date sits in the margin, as in a paper logbook.
-const caseRow = (c) => `<button class="case" data-open="${esc(c.id)}"><span class="when"><b>${+c.date.slice(8)}</b>${MON[c.date.slice(5, 7) - 1]}</span><span class="entry"><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b>${c.kind === 'procedure' ? esc(c.dx) : '<em>Clerkship</em>'}<span class="mute">${c.kind === 'procedure' ? `${ROLES[c.role - 1][0]}, ` : ''}${esc(c.kind === 'procedure' ? c.setting.toLowerCase() : c.setting)}</span></span></button>`;
+const place = (s) => (s === 'EMD' ? s : (SHORT[s] || s).toLowerCase());
+// A row is one stitch on the thread. The day is written once for all the cases that share it.
+const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry"><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)}, ${ROLES[c.role - 1][0].toLowerCase()}` : `Clerkship, ${place(c.setting)}`}</span></span></button>`; };
+const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
 
@@ -253,11 +257,13 @@ function yearCloth() {
 }
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+const DEPTS = { neuro: ['neurosurgery', 'neurosurgical'], ortho: ['orthopaedics', 'orthopedics', 'orthopaedic surgery'] };
 function caseList() {
-  const q = search.trim().toLowerCase();
-  const hit = sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.spec || specialty(c) === filter.spec) && (!filter.proc || skillKey(c) === filter.proc)
-    && (!q || [c.proc, c.dx, c.sup, c.group, c.hospital, c.rotation, c.notes, nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
-  if (!hit.length) return '<p>No cases match. Try another search, or turn off a filter.</p>';
+  // A department's name finds all of its cases, and not everything logged at a hospital with that word in its name.
+  const q = search.trim().toLowerCase(), dept = q.length < 4 ? '' : Object.keys(DEPTS).find((k) => DEPTS[k].some((n) => n.startsWith(q))) || '';
+  const hit = sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc)
+    && (!q || (dept ? specialty(c) === dept : c.hospital.toLowerCase().includes(q)) || [c.proc, c.dx, c.sup, c.group, c.rotation, c.notes, c.setting, c.setting === 'EMD' ? 'casualty' : '', nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
+  if (!hit.length) return '<p class="mute">No cases match.</p>';
   const groups = new Map();
   hit.forEach((c) => {
     const name = groupBy === 'month' ? `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}` : (c.rotation || 'No rotation').trim(), k = name.toLowerCase();
@@ -268,7 +274,7 @@ function caseList() {
   return [...groups.values()].map((g) => {
     if (left <= 0) return '';
     const some = g.list.slice(0, left); left -= some.length;
-    return `<div class="gh"><h2>${esc(g.name)}</h2><span>${g.list.length} ${g.list.length === 1 ? 'case' : 'cases'}</span></div>${card(some.map(caseRow).join(''))}`;
+    return `<div class="gh"><h2 class="cap">${esc(g.name)}</h2><span>${g.list.length}<span class="sr"> ${g.list.length === 1 ? 'case' : 'cases'}</span></span></div>${caseRows(some, groupBy !== 'month')}`;
   }).join('') + (hit.length > shown ? '<button class="wide" data-do="more">Show more</button>' : '');
 }
 const backupDue = () => { const real = cases.filter((c) => !c.example); return real.length >= 5 && real.some((c) => c.made > (lastBackup || 0)) && Date.now() - (lastBackup || 0) > 7 * 864e5; };
@@ -375,6 +381,7 @@ function tidyPost(p) {
 
 // Keeps only known fields and valid values. Used on save and on restore.
 function clean(c) {
+  c = renamed(c);
   const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), one = (v, a) => (a.includes(v) ? v : a[0]);
   const op = c.kind !== 'clerked';
   if (!c || typeof c.id !== 'string' || !/^[\w-]{1,64}$/.test(c.id) || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(c.date)) throw new Error('Not a logbook case');
@@ -497,7 +504,7 @@ function examples() {
   for (let i = 0; i < 64; i++) {
     const p = items[(i * 5) % Math.min(items.length, 13)], d = new Date();
     d.setDate(d.getDate() - Math.round(i * 4.7));
-    out.push(clean({ id: uid(), made: d.getTime(), kind: i % 8 === 5 ? 'clerked' : 'procedure', date: day(d), dx: `Example: ${dx[me.level].toLowerCase()}`, ind: 'Example indication', age: pickOne(AGES, i * 5 + 3), sex: pickOne(['Male', 'Male', 'Female'], i), setting: pickOne(['Theatre', 'Casualty', 'Theatre', 'Ward'], i), hospital: me.hospital, rotation: me.rotation, sup: pickOne(['Dr Example A', 'Dr Example B', ''], i), notes: '', proc: p.name, group: p.group, list: me.level, size: p.size, role: Math.min(5, Math.max(1, 5 - Math.floor(i / 14) - (i % 3 === 0 ? 1 : 0))), urgency: pickOne(['Emergency', 'Elective'], i), example: true }));
+    out.push(clean({ id: uid(), made: d.getTime(), kind: i % 8 === 5 ? 'clerked' : 'procedure', date: day(d), dx: `Example: ${dx[me.level].toLowerCase()}`, ind: 'Example indication', age: pickOne(AGES, i * 5 + 3), sex: pickOne(['Male', 'Male', 'Female'], i), setting: pickOne(['Theatre', 'EMD', 'Theatre', 'Ward'], i), hospital: me.hospital, rotation: me.rotation, sup: pickOne(['Dr Example A', 'Dr Example B', ''], i), notes: '', proc: p.name, group: p.group, list: me.level, size: p.size, role: Math.min(5, Math.max(1, 5 - Math.floor(i / 14) - (i % 3 === 0 ? 1 : 0))), urgency: pickOne(['Emergency', 'Elective'], i), example: true }));
   }
   return out;
 }
@@ -513,7 +520,7 @@ document.addEventListener('click', async (e) => {
   else if (d.open) { openCase = d.open; go('cases'); }
   else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); $('proc').focus({ preventScroll: true }); }
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
-  else if (d.skill) { filter = { kind: '', spec: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
+  else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
   else if (d.month) { $('wk').textContent = d.month; document.querySelectorAll('[data-month]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
   else if (d.range) { range = { from: d.range === 'month' ? day().slice(0, 8) + '01' : d.range === 'post' ? me.start : '', to: d.range === 'all' ? '' : day() }; $('from').value = range.from; $('to').value = range.to; resetPdf(); }
   else if (d.unpost) { const was = posts; posts = posts.filter((_, i) => i !== +d.unpost); try { await Store.set('posts', posts); show(false); toast('Post removed. Its cases are still here.', 'Undo', async () => { posts = was; await Store.set('posts', posts); show(false); }); } catch (x) { posts = was; failed(x); } }
@@ -570,6 +577,7 @@ addEventListener('hashchange', () => { show(); });
     await Store.open();
     [cases, me, lastBackup, form, theme, groupBy, posts] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts')]);
     posts = posts || [];
+    cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me || null; form = form || null;
     if (form && !form.id && !form.dateSet) form.date = day();
