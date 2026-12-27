@@ -37,7 +37,7 @@ async function makePdf(cases, profile, from, to) {
     ['Name', profile.name], ['Level', levelText(profile)], ['Hospital', profile.hospital],
     ['Period', `${nice(from || list[0].date)} to ${nice(to || list.at(-1).date)}`],
     ['Entries', `${procs.length} procedures, ${clerked.length} clerkships`],
-    ['Signed', `${list.filter((c) => c.sign).length} of ${list.length} entries signed by a supervisor`]].map((r) => r.map(T)) });
+    ['Signed off', `${list.filter(verified).length} verified${list.some((c) => c.sign && !verified(c)) ? `, ${list.filter((c) => c.sign && !verified(c)).length} signed by finger only` : ''}, of ${list.length} entries`]].map((r) => r.map(T)) });
 
   if (procs.length) {
     y = say('Totals by procedure', room(y + 10, 40), 13, 'bold');
@@ -54,7 +54,7 @@ async function makePdf(cases, profile, from, to) {
     y = say('Required numbers: Medical, Dental and Allied Health Professionals (Internship) Regulations, 2018 (GN 703), Tanzania.', y + 5, 8.5);
   }
   // A signed case carries its signature in the supervisor column, as in a paper logbook.
-  const signedBy = (c) => (!c.sign ? T(c.sup) : { ink: c.sign.ink, content: T(`${c.sup && c.sup.trim().toLowerCase() !== c.sign.name.toLowerCase() ? `${c.sup}\nSigned by ` : ''}${c.sign.name}\n${signedOn(c.sign)}`), styles: { cellPadding: { top: 1.6, left: 1.6, right: 1.6, bottom: 11 } } });
+  const signedBy = (c) => (verified(c) ? T(`${c.sub.by}\n${c.sub.no}, ${nice(day(new Date(c.sub.at)))}\n${gradeText(c.sub.scale, c.sub.grade)}\nCheck ${spaced(c.sub.receipt)}`) : !c.sign ? T(c.sup) : { ink: c.sign.ink, content: T(`${c.sup && c.sup.trim().toLowerCase() !== c.sign.name.toLowerCase() ? `${c.sup}\nSigned by ` : ''}${c.sign.name}\n${signedOn(c.sign)}`), styles: { cellPadding: { top: 1.6, left: 1.6, right: 1.6, bottom: 11 } } });
   const drawInk = (ink, x, yy, w) => {
     const k = w / PAD[0];
     doc.setDrawColor(20).setLineWidth(0.25).setLineCap('round').setLineJoin('round');
@@ -74,7 +74,12 @@ async function makePdf(cases, profile, from, to) {
   }
   // One line for each time a supervisor signed, so a reader can follow up with them.
   const signs = new Map();
-  list.forEach((c) => { if (!c.sign) return; if (!signs.has(c.sign.id)) signs.set(c.sign.id, { s: c.sign, n: 0 }); signs.get(c.sign.id).n++; });
+  list.forEach((c) => { if (!c.sign || verified(c)) return; if (!signs.has(c.sign.id)) signs.set(c.sign.id, { s: c.sign, n: 0 }); signs.get(c.sign.id).n++; });
+  if (list.some(verified)) {
+    const at = [...new Set(list.filter(verified).map((c) => c.sub.place))].filter(Boolean).join(', ');
+    y = say('Verified sign-offs', room(y + 10, 30), 13, 'bold');
+    y = say(`Signed off by approved supervisors${at ? ` of ${at}` : ''}, from their own accounts. To check one, enter its check code at ${location.origin}${location.pathname}#verify`, y, 9.5);
+  }
   if (signs.size) {
     y = say('Signatures', room(y + 10, 45), 13, 'bold');
     y = table({ startY: y, didDrawCell, head: [['Signed on', 'Name', 'Position', 'Entries', 'Signature']], columnStyles: { 0: { cellWidth: 25 }, 3: { cellWidth: 18 }, 4: { cellWidth: 29 } },

@@ -81,17 +81,17 @@ function postFields(p) {
 /* ---------- views ---------- */
 const views = {
   welcome() {
-    return `<form id="setup" novalidate><div class="cover"><div class="plate"><h1>Surgical logbook</h1><div data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Your name"></div></div></div>
+    return `<form id="setup" novalidate><div class="cover"><div class="plate"><h1>Surgical logbook</h1><div data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Your name" value="${esc(places[0]?.name || '')}"></div></div></div>
     ${phone && !installed && !inClaude ? `<div class="note"><p><b>Add this app to your Home Screen first.</b> ${ios ? 'In Safari, tap Share, then Add to Home Screen, and open it from there. Entries made in Safari do not move across, and Safari can delete them after a week without use.' : 'In your browser menu, tap Add to Home screen or Install app. It then opens like any other app, even offline.'}</p></div>` : ''}
-    ${postFields({ level: '', year: '', hospital: '', rotation: '', start: '' })}
+    ${postFields({ level: places[0]?.grade === 'intern' ? 'intern' : '', year: '', hospital: '', rotation: '', start: '' })}
     <p class="under"><b>Your entries stay on this device.</b> There is no account and nothing is uploaded. If you lose the phone or clear the browser's data, your entries go too, so save a backup file regularly.</p>
-    <button class="main wide">Open my logbook</button></form>
+    <button class="main wide">Open my logbook</button></form>${SRV && !places.length ? '<button class="link wide" data-go="hub">I am a supervisor or have a code from my institution</button>' : ''}
     <details class="card"><summary>I have a backup file</summary><div class="in"><label for="restore">Choose your backup file</label><input type="file" id="restore" accept=".json,application/json"></div></details>`;
   },
 
   home() {
     const last = sorted().slice(0, 3), half = form && !form.id && (form.proc || form.dx);
-    return `<section class="cloth">${yearCloth()}</section>${exampleNote()}
+    return `<section class="cloth">${yearCloth()}</section>${exampleNote()}${homeNote()}
       ${half ? card(link('Finish the case you started', '', 'data-go="log"'), '', 'draft') : ''}
       ${backupNote()}
       ${cases.length ? nearly() : ''}
@@ -147,7 +147,7 @@ const views = {
       ${card(rows([['Date', nice(c.date)], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Setting', c.setting], ['Supervisor', c.sup], ['Hospital', c.hospital], ['Rotation', c.rotation]]))}
       ${c.notes ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
       ${c.sign ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
-      <div class="stack">${c.sign ? '' : `<button class="amber wide" data-sign="${esc(c.id)}">Get this case signed</button>`}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
+      ${subCard(c)}<div class="stack">${signButtons(c)}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
   },
 
   progress() {
@@ -171,17 +171,17 @@ const views = {
   reports() {
     return `<p class="mute">A PDF with your totals, your case list, the signatures you have collected, and a space for a final comment and signature.</p>
       <div class="chips sort">${[['all', 'All cases'], ['month', 'This month'], ...(me.start && me.start <= day() ? [['post', 'This post']] : [])].map(([k, t]) => `<button class="tog" data-range="${k}">${t}</button>`).join('')}</div>
-      ${card(field('from', 'From', range.from, 'type="date"') + field('to', 'To', range.to, 'type="date"') + `<div class="r"><span class="lab">Cases</span><span class="val" id="many">${inRange().length}</span></div><div class="r"><span class="lab">Signed</span><span class="val" id="manysigned">${inRange().filter((c) => c.sign).length}</span></div>`)}
+      ${card(field('from', 'From', range.from, 'type="date"') + field('to', 'To', range.to, 'type="date"') + `<div class="r"><span class="lab">Cases</span><span class="val" id="many">${inRange().length}</span></div><div class="r"><span class="lab">Signed</span><span class="val" id="manysigned">${inRange().filter((c) => c.sign || verified(c)).length}</span></div>`)}
       <p class="under">Leave the dates empty to include everything.</p>
       <button class="main wide" data-do="pdf">Create PDF</button>`;
   },
 
   account() {
-    return `${card(fact('Name', esc(me.name)) + fact('Level', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Rotation', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}
+    return `${card(fact('Name', esc(me.name)) + fact('Level', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Rotation', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}${hubLink()}
       ${card(fact('Last backup', lastBackup ? nice(day(new Date(lastBackup))) : 'None yet') + link('Save backup file', '', 'data-do="backup"') + '<div class="r tall"><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>', 'Backup')}
       <p class="under">Keep the file somewhere other than this phone, such as your email or cloud drive. Restoring adds to what is here and deletes nothing.</p>
       <h3 class="cap">Colours</h3><div role="radiogroup" aria-label="Colours">${chips('theme', [['', 'As phone'], ['light', 'Light'], ['dark', 'Dark']], theme)}</div>
-      <h3 class="cap">Privacy</h3><p class="under">Your entries stay on this device. The app has no accounts, no tracking and no server that receives your cases. Anyone who can unlock this phone can read them. PDFs and backup files hold your cases and signatures too, so share them with care. ${PRIVATE}</p>
+      <h3 class="cap">Privacy</h3><p class="under">Your entries stay on this device. ${SRV ? 'Only a case you send for verified sign-off goes to your institution’s records, without your notes. There is no tracking.' : 'The app has no accounts, no tracking and no server that receives your cases.'} Anyone who can unlock this phone can read them. PDFs and backup files hold your cases and signatures too, so share them with care. ${PRIVATE}</p>
       <details class="card" id="danger"><summary>Delete everything on this device</summary><div class="in"><p>This removes every case and your details. It cannot be undone, so save a backup first.</p><label for="sure">Type DELETE to confirm</label><input id="sure" autocomplete="off"><p></p><button class="danger" data-do="wipe">Delete everything</button></div></details>`;
   },
 };
@@ -189,7 +189,7 @@ const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) 
 
 // The date sits in the margin, as in a paper logbook.
 // A row is one stitch on the thread. A procedure shows its diagnosis and your role below it. A clerkship is already titled by its diagnosis. The day is written once for all the cases that share it.
-const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry">${c.sign ? `<span class="ok">${icon('tick')}Signed</span>` : ''}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
+const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry">${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
@@ -286,20 +286,23 @@ const backupDue = () => { const real = cases.filter((c) => !c.example); return r
 let openCase = null;
 function show(focus = true) {
   const at = location.hash.slice(1).replace('export', 'reports').replace('more', 'account');
-  const v = !me ? 'welcome' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign'].includes(at) ? at : 'home';
+  if (SRV && at.startsWith('scan-')) { history.replaceState(null, '', '#inbox'); return claim(at); }
+  const open = SRV && (['hub', 'inbox', 'people', 'verify'].includes(at) || (me && at === 'send')) ? at : '';
+  if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') hub.info = null; if (at !== 'verify') receipt = null;
+  const v = open || (!me ? (places.length && at !== 'start' ? 'hub' : 'welcome') : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
   if (v === 'log' && !form) form = blank();
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' ? 'cases' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.body.className = !me ? 'setup' : v === 'log' ? 'logging' : v;
-  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.body.className = v === 'welcome' ? 'setup' : !me ? `solo ${v}` : v === 'log' ? 'logging' : v;
+  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'intern' ? 'Intern' : LISTS[me.level].label + (me.year ? `, year ${me.year}` : '')}</span></button>`;
-  $('main').innerHTML = openCase ? views.case(openCase) : views[v]();
+  $('main').innerHTML = openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount();
-  if (focus) { scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
+  if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
 
@@ -369,16 +372,24 @@ async function saveCase(sure) {
   if (!f.id && !f.dateSet) f.date = day();
   if (!mark($('case'), problems(f))) return;
   const old = cases.find((c) => c.id === f.id);
-  const c = clean({ ...f, id: f.id || uid(), made: old ? old.made : Date.now(), sign: null });
+  const c = clean({ ...f, id: f.id || uid(), made: old ? old.made : Date.now(), sign: null, sub: null });
   // A signature covers the case as it was signed. If that changes, the signature goes.
-  if (old?.sign) { if (sameCase(old, c)) c.sign = old.sign; else if (sure !== true) return $('unsign').showModal(); }
+  if (old && sameCase(old, c)) { if (old.sign) c.sign = old.sign; if (old.sub) c.sub = old.sub; }
+  else if (old) {
+    if (old.sub?.state === 'returned') c.sub = old.sub;
+    if (sure !== true && (old.sign || verified(old) || old.sub?.state === 'waiting')) {
+      $('unsignText').textContent = old.sub?.state === 'waiting' ? `${old.sub.by} has this case and has not signed it yet. If you save these changes, it is taken back and you will need to send it again.` : 'A supervisor signed this case as it was. If you save these changes, it will need to be signed again.';
+      return $('unsign').showModal();
+    }
+    withdraw(old);
+  }
   try { await Store.put(c); } catch (x) { return failed(x); }
   cases = cases.filter((x) => x.id !== c.id).concat(c);
   await dropDraft();
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = '';
   go(old ? 'cases' : 'home');
-  toast(old?.sign && !c.sign ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
+  toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
 }
 
 // A person's details and current post. Older saved details have no year or start date, and that is fine.
@@ -397,6 +408,7 @@ function clean(c) {
   if (op) Object.assign(out, { proc: s(c.proc, 120), group: s(c.group, 60) || 'Other', list: LISTS[c.list] ? c.list : '', size: one(c.size, ['Major', 'Minor']), role: Math.min(5, Math.max(1, Math.round(+c.role) || 1)), ind: s(c.ind, 200), urgency: one(c.urgency, ['Elective', 'Emergency']) });
   if (c.example) out.example = true;
   const sign = cleanSign(c.sign); if (sign) out.sign = sign;
+  const sent = cleanSub(c.sub); if (sent) out.sub = sent;
   return out;
 }
 
@@ -452,7 +464,7 @@ async function deliver(blob, filename) {
   return true;
 }
 
-const resetPdf = () => { const b = document.querySelector('[data-do=pdf]'); b.blob = null; b.textContent = 'Create PDF'; $('many').textContent = inRange().length; $('manysigned').textContent = inRange().filter((c) => c.sign).length; };
+const resetPdf = () => { const b = document.querySelector('[data-do=pdf]'); b.blob = null; b.textContent = 'Create PDF'; $('many').textContent = inRange().length; $('manysigned').textContent = inRange().filter((c) => c.sign || verified(c)).length; };
 
 const actions = {
   async pdf(b) {
@@ -492,7 +504,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; me = form = lastBackup = null; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -548,13 +560,14 @@ document.addEventListener('click', async (e) => {
   else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); signing.ink = ''; const y = scrollY; show(false); scrollTo(0, y); }
   else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); }
   else if (d.edit) { form = { ...blank(), ...cases.find((c) => c.id === d.edit), dateSet: true }; keepDraft(); go('log'); }
-  else if (d.copy) { const c = cases.find((x) => x.id === d.copy); form = { ...blank(), ...c, id: '', made: 0, example: false, sign: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', urgency: c.urgency || '', dateSet: true }; keepDraft(); go('log'); }
+  else if (d.copy) { const c = cases.find((x) => x.id === d.copy); form = { ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', urgency: c.urgency || '', dateSet: true }; keepDraft(); go('log'); }
   else if (d.del) {
     const c = cases.find((x) => x.id === d.del);
     try { await Store.del(c.id); } catch (x) { return failed(x); }
+    if (pending(c)) { withdraw(c); delete c.sub; }
     cases = cases.filter((x) => x !== c); openCase = null; show();
     toast('Case deleted', 'Undo', async () => { try { await Store.put(c); cases.push(c); show(); } catch (x) { failed(x); } });
-  } else if (d.do) actions[d.do](b);
+  } else if (d.do) (actions[d.do] || iActions[d.do])(b);
 });
 // Opening a folded part of the form lets its text box take its full height.
 document.addEventListener('toggle', (e) => { if (e.target.open && e.target.closest('#case')) grow(); }, true);
@@ -562,6 +575,7 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'case') return saveCase();
   if (e.target.id === 'signform') return saveSign();
+  if (iForms[e.target.id]) return busy(e.target, () => iForms[e.target.id](e.target, e.submitter?.value === 'yes'));
   const v = Object.fromEntries(new FormData(e.target)), er = {};
   if (!v.level) er.level = 'Choose one.';
   ['name', 'hospital', 'rotation'].forEach((k) => { v[k] = (v[k] || '').trim(); if (!v[k]) er[k] = 'Please fill this in.'; });
@@ -599,13 +613,14 @@ addEventListener('hashchange', () => { show(); });
 (async () => {
   try {
     await Store.open();
-    [cases, me, lastBackup, form, theme, groupBy, posts] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places')]);
+    session = (SRV && session) || null; places = (session && places) || [];
     posts = posts || [];
     cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me || null; form = form || null;
     if (form && !form.id && !form.dateSet) form.date = day();
-    show(false);
+    show(false); loadFor((location.hash.slice(1) || 'home'));
   } catch (e) {
     console.error(e);
     $('main').innerHTML = '<h2>This browser cannot keep a logbook</h2><p>The app needs to store entries on your device, and this browser is blocking that. Turn off private browsing, or open the app in another browser.</p>';

@@ -16,7 +16,7 @@ function cleanSign(s) {
 }
 const signedOn = (s) => nice(day(new Date(s.at)));
 const inkSvg = (ink, extra = 'aria-hidden="true"') => `<svg class="ink" viewBox="0 0 ${PAD.join(' ')}" ${extra}><path d="${esc(ink)}"/></svg>`;
-const unsigned = () => sorted().filter((c) => !c.sign);
+const unsigned = () => sorted().filter((c) => !c.sign && !verified(c) && !pending(c));
 const count = (n) => `${n} ${n === 1 ? 'case' : 'cases'}`;
 
 function startSign(ids) { signing = { step: ids ? 2 : 1, ids: new Set(ids || []), single: !!ids, name: '', post: '', ink: '' }; if (ids) guessSigner(); go('sign'); }
