@@ -253,8 +253,7 @@ function yearCloth() {
   }).join('');
   return `<p class="sum"><b>${thisWeek}</b> this week, <b>${total}</b> in twelve months</p><div class="year">${bars}</div>
     <div class="legend"><span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, 'op')}</svg>Procedure</span><span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, 'cl')}</svg>Clerkship</span><span>One stitch is ${each === 1 ? 'one case' : `about ${each} cases`}</span></div>
-    <p id="wk" role="status">${say(months[11])}</p>
-    <p class="jina"><b lang="sw">Haba na haba hujaza kibaba</b>Little by little fills the measure</p>`;
+    <p id="wk" role="status">${say(months[11])}</p>`;
 }
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
