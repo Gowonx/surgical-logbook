@@ -34,7 +34,7 @@ async function makePdf(cases, profile, from, to) {
   let y = say('TEST medical logbook, not a real record', 24, 22, 'bold');
   if (list.some((c) => c.example)) y = say('EXAMPLE DATA: not a real record', y + 1, 11, 'bold');
   y = table({ startY: y + 2, theme: 'plain', columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } }, styles: { fontSize: 10, cellPadding: 1.2, textColor: 20 }, body: [
-    ['Name', profile.name], ['Level', levelText(profile)], ['Hospital', profile.hospital],
+    ['Name', profile.name], ['Cadre', levelText(profile)], ['Hospital', profile.hospital],
     ['Period', `${nice(from || list[0].date)} to ${nice(to || list.at(-1).date)}`],
     ['Entries', `${procs.length} procedures, ${clerked.length} clerkships`],
     ['Signed off', `${list.filter(verified).length} verified${list.some((c) => c.sign && !verified(c)) ? `, ${list.filter((c) => c.sign && !verified(c)).length} signed by finger only` : ''}, of ${list.length} entries`]].map((r) => r.map(T)) });
@@ -50,7 +50,7 @@ async function makePdf(cases, profile, from, to) {
   }
   if (profile.level === 'intern') {
     y = say('Progress against required numbers', room(y + 8, 40), 13, 'bold');
-    y = table({ startY: y, head: [['Procedure', 'Counted from level', 'Logged', 'Required']], body: needs(list).map((n) => [T(n.name), String(n.from), String(n.done), String(n.need)]) });
+    y = table({ startY: y, head: [['Rotation', 'Procedure', 'Counted from level', 'Logged', 'Required']], columnStyles: { 0: { cellWidth: 42 } }, body: needs(list).map((n) => [T(n.group), T(n.name), String(n.from), String(n.done), String(n.need)]) });
     y = say('Required numbers: Medical, Dental and Allied Health Professionals (Internship) Regulations, 2018 (GN 703), Tanzania.', y + 5, 8.5);
   }
   // A signed case carries its signature in the supervisor column, as in a paper logbook.

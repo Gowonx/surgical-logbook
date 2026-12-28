@@ -89,12 +89,12 @@ const iViews = {
     const back = me ? `<button class="link back" data-go="account">${icon('back')}Account</button>` : '';
     if (hub.info) {
       const i = hub.info;
-      return `<button class="link back" data-do="hubback">${icon('back')}Back</button><h2>${esc(i.institution)}</h2>${card(fact('Name', esc(i.name)) + fact('Level', GRADES[i.grade]) + (i.coordinator ? fact('Role', 'Program coordinator') : ''))}
+      return `<button class="link back" data-do="hubback">${icon('back')}Back</button><h2>${esc(i.institution)}</h2>${card(fact('Name', esc(i.name)) + fact('Cadre', GRADES[i.grade]) + (i.coordinator ? fact('Role', 'Program coordinator') : ''))}
         <p class="mute">Not you? Go back and check the code with your coordinator.</p>
         ${session ? '<button class="main wide" data-do="redeem">Join this institution</button>'
           : ''}`;
     }
-    return `${back}${places.map((p) => `<section class="place"><h2>${esc(p.institution)}</h2>${card(fact('Name', esc(p.name)) + fact('Level', GRADES[p.grade]) + (p.no ? fact('Supervisor ID', `<b class="code">${esc(p.no)}</b>`) : '') + (p.signs.length ? fact('Signs for', esc(p.rotations.filter((r) => p.signs.includes(r.id)).map((r) => r.name).join(', '))) : ''))}</section>`).join('') || '<h2>No institution yet</h2>'}
+    return `${back}${places.map((p) => `<section class="place"><h2>${esc(p.institution)}</h2>${card(fact('Name', esc(p.name)) + fact('Cadre', GRADES[p.grade]) + (p.no ? fact('Supervisor ID', `<b class="code">${esc(p.no)}</b>`) : '') + (p.signs.length ? fact('Signs for', esc(p.rotations.filter((r) => p.signs.includes(r.id)).map((r) => r.name).join(', '))) : ''))}</section>`).join('') || '<h2>No institution yet</h2>'}
       ${canSign() || runs() ? `<div class="stack gapless">${canSign() ? `<button class="amber wide" data-go="inbox">Cases to sign off${inbox?.waiting.length ? ` (${inbox.waiting.length})` : ''}</button>` : ''}${runs() ? '<button class="main wide" data-go="people">People and progress</button>' : ''}</div>` : ''}
       ${me ? '' : '<button class="wide" data-go="start">Start my own logbook</button>'}
       <details class="card gap"><summary>Join another institution</summary><div class="in">${codeForm('')}</div></details>
@@ -131,7 +131,7 @@ const iViews = {
     return `<button class="link back" data-go="hub">${icon('back')}Institution</button><h2>${esc(p.institution)}</h2>
       ${group('Students and trainees', staff.filter((x) => !x.no && !x.coordinator), (x) => `${x.approved.length} signed`)}
       ${group('Supervisors', staff.filter((x) => x.no || x.coordinator), (x) => (x.no ? `Signed ${x.signed}` : 'Coordinator'))}
-      <form id="addform" novalidate><h2>Add a person</h2>${card(field('pname', 'Name', '', 'maxlength="80"') + choice('grade', 'Level', Object.entries(GRADES), ''))}<button class="main wide">Add and get their code</button></form>
+      <form id="addform" novalidate><h2>Add a person</h2>${card(field('pname', 'Name', '', 'maxlength="80"') + choice('grade', 'Cadre', Object.entries(GRADES), ''))}<button class="main wide">Add and get their code</button></form>
       <h2>Rotations</h2>${card(p.rotations.map((r) => `<div class="r"><span class="val plain">${esc(r.name)}</span></div>`).join(''))}<form id="rotform" novalidate>${card(field('rname', 'New rotation', '', 'maxlength="80"'))}<button class="wide">Add rotation</button></form>
       <h2>Grading scale</h2><p class="mute">Changing this affects new sign-offs only. Grades already given stay as they are.</p>${chips('scale', [['level', 'Below, meets, above'], ['ten', 'Out of 10']], p.scale)}`;
   },
@@ -157,7 +157,7 @@ function personView(p) {
   const x = staff.find((y) => y.id === openPerson), senior = ['resident', 'specialist', 'consultant'].includes(x.grade), self = x.id === p.person;
   const by = new Map(); x.approved.forEach((a) => { const k = a.kind === 'procedure' ? a.proc : 'Clerkship'; by.set(k, (by.get(k) || 0) + 1); });
   const marks = new Map(); x.approved.forEach((a) => { const k = gradeText(a.scale, a.grade); marks.set(k, (marks.get(k) || 0) + 1); });
-  return `<button class="link back" data-do="personback">${icon('back')}People</button><h2>${esc(x.name)}</h2>${card(fact('Level', GRADES[x.grade]) + (x.no ? fact('Supervisor ID', `<b class="code">${esc(x.no)}</b>`) + fact('Signed off', count(x.signed)) + fact('To sign', count(x.waitingFor)) : '') + (x.joined ? fact('Joined', nice(day(new Date(x.joined)))) : ''))}
+  return `<button class="link back" data-do="personback">${icon('back')}People</button><h2>${esc(x.name)}</h2>${card(fact('Cadre', GRADES[x.grade]) + (x.no ? fact('Supervisor ID', `<b class="code">${esc(x.no)}</b>`) + fact('Signed off', count(x.signed)) + fact('To sign', count(x.waitingFor)) : '') + (x.joined ? fact('Joined', nice(day(new Date(x.joined)))) : ''))}
     ${x.code ? `<div class="note"><p>Give ${esc(x.name)} this code. It works once, for 30 days.</p><p class="big code">${spaced(x.code)}</p><button data-copycode="${esc(x.code)}">Copy code</button></div>` : ''}
     ${senior ? `<form id="supform"><h3 class="cap">Can sign off cases in</h3><div class="tick">${p.rotations.map((r) => `<label><input type="checkbox" name="rots" value="${esc(r.id)}" ${x.signs.includes(r.id) ? 'checked' : ''}><i aria-hidden="true"></i><span><b>${esc(r.name)}</b></span></label>`).join('')}</div><button class="main wide">Save approval</button></form>` : ''}
     ${x.grade === 'consultant' ? '' : `<h3 class="cap">Verified cases</h3><p class="mute">${count(x.approved.length)} signed off, ${x.waiting} waiting, ${x.returned} returned. Cases that were never sent for sign-off are private and are not counted here.</p>
@@ -282,7 +282,7 @@ const iForms = {
   },
   async addform(f) {
     const name = val(f, 'pname'), grade = f.querySelector('[name=grade]:checked')?.value;
-    if (!mark(f, { ...(name.length < 2 ? { pname: 'Enter their name.' } : {}), ...(grade ? {} : { grade: 'Choose a level.' }) })) return;
+    if (!mark(f, { ...(name.length < 2 ? { pname: 'Enter their name.' } : {}), ...(grade ? {} : { grade: 'Choose a cadre.' }) })) return;
     const n = await rpc('add_person', { person: runs().person, name, grade });
     await reloadStaff(n.id);
   },
