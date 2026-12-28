@@ -29,7 +29,7 @@ h2{font-size:21px;line-height:1.2;margin:34px 0 8px}h2:first-child{margin-top:0}
 p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:26px 0 0}.head h2{margin:0}
 .under{font-size:14px;color:var(--mute);margin:-14px 0 24px}.cap+.under{margin-top:0}
-.sum{font-size:17px;line-height:1.35}.sum b{font-size:24px;font-weight:750}
+.sum{font-size:18px;line-height:1.45}.sum b{font-weight:700}
 
 /* Year on cloth */
 .cloth{background:url(stitch.svg) bottom/28px 14px repeat-x,var(--teal);color:#fff;margin:-24px 0 24px;padding:10px 0 30px;box-shadow:0 0 0 100vmax var(--teal);clip-path:inset(0 -100vmax);position:relative}

@@ -656,6 +656,8 @@ document.addEventListener('input', (e) => {
 });
 $('nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { openCase = null; filter.proc = ''; if (a.hash === location.hash) show(); } });
 addEventListener('hashchange', () => { show(); });
+addEventListener('scroll', drawBar, { passive: true });
+addEventListener('resize', drawBar);
 
 (async () => {
   try {

@@ -40,8 +40,6 @@ function drawBar() {
   const p = Math.min(1, Math.max(0, 1 - (top.getBoundingClientRect().bottom - bar.offsetHeight) / 70));
   bar.style.opacity = p; bar.style.visibility = p ? 'visible' : 'hidden'; bar.inert = p < 1;
 }
-addEventListener('scroll', drawBar, { passive: true });
-addEventListener('resize', drawBar);
 
 function startSign(ids) { signing = { step: ids ? 2 : 1, ids: new Set(ids || []), single: !!ids, name: '', post: '', ink: '' }; if (ids) guessSigner(); go('sign'); }
 // When every chosen case names the same supervisor, their name and position are filled in.
