@@ -204,7 +204,7 @@ html:has(body.ob){background:var(--teal)}
 .step h1+*:not(.mute){margin-top:16px}.step .mute{font-size:15px;line-height:1.42;margin-bottom:18px}.step .mute.small{font-size:14px;margin:16px 0 0}
 .rail{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;min-height:56px;background:var(--teal);margin:0 -24px;padding:env(safe-area-inset-top,0px) 24px 0 10px}.rail .link{width:46px;min-height:46px;padding:0;justify-content:center;flex:none;color:#fff}.rail .link svg{width:22px;height:22px}.rail>svg{flex:none;width:168px;height:18px;overflow:visible}
 .rail .cut{stroke:#ffffff40;stroke-width:1.5;stroke-dasharray:5 5}.rail .run{stroke:var(--amber);stroke-width:2}.rail .x{stroke:var(--amber);stroke-width:3.6}.rail circle{fill:#8fb9bb;stroke:none}.rail .now{fill:var(--teal);stroke:var(--amber);stroke-width:2.6}
-/* Fields lie straight on the cloth, on one line each. Only finished things, a cover, a badge or a file, get a stitched edge */
+/* Fields lie straight on the cloth, on one line each. Only the logbook cover and the name badge are white */
 .plate{margin:26px 0 30px}.plate label{font-size:14px;font-weight:500;color:var(--mute);margin:0}.plate>input{background:none;border:0;border-bottom:1.5px solid #ffffff70;border-radius:0;font-size:22px;font-weight:650;min-height:50px;padding:6px 0}.plate input::placeholder{color:var(--mute);font-weight:450}
 .step .plate>input:focus-visible{outline:0;border-bottom:3px solid var(--amber);margin-bottom:-1.5px}
 .step .plate .err{padding:10px 0 0}
@@ -225,8 +225,8 @@ html:has(body.ob){background:var(--teal)}
 .lines .box{margin:0;padding:12px 0 4px;border-bottom:1.5px solid #ffffff60}.lines .box+.box{margin-top:14px}.step .lines .box input{background:none;border:0;border-radius:0;font-size:18px;font-weight:550;min-height:44px;padding:4px 0;margin:0}.step .lines .box:has(.link) input{padding-right:64px}
 .lines .box:focus-within{border-color:var(--amber);box-shadow:inset 0 -1.5px var(--amber)}.lines .box:focus-within label{color:var(--act)}.step .lines .box input:focus-visible{outline:0;border:0}.lines .box .link{right:0;top:28px;height:46px;min-height:44px;padding:0 0 0 12px}.step .lines .err{padding:2px 0 8px;margin:0}
 .step .lines input:-webkit-autofill{-webkit-text-fill-color:#fff;caret-color:#fff;box-shadow:inset 0 0 0 40px var(--teal)}
-.ob .step .badge{padding-top:36px}.step [data-f=restore] .err{padding:0;margin:-8px 0 20px}.badge::before{content:"";position:absolute;top:14px;left:50%;width:46px;height:9px;margin-left:-23px;border-radius:5px;border:1.5px solid var(--amber)}
-.cover-plate hr{border:0;border-top:1.5px dashed #ffffff60;margin:12px 0 2px}.cover-plate .saved{margin-top:8px}
+.ob .step .badge{padding-top:36px}.step [data-f=restore] .err{padding:0;margin:-8px 0 20px}.badge::before{content:"";position:absolute;top:14px;left:50%;width:46px;height:9px;margin-left:-23px;border-radius:5px;background:var(--teal)}
+.cover-plate hr{border:0;border-top:1.5px dashed #0b5d6680;margin:12px 0 2px}.cover-plate .saved{margin-top:8px}
 .filed{display:flex;align-items:center;gap:18px;text-align:left}.filed svg{width:44px;height:52px;flex:none;fill:none;stroke:#fff;stroke-width:2.4}.filed .x{stroke:var(--amber);stroke-width:3.6}.filed span{font-size:14px;color:var(--mute)}.filed b{display:block;font-size:19px;color:#fff}
 .how i{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--teal);border:1.5px solid var(--amber);font-style:normal;font-weight:700;font-size:18px;color:#fff}
 
@@ -234,9 +234,10 @@ html:has(body.ob){background:var(--teal)}
 .found{min-height:70vh}.found h2{font-size:14px;font-weight:600;color:var(--act);margin:24px 0 2px}.found h2:first-child{margin-top:8px}
 .pb .find{top:0;margin:0 -16px;padding:4px 16px 12px}
 
-.cover-plate,.filed{border:1.5px dashed var(--amber);border-radius:6px;padding:20px 18px;margin:20px 0 28px}.cover-plate{text-align:center;position:relative}
-.cover-plate p{color:var(--mute);font-size:14px;margin:0 0 4px}.cover-plate>b{display:block;font-size:22px;margin:6px 0 2px}.cover-plate>span{display:block;padding-bottom:4px}
-.cover-plate button{display:block;width:100%;min-height:44px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:#fff;padding:7px 4px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}.cover-plate button:last-child{border:0}.cover-plate p+button{font-size:22px;font-weight:700;min-height:50px}.cover-plate button:focus-visible{outline-color:var(--iodine)}.ob .cover-plate{padding:20px 18px 10px}
+.filed{border:1.5px dashed var(--amber);border-radius:6px;padding:20px 18px;margin:20px 0 28px}
+.cover-plate{position:relative;margin:22px 7px 32px;background:#fff;color:#10211f;border-radius:4px;text-align:center}.cover-plate::after{content:"";position:absolute;inset:-7px;border:1.5px dashed var(--amber);border-radius:6px;pointer-events:none}
+.cover-plate p{color:#4b5d5a;font-size:14px;margin:0 0 4px}.cover-plate>b{display:block;font-size:22px;margin:6px 0 2px}.cover-plate>span{display:block;padding-bottom:4px}
+.cover-plate button{display:block;width:100%;min-height:44px;border:0;border-bottom:1px solid #d3dedd;border-radius:0;background:none;color:#10211f;padding:7px 4px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}.cover-plate button:last-child{border:0}.cover-plate p+button{font-size:22px;font-weight:700;min-height:50px}.cover-plate button:focus-visible{outline-color:#a8430f}.ob .cover-plate{padding:20px 18px 10px}
 .how{list-style:none;margin:22px 0;padding:0;position:relative}.how::before{content:"";position:absolute;left:23px;top:24px;bottom:34px;border-left:1.5px dashed var(--amber)}.how li{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);gap:16px;align-items:center;margin-bottom:20px;color:var(--mute);font-size:15px;line-height:1.35}.how li>svg,.tile{width:48px;height:48px;padding:12px;background:#fff;color:#0b5058;border-radius:11px}.how b{display:block;font-size:17px;font-weight:600;color:#fff}.tile{padding:0;display:grid;place-items:center;background:#0a3f46;box-shadow:0 0 0 1px #ffffff60}.tile .mark{height:31px}
 
 @media (prefers-reduced-motion:no-preference){
