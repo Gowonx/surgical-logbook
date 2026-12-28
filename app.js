@@ -63,32 +63,22 @@ const roleTip = (n) => (+n === 3 || +n === 4 ? ROLES[n - 1][1] : '');
 const fact = (title, value) => `<div class="r"><span class="lab">${title}</span><span class="val">${value}</span></div>`;
 const link = (title, value, attr) => `<button class="r" ${attr}><span class="lab">${title}</span>${value ? `<span class="val">${value}</span>` : ''}${icon('next')}</button>`;
 const seg = (label, attr, options, now) => `<div class="seg" role="group" aria-label="${label}">${options.map(([k, t]) => `<button ${attr}="${k}" aria-pressed="${now === k}">${t}</button>`).join('')}</div>`;
+const byName = (k) => (k === 'rotation' ? 'firm' : k); // saved as "rotation", shown as "firm"
 const KINDS = [['', 'All'], ['clerked', 'Clerkship'], ['procedure', 'Procedure']];
 const PRIVATE = 'Do not enter names, phone numbers or hospital numbers.';
 const looksPrivate = (s) => /\d{5,}/.test(String(s).replace(/[\s/-]/g, ''));
 
 const levelText = (p) => LEVELS[p.level] + (p.year ? `, year ${p.year}` : '');
 function postFields(p) {
-  const list = (id, a) => `<datalist id="${id}">${[...new Set(a)].filter(Boolean).map((h) => `<option value="${esc(h)}">`).join('')}</datalist>`;
-  return card(choice('level', 'You are', Object.entries(LEVELS), p.level)
+  return card(choice('level', 'Level', Object.entries(LEVELS), p.level)
       + choice('year', 'Year of residency', ['1', '2', '3', '4', '5'], p.year).replace('<div', `<div ${p.level && p.level !== 'intern' ? '' : 'hidden'}`))
-    + card(field('hospital', 'Hospital', p.hospital, 'maxlength="100" list="hospitals" placeholder="Start typing"')
-      + field('rotation', 'Rotation or firm', p.rotation, 'maxlength="80" list="rotations" placeholder="Such as Neurosurgery"')
-      + field('start', 'Start date', p.start, 'type="date"'))
-    + list('hospitals', [...cases.map((c) => c.hospital), ...HOSPITALS]) + list('rotations', [...cases.map((c) => c.rotation), 'Orthopaedics and trauma', 'Neurosurgery', 'General surgery']);
+    + card(chooser('hospital', 'Hospital', p.hospital) + chooser('rotation', 'Firm', p.rotation) + field('start', 'Start date', p.start, 'type="date"'));
 }
+// A row that opens a list to pick from. The answer is kept in a hidden box so the form reads it like any other.
+const chooser = (name, title, value) => `<div data-f="${name}"><input type="hidden" id="${name}" name="${name}" value="${esc(value)}"><button type="button" class="r" data-place="${name}"><span class="lab">${title}</span><span class="val">${esc(value) || 'Choose'}</span>${icon('next')}</button></div>`;
 
 /* ---------- views ---------- */
 const views = {
-  welcome() {
-    return `<form id="setup" novalidate><div class="cover"><div class="plate"><h1>Surgical logbook</h1><div data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Your name" value="${esc(places[0]?.name || '')}"></div></div></div>
-    ${phone && !installed && !inClaude ? `<div class="note"><p><b>Add this app to your Home Screen first.</b> ${ios ? 'In Safari, tap Share, then Add to Home Screen, and open it from there. Entries made in Safari do not move across, and Safari can delete them after a week without use.' : 'In your browser menu, tap Add to Home screen or Install app. It then opens like any other app, even offline.'}</p></div>` : ''}
-    ${postFields({ level: places[0]?.grade === 'intern' ? 'intern' : '', year: '', hospital: '', rotation: '', start: '' })}
-    <p class="under"><b>Your entries stay on this device.</b> There is no account and nothing is uploaded. If you lose the phone or clear the browser's data, your entries go too, so save a backup file regularly.</p>
-    <button class="main wide">Open my logbook</button></form>${SRV && !places.length ? '<button class="link wide" data-go="hub">I am a supervisor or have a code from my institution</button>' : ''}
-    <details class="card"><summary>I have a backup file</summary><div class="in"><label for="restore">Choose your backup file</label><input type="file" id="restore" accept=".json,application/json"></div></details>`;
-  },
-
   home() {
     const last = sorted().slice(0, 3), half = form && !form.id && (form.proc || form.dx);
     return `<section class="cloth">${yearCloth()}</section>${exampleNote()}${homeNote()}
@@ -103,16 +93,16 @@ const views = {
     return `<form id="setup" novalidate>
       ${card(field('name', 'Name on the PDF', me.name, 'maxlength="80"'))}${postFields(me)}
       <button class="main wide" value="save">Save changes</button>
-      <h2>Moving on?</h2><p class="mute">For a new rotation or hospital, change the details above, then start a new post. Cases you have logged keep the hospital and rotation they were logged with.</p><button class="wide" value="new">Start as a new post</button></form>
+      <h2>Moving on?</h2><p class="mute">For a new firm or hospital, change the details above, then start a new post. Cases you have logged keep the hospital and firm they were logged with.</p><button class="wide" value="new">Start as a new post</button></form>
       ${posts.length ? card(posts.map((p, i) => `<div class="r past"><span><b>${esc(p.rotation)}, ${esc(p.hospital)}</b><span class="mute">${esc(levelText(p))}${p.start || p.end ? `. ${p.start ? nice(p.start) : 'Start not set'} to ${p.end ? nice(p.end) : 'end not set'}` : ''}</span></span><button class="link danger" data-unpost="${i}" aria-label="Remove ${esc(p.rotation)}">Remove</button></div>`).join(''), 'Earlier posts') : ''}`;
   },
 
   cases() {
-    if (!cases.length) return '<h2>No cases yet</h2><p class="mute">Cases you log are listed here, grouped by month or by rotation.</p><button class="main wide" data-go="log">Log a case</button>';
+    if (!cases.length) return '<h2>No cases yet</h2><p class="mute">Cases you log are listed here, grouped by month or by firm.</p><button class="main wide" data-go="log">Log a case</button>';
     const other = groupBy === 'month' ? 'rotation' : 'month';
     return `${exampleNote()}<label class="sr" for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search a department, diagnosis…" autocomplete="off">
       <div class="show"><div role="group" aria-label="Show">${KINDS.map(([k, t]) => `<button data-filter="kind" data-v="${k}" aria-pressed="${filter.kind === k}">${t}</button>`).join('')}</div>
-      <button data-by="${other}" aria-label="Grouped by ${groupBy}. Group by ${other}">By ${groupBy}${icon('swap')}</button></div>
+      <button data-by="${other}" aria-label="Grouped by ${byName(groupBy)}. Group by ${byName(other)}">By ${byName(groupBy)}${icon('swap')}</button></div>
       ${filter.proc ? `<button class="only" data-do="noproc">${esc(filter.proc.split('|')[2])}<b>Show all</b></button>` : ''}
       ${unsigned().length ? `<button class="only tosign" data-do="sign">Supervisor sign-off<b>${unsigned().length} to sign</b></button>` : ''}
       <div id="list">${caseList()}</div>`;
@@ -130,7 +120,7 @@ const views = {
     ${op ? card(scale('role', 'Role', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) + choice('size', 'Size', ['Major', 'Minor'], f.size), 'Your part') : ''}
     ${card(scale('age', 'Age', brief(AGES), f.age) + choice('sex', 'Sex', ['Male', 'Female'], f.sex), 'The patient')}
     ${card(`${choice('setting', 'Setting', brief(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
-      <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and rotation</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Rotation', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
+      <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
     <datalist id="sups">${sups.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
     ${card(area('notes', 'Notes (optional)', f.notes, 'maxlength="2000"'))}
     <button class="amber wide" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button>
@@ -144,7 +134,7 @@ const views = {
     const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, esc(v))).join('');
     return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>
       ${card(rows([['Diagnosis', c.dx], ['Indication', c.ind], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`]]))}
-      ${card(rows([['Date', nice(c.date)], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Setting', c.setting], ['Supervisor', c.sup], ['Hospital', c.hospital], ['Rotation', c.rotation]]))}
+      ${card(rows([['Date', nice(c.date)], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Setting', c.setting], ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]))}
       ${c.notes ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
       ${c.sign ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
       ${subCard(c)}<div class="stack">${signButtons(c)}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
@@ -177,7 +167,7 @@ const views = {
   },
 
   account() {
-    return `${card(fact('Name', esc(me.name)) + fact('Level', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Rotation', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}${hubLink()}
+    return `${card(fact('Name', esc(me.name)) + fact('Level', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Firm', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}${hubLink()}
       ${card(fact('Last backup', lastBackup ? nice(day(new Date(lastBackup))) : 'None yet') + link('Save backup file', '', 'data-do="backup"') + '<div class="r tall"><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>', 'Backup')}
       <p class="under">Keep the file somewhere other than this phone, such as your email or cloud drive. Restoring adds to what is here and deletes nothing.</p>
       <h3 class="cap">Colours</h3><div role="radiogroup" aria-label="Colours">${chips('theme', [['', 'As phone'], ['light', 'Light'], ['dark', 'Dark']], theme)}</div>
@@ -270,7 +260,7 @@ function caseList() {
   if (!hit.length) return '<p class="mute">No cases match.</p>';
   const groups = new Map();
   hit.forEach((c) => {
-    const name = groupBy === 'month' ? `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}` : (c.rotation || 'No rotation').trim(), k = name.toLowerCase();
+    const name = groupBy === 'month' ? `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}` : (c.rotation || 'No firm').trim(), k = name.toLowerCase();
     if (!groups.has(k)) groups.set(k, { name, list: [] });
     groups.get(k).list.push(c);
   });
@@ -288,19 +278,21 @@ function show(focus = true) {
   const at = location.hash.slice(1).replace('export', 'reports').replace('more', 'account');
   if (SRV && at.startsWith('scan-')) { history.replaceState(null, '', '#inbox'); return claim(at); }
   const open = SRV && (['hub', 'inbox', 'people', 'verify'].includes(at) || (me && at === 'send')) ? at : '';
-  if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') hub.info = null; if (at !== 'verify') receipt = null;
-  const v = open || (!me ? (places.length && at !== 'start' ? 'hub' : 'welcome') : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign'].includes(at) ? at : 'home');
+  const first = onboarding(at); // the first-run and sign-in screens, or ''
+  if (first === null) return;
+  if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
   if (v === 'log' && !form) form = blank();
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
-  $('nav').hidden = !me;
+  $('nav').hidden = !me || !!first;
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.body.className = v === 'welcome' ? 'setup' : !me ? `solo ${v}` : v === 'log' ? 'logging' : v;
+  document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v;
   $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'intern' ? 'Intern' : LISTS[me.level].label + (me.year ? `, year ${me.year}` : '')}</span></button>`;
-  $('main').innerHTML = openCase ? views.case(openCase) : (views[v] || iViews[v])();
+  $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount();
   if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
@@ -351,7 +343,7 @@ function problems(f) {
   if (!f.setting) e.setting = 'Choose the setting.';
   if (!/^\d{4}-\d\d-\d\d$/.test(f.date)) e.date = 'Enter the date.'; else if (f.date > day()) e.date = 'The date cannot be in the future.';
   if (!has('hospital')) e.hospital = 'Enter the hospital.';
-  if (!has('rotation')) e.rotation = 'Enter your rotation or firm.';
+  if (!has('rotation')) e.rotation = 'Enter your firm.';
   ['dx', 'ind', 'notes'].forEach((k) => { if ((op || k !== 'ind') && looksPrivate(f[k])) e[k] = 'This looks like a phone or hospital number. Please remove it.'; });
   return e;
 }
@@ -504,7 +496,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -545,6 +537,8 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const d = b.dataset;
   if (b.id === 'proc') openPicker();
+  else if (d.ob) obClick(d.ob, d.v, b);
+  else if (d.place) openPlaces(d.place);
   else if (d.pick) pick(b);
   else if (d.go) { openCase = null; go(d.go); }
   else if (d.open) { openCase = d.open; go('cases'); }
@@ -575,18 +569,19 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'case') return saveCase();
   if (e.target.id === 'signform') return saveSign();
+  if (obForms[e.target.id]) return obForms[e.target.id](e.target);
   if (iForms[e.target.id]) return busy(e.target, () => iForms[e.target.id](e.target, e.submitter?.value === 'yes'));
   const v = Object.fromEntries(new FormData(e.target)), er = {};
   if (!v.level) er.level = 'Choose one.';
   ['name', 'hospital', 'rotation'].forEach((k) => { v[k] = (v[k] || '').trim(); if (!v[k]) er[k] = 'Please fill this in.'; });
   const fresh = !!me && e.submitter?.value === 'new', next = tidyPost(v);
-  if (fresh && next.hospital === me.hospital && next.rotation === me.rotation && next.level === me.level && next.year === (me.year || '')) er.rotation = 'Change the level, year, hospital or rotation first.';
+  if (fresh && next.hospital === me.hospital && next.rotation === me.rotation && next.level === me.level && next.year === (me.year || '')) er.rotation = 'Change the level, year, hospital or firm first.';
   if (!mark(e.target, er)) return;
-  const first = !me, past = fresh ? [{ ...tidyPost(me), end: next.start || day() }, ...posts] : posts;
+  const past = fresh ? [{ ...tidyPost(me), end: next.start || day() }, ...posts] : posts;
   try { if (fresh) await Store.set('posts', past); await Store.set('me', next); } catch (x) { return failed(x); }
   me = next; posts = past;
   if (form && !form.id) Object.assign(form, { hospital: me.hospital, rotation: me.rotation });
-  if (first) { go('home'); show(); } else { show(); toast(fresh ? 'New post started' : 'Changes saved'); }
+  show(); toast(fresh ? 'New post started' : 'Changes saved');
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
@@ -594,6 +589,7 @@ document.addEventListener('input', (e) => {
   if (t.dataset.tick) { signing.ids[t.checked ? 'add' : 'delete'](t.dataset.tick); return tickCount(); }
   if (t.id === 'search') { search = t.value; shown = 50; $('list').innerHTML = caseList(); return; }
   if (t.id === 'psearch') return drawPicker();
+  if (t.dataset.find) return drawFound(t);
   if (t.name === 'plist') { pickList = t.value; return drawPicker(); }
   if (t.id === 'from' || t.id === 'to') { range[t.id] = t.value; resetPdf(); return; }
   if (t.id === 'restore') { if (t.files[0]) restore(t.files[0]); return; }
@@ -613,8 +609,8 @@ addEventListener('hashchange', () => { show(); });
 (async () => {
   try {
     await Store.open();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places')]);
-    session = (SRV && session) || null; places = (session && places) || [];
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup')]);
+    session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
     posts = posts || [];
     cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();

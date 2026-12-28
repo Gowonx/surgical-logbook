@@ -6,6 +6,7 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `lists.js`: procedure lists, required numbers and role levels
 - `app.js`: screens, case form, progress, backup and restore
 - `report.js`: the PDF
+- `onboard.js`: the STITCH setup steps (one question to a screen) and the sign-in screens. The hospital and firm lists are in `lists.js`
 - `sign.js`: supervisor sign-off. Signatures are pen strokes kept inside each case, and go when the signed details change
 - `institution.js`: joining an institution, verified sign-off by QR code, the coordinator's page. Off unless `config.js` names a server
 - `server/`: the database and the account function (Supabase). `server/build-test.sh` makes the test copy in `test/`
