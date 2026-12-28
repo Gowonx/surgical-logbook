@@ -84,13 +84,12 @@ const chooser = (name, title, value, shownAs = value) => `<div data-f="${name}">
 /* ---------- views ---------- */
 const views = {
   home() {
-    const last = sorted().slice(0, 3), half = form && !form.id && (form.proc || form.dx);
-    return `<section class="cloth">${yearCloth()}</section>${exampleNote()}${homeNote()}
-      ${half ? card(link('Finish the case you started', '', 'data-go="log"'), '', 'draft') : ''}
+    const half = form && !form.id && (form.proc || form.dx);
+    return `<section class="cloth">${monthCloth()}</section>${exampleNote()}${homeNote()}
+      ${half ? '<div class="note draft"><p><b>You have an unfinished case.</b></p><button data-go="log">Finish it</button></div>' : ''}
       ${backupNote()}
-      ${cases.length ? nearly() : ''}
-      ${last.length ? `<div class="head"><h2>Latest cases</h2><button class="link" data-go="cases">See all</button></div>${caseRows(last, true)}`
-        : `<h2>Your latest cases will show here</h2><p class="mute">The first one takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
+      ${cases.length ? `${weekView()}${homeGoals()}`
+        : `<h2>Your week will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
 
   post() {
@@ -104,15 +103,16 @@ const views = {
   cases() {
     if (!cases.length) return '<h2>No cases yet</h2><p class="mute">Cases you log are listed here, grouped by month or by firm.</p><button class="main wide" data-go="log">Log a case</button>';
     const other = groupBy === 'month' ? 'rotation' : 'month';
-    return `${exampleNote()}<label class="sr" for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search a department, diagnosis…" autocomplete="off">
+    return `${toSign()}${exampleNote()}<label class="sr" for="search">Search cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search a department, diagnosis…" autocomplete="off">
       <div class="show"><div role="group" aria-label="Show">${KINDS.map(([k, t]) => `<button data-filter="kind" data-v="${k}" aria-pressed="${filter.kind === k}">${t}</button>`).join('')}</div>
       <button data-by="${other}" aria-label="Grouped by ${byName(groupBy)}. Group by ${byName(other)}">By ${byName(groupBy)}${icon('swap')}</button></div>
       ${filter.proc ? `<button class="only" data-do="noproc">${esc(filter.proc.split('|')[2])}<b>Show all</b></button>` : ''}
-      ${unsigned().length ? `<button class="only tosign" data-do="sign">Supervisor sign-off<b>${unsigned().length} to sign</b></button>` : ''}
       <div id="list">${caseList()}</div>`;
   },
 
   sign() { return signView(); },
+
+  goal() { return goalView(); },
 
   log() {
     const f = form, op = f.kind === 'procedure', brief = (a) => a.map((x) => [x, SHORT[x] || x]);
@@ -146,18 +146,18 @@ const views = {
 
   progress() {
     const ops = cases.filter((c) => c.kind === 'procedure'), list = skills();
-    if (!cases.length) return '<h2>Nothing to chart yet</h2><p class="mute">Your charts appear here once you have logged a case.</p><button class="main wide" data-go="log">Log a case</button>';
+    if (!cases.length) return `${deptView()}${ownView()}<h2>Nothing to chart yet</h2><p class="mute">Your charts appear here once you have logged a case.</p><button class="main wide" data-go="log">Log a case</button>`;
     const now = new Date(), month = (back) => { const k = day(new Date(now.getFullYear(), now.getMonth() - back, 1)).slice(0, 7); return cases.filter((c) => c.date.startsWith(k)).length; };
     const many = (n, one) => `<b>${n}</b> ${one}${n === 1 ? '' : 's'}`;
     let need = '';
     if (me.level === 'intern') {
       const mine = FIELDS.find((f) => f.key === specOf(me.rotation))?.name, ns = needs(cases).sort((a, b) => (b.group === mine) - (a.group === mine)), met = ns.filter((n) => n.done >= n.need).length;
-      need = `<h2>Required cases</h2><p class="mute">${met} of ${ns.length} procedures complete. Each stitch is one case, and the dots are still to do.</p>
+      need = `<h2>Required cases</h2><p class="mute">${met} of ${ns.length} procedures complete. Each stitch is one case, and the holes are still to do.</p>
         ${[...new Set(ns.map((n) => n.group))].map((g, i) => { const of = ns.filter((n) => n.group === g); return `<details class="card needs" ${i ? '' : 'open'}><summary><span>${g}</span><span class="val">${of.reduce((a, n) => a + Math.min(n.done, n.need), 0)} of ${of.reduce((a, n) => a + n.need, 0)}</span></summary>${of.map(needRow).join('')}</details>`; }).join('')}
         <p class="small mute">Numbers come from Tanzania's 2018 internship regulations. Assisting counts from level 2, and the lines and biopsies listed as observed in the regulations count from level 1. Everything else counts from level 3. Extra cases of one procedure do not count towards another.</p>`;
     }
     const other = list.filter((x) => !x.need), max = Math.max(1, ...ROLES.map((_, i) => ops.filter((c) => c.role === i + 1).length));
-    return `<p class="sum">${many(ops.length, 'procedure')} and ${many(cases.length - ops.length, 'clerkship')}<br><b>${month(0)}</b> this month, <b>${month(1)}</b> last month</p>${need}
+    return `<p class="sum">${many(ops.length, 'procedure')} and ${many(cases.length - ops.length, 'clerkship')}<br><b>${month(0)}</b> this month, <b>${month(1)}</b> last month</p>${deptView()}${need}${ownView()}
       ${other.length ? `<h2>${me.level === 'intern' ? 'Other procedures' : 'Your procedures'}</h2><p class="mute">Each stitch is one case, up to 20.</p>${card(other.map(skillRow).join(''))}` : ''}
       ${ops.length ? `<h2>Your role</h2>${ROLES.map((r, i) => { const n = ops.filter((c) => c.role === i + 1).length; return `<div class="bar"><span>${i + 1}. ${r[0]}</span><b>${n}</b><i><u style="width:${n / max * 100}%;background:var(--l${i + 1})"></u></i></div>`; }).join('')}` : ''}`;
   },
@@ -183,7 +183,7 @@ const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) 
 
 // The date sits in the margin, as in a paper logbook.
 // A row is one stitch on the thread. A procedure shows its diagnosis and your role below it. A clerkship is already titled by its diagnosis. The day is written once for all the cases that share it.
-const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry">${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
+const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry ${c.kind === 'procedure' ? '' : 'cl'}">${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
@@ -220,36 +220,29 @@ function skills() {
   return [...m.values()].sort((a, b) => b.n - a.n);
 }
 const needRow = (n) => {
-  const known = cases.some((c) => c.list === 'intern' && c.proc === n.name), body = `<span class="line"><b>${n.name}</b><span>${n.done} of ${n.need}</span></span>${seam(Math.min(n.done, n.need), n.need)}`;
+  const known = cases.some((c) => c.list === 'intern' && c.proc === n.name), body = `<span class="line"><b>${n.name}</b><span>${n.done} of ${n.need}</span></span>${sew(n.done, n.need)}`;
   return known ? `<button class="skill" data-skill="${esc(`intern|${n.group}|${n.name}`)}">${body}</button>` : `<div class="skill">${body}</div>`;
 };
 const skillRow = (x) => `<button class="skill" data-skill="${esc(x.k)}"><span class="line"><b>${esc(x.c.proc)}</b><span>${x.n}</span></span>${seam(Math.min(x.n, 20), 0)}<span class="mute">Highest role: ${ROLES[x.best - 1][0].toLowerCase()}. Last on ${nice(x.c.date)}${x.notes ? `. ${x.notes} with notes` : ''}</span></button>`;
-// On Home: interns see what is closest to complete. Residents have no required numbers, so they see what they do most.
-function nearly() {
-  const intern = me.level === 'intern', mine = FIELDS.find((f) => f.key === specOf(me.rotation))?.name, left = (n) => (n.done >= n.need ? 2 : n.done ? 0 : 1);
-  const rows = intern ? needs(cases).filter((n) => n.done < n.need).sort((a, b) => left(a) - left(b) || (b.group === mine) - (a.group === mine) || (a.need - a.done) - (b.need - b.done)).slice(0, 4).map(needRow) : skills().slice(0, 4).map(skillRow);
-  return rows.length ? `<div class="head"><h2>${intern ? 'Closest to complete' : 'Most logged'}</h2><button class="link" data-go="progress">See all</button></div>${card(rows.join(''))}` : '';
-}
-
-// The past twelve months, embroidered: one cross-stitch for each case, or for every few cases in a busy year.
-function yearCloth() {
-  const now = new Date(), ROWS = 7, week = day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7));
-  const months = [...Array(12)].map((_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), mine = cases.filter((c) => c.date.startsWith(day(d).slice(0, 7))), ops = mine.filter((c) => c.kind === 'procedure').length;
+// The last six months, embroidered: one cross-stitch for each case, or for every few cases in busy months.
+function monthCloth() {
+  const now = new Date(), ROWS = 4, SPOTS = ROWS * 3, left = unsigned().length;
+  const months = [...Array(6)].map((_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1), mine = cases.filter((c) => c.date.startsWith(day(d).slice(0, 7))), ops = mine.filter((c) => c.kind === 'procedure').length;
     return { m: d.getMonth(), y: d.getFullYear(), n: mine.length, ops };
   });
-  const each = Math.max(1, Math.ceil(Math.max(...months.map((x) => x.n)) / (ROWS * 2))), total = months.reduce((a, x) => a + x.n, 0), thisWeek = cases.filter((c) => c.date >= week).length;
+  const each = Math.max(1, Math.ceil(Math.max(...months.map((x) => x.n)) / SPOTS));
   const say = (x) => `${FULL[x.m]} ${x.y}: ${x.ops} ${x.ops === 1 ? 'procedure' : 'procedures'}, ${x.n - x.ops} ${x.n - x.ops === 1 ? 'clerkship' : 'clerkships'}`;
-  const bars = months.map((x, i) => {
-    const all = Math.ceil(x.n / each), ops = Math.min(all, x.ops === x.n ? all : Math.round(x.ops / each));
-    return `<button data-month="${say(x)}" aria-label="${say(x)}" aria-pressed="${i === 11}"><svg viewBox="0 0 26 ${ROWS * 12}" aria-hidden="true">${[...Array(ROWS * 2)].map((_, k) => {
-      const cx = 7 + (k % 2) * 12, cy = (ROWS - Math.floor(k / 2)) * 12 - 6;
-      return k < all ? cross(cx, cy, k < ops ? 'op' : 'cl') : `<circle cx="${cx}" cy="${cy}" r="1"/>`;
-    }).join('')}</svg>${MON[x.m]}</button>`;
+  const bars = months.map((x) => {
+    const all = Math.ceil(x.n / each), ops = x.ops === x.n ? all : Math.min(all - 1, Math.max(x.ops ? 1 : 0, Math.round(x.ops / each)));
+    return `<button data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 52 ${ROWS * 18}" aria-hidden="true">${[...Array(SPOTS)].map((_, k) => {
+      const cx = 9 + (k % 3) * 17, cy = (ROWS - Math.floor(k / 3)) * 18 - 9;
+      return k < all ? cross(cx, cy, k < ops ? 'op' : 'cl', 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
+    }).join('')}</svg>${MON[x.m]} <b>${x.n}</b></button>`;
   }).join('');
-  return `<p class="sum"><b>${thisWeek}</b> this week, <b>${total}</b> in twelve months</p><div class="year">${bars}</div>
-    <div class="legend"><span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, 'op')}</svg>Procedure</span><span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, 'cl')}</svg>Clerkship</span><span>One stitch is ${each === 1 ? 'one case' : `about ${each} cases`}</span></div>
-    <p id="wk" role="status">${say(months[11])}</p>`;
+  const key = (k, t) => `<span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k)}</svg>${t}</span>`;
+  return `<p class="sum"><b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p><div class="year">${bars}</div>
+    <div class="legend">${key('cl', 'Clerkship')}${key('op', 'Procedure')}${each > 1 ? `<span>One stitch is about ${each} cases</span>` : ''}</div>`;
 }
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -282,19 +275,20 @@ function show(focus = true) {
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign'].includes(at) ? at : 'home');
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
   if (v === 'log' && !form) form = blank();
+  if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#progress'); return show(focus); }
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v;
-  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : v === 'goal' ? 'progress' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
+  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
-  $('who').innerHTML = !me ? '' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
+  $('who').innerHTML = !me ? '' : v === 'goal' ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
-  countLeft(); grow(); tickCount();
+  countLeft(); grow(); tickCount(); drawBar();
   if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
@@ -516,7 +510,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, saved: new Date().toISOString(), profile: me, posts, cases };
+    const data = { app: 'surgical-logbook', version: 1, saved: new Date().toISOString(), profile: me, posts, goals, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -528,6 +522,8 @@ const actions = {
   keep() { $('confirm').close(); },
   async clear() { $('confirm').close(); await actions.clearform(); },
   sign() { startSign(); },
+  dropgoal() { return dropGoal(); },
+  totop() { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
   signnext() { signing.step = 2; guessSigner(); show(); },
   signback() { if (signing.single) { openCase = [...signing.ids][0]; go('cases'); } else { signing.step = 1; show(); } },
   inkclear() { signing.ink = ''; drawInk(); },
@@ -537,7 +533,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; goals = []; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -546,13 +542,15 @@ const actions = {
 async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals) };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
   const have = new Set(cases.map((c) => c.id)), fresh = d.cases.filter((c) => !have.has(c.id));
   await Store.put(fresh);
   cases = cases.concat(fresh);
+  const more = d.goals.filter((g) => !goals.some((x) => x.id === g.id));
+  if (more.length) { goals = goals.concat(more).slice(0, 30); await Store.set('goals', goals); }
   if (!me && d.profile) {
     me = d.profile;
     if (Array.isArray(d.posts) && !posts.length) { posts = d.posts.slice(0, 50).map((p) => ({ ...tidyPost(p), end: tidyPost({ start: p.end }).start })); await Store.set('posts', posts); }
@@ -593,7 +591,10 @@ document.addEventListener('click', async (e) => {
   else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); $('proc').focus({ preventScroll: true }); }
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
   else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
-  else if (d.month) { $('wk').textContent = d.month; document.querySelectorAll('[data-month]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
+  else if (d.month) toast(d.month);
+  else if (d.goal) openGoal(d.goal);
+  else if (d.more) { const n = $('gn'); n.value = Math.min(GOAL_MAX, Math.max(1, (Math.round(+n.value) || 0) + +d.more)); goalInput(n); }
+  else if (d.signer) signBy(+d.signer);
   else if (d.range) { range = { from: d.range === 'month' ? day().slice(0, 8) + '01' : d.range === 'post' ? me.start : '', to: d.range === 'all' ? '' : day() }; $('from').value = range.from; $('to').value = range.to; resetPdf(); }
   else if (d.unpost) { const was = posts; posts = posts.filter((_, i) => i !== +d.unpost); try { await Store.set('posts', posts); show(false); toast('Post removed. Its cases are still here.', 'Undo', async () => { posts = was; await Store.set('posts', posts); show(false); }); } catch (x) { posts = was; failed(x); } }
   else if (d.by) { groupBy = d.by; Store.set('groupBy', groupBy).catch(() => {}); show(false); document.querySelector('[data-by]').focus({ preventScroll: true }); }
@@ -617,6 +618,7 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'case') return saveCase();
   if (e.target.id === 'signform') return saveSign();
+  if (e.target.id === 'goalform') return saveGoal();
   if (obForms[e.target.id]) return obForms[e.target.id](e.target);
   if (iForms[e.target.id]) return busy(e.target, () => iForms[e.target.id](e.target, e.submitter?.value === 'yes'));
   const v = Object.fromEntries(new FormData(e.target)), er = {};
@@ -636,6 +638,7 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.name === 'theme') { theme = t.value; applyTheme(); Store.set('theme', theme).catch(failed); try { localStorage.setItem('logbook-theme', theme); } catch (x) { /* the saved copy above is enough */ } return; }
   if (t.dataset.tick) { signing.ids[t.checked ? 'add' : 'delete'](t.dataset.tick); return tickCount(); }
+  if (t.closest('#goalform')) return goalInput(t);
   if (t.id === 'search') { search = t.value; shown = 50; $('list').innerHTML = caseList(); return; }
   if (t.id === 'psearch') return drawPicker();
   if (t.dataset.find) return drawFound(t);
@@ -657,9 +660,9 @@ addEventListener('hashchange', () => { show(); });
 (async () => {
   try {
     await Store.open();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
-    posts = posts || [];
+    posts = posts || []; goals = cleanGoals(goals);
     cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me ? tidyPost(me) : null; posts = posts.map((p) => ({ ...tidyPost(p), end: p.end })); form = form || null;

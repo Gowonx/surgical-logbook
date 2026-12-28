@@ -19,6 +19,30 @@ const inkSvg = (ink, extra = 'aria-hidden="true"') => `<svg class="ink" viewBox=
 const unsigned = () => sorted().filter((c) => !c.sign && !verified(c) && !pending(c));
 const count = (n) => `${n} ${n === 1 ? 'case' : 'cases'}`;
 
+// At the top of Cases: how many still need a signature, and whose they are. It shrinks to a bar as the list scrolls up.
+function bySupervisor(list) {
+  const groups = new Map();
+  list.forEach((c) => { const k = c.sup.trim().toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+  return [...groups].sort((a, b) => !a[0] - !b[0] || b[1].length - a[1].length);
+}
+function toSign() {
+  const list = unsigned(), n = list.length;
+  if (!n) return '';
+  const rows = bySupervisor(list), row = ([k, g], i) => `<button class="sup" data-signer="${i}" aria-label="${k ? esc(g[0].sup) : 'No supervisor named'}, ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor named'}</span><svg viewBox="0 0 ${Math.min(6, g.length) * 17} 16" width="${Math.min(6, g.length) * 17}" height="16" aria-hidden="true">${g.slice(0, 6).map((c, j) => cross(8.5 + j * 17, 8, c.kind === 'procedure' ? 'op' : 'cl', 5)).join('')}</svg><b>${g.length}</b></button>`;
+  return `<section class="cloth" id="tosign"><p class="num"><b>${n}</b><span>${n === 1 ? 'case' : 'cases'} not<br>signed yet</span></p>${rows.slice(0, 3).map(row).join('')}${rows.length > 3 ? `<button class="sup" data-do="sign"><span>${rows.length - 3} more</span>${icon('next')}</button>` : ''}<button class="amber wide" data-do="sign">Get signatures</button></section>
+    <div id="bar" inert><button data-do="totop">${count(n)} not signed</button><button data-do="sign">Get signatures</button></div>`;
+}
+// Opens the signing page with one supervisor's cases ticked.
+function signBy(i) { const g = bySupervisor(unsigned())[i][1]; startSign(); signing = { step: 1, ids: new Set(g.map((c) => c.id)) }; if (location.hash === '#sign') show(); }
+function drawBar() {
+  const top = $('tosign'), bar = $('bar');
+  if (!top) return;
+  const p = Math.min(1, Math.max(0, 1 - (top.getBoundingClientRect().bottom - bar.offsetHeight) / 70));
+  bar.style.opacity = p; bar.style.visibility = p ? 'visible' : 'hidden'; bar.inert = p < 1;
+}
+addEventListener('scroll', drawBar, { passive: true });
+addEventListener('resize', drawBar);
+
 function startSign(ids) { signing = { step: ids ? 2 : 1, ids: new Set(ids || []), single: !!ids, name: '', post: '', ink: '' }; if (ids) guessSigner(); go('sign'); }
 // When every chosen case names the same supervisor, their name and position are filled in.
 function guessSigner() {
@@ -34,9 +58,7 @@ function signView() {
 function chooseView() {
   const list = unsigned();
   if (!list.length) return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2>Every case is signed</h2><p class="mute">Cases you log from now on will be listed here until a supervisor signs them.</p>`;
-  const groups = new Map();
-  list.forEach((c) => { const k = c.sup.trim().toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
-  const order = [...groups].sort((a, b) => !a[0] - !b[0] || b[1].length - a[1].length);
+  const order = bySupervisor(list);
   return `<button class="link back" data-go="cases">${icon('back')}Cases</button><p class="mute">Tick the cases your supervisor will sign, then hand them the phone.</p>
     ${order.map(([k, g], i) => `<fieldset class="tick"><legend class="sr">${k ? esc(g[0].sup) : 'No supervisor named'}</legend><div class="gh"><h2 class="cap">${k ? esc(g[0].sup) : 'No supervisor named'}</h2><button class="link" data-tickall="${i}" aria-label="Tick all for ${k ? esc(g[0].sup) : 'no supervisor named'}">Tick all</button></div>
       ${g.map((c) => `<label><input type="checkbox" data-tick="${esc(c.id)}" data-g="${i}" ${signing.ids.has(c.id) ? 'checked' : ''}><i aria-hidden="true"></i><span><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${nice(c.date)} · ${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkship'}</span></span></label>`).join('')}</fieldset>`).join('')}
