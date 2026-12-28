@@ -85,11 +85,11 @@ const chooser = (name, title, value, shownAs = value) => `<div data-f="${name}">
 const views = {
   home() {
     const half = form && !form.id && (form.proc || form.dx);
-    return `<section class="cloth">${monthCloth()}</section>${exampleNote()}${homeNote()}
+    return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}
       ${half ? '<div class="note draft"><p><b>You have an unfinished case.</b></p><button data-go="log">Finish it</button></div>' : ''}
       ${backupNote()}
-      ${cases.length ? `${weekView()}${homeGoals()}`
-        : `<h2>Your week will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
+      ${cases.length ? `${homeGoals()}`
+        : `<h2>Your goals will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
 
   post() {
@@ -224,26 +224,34 @@ const needRow = (n) => {
   return known ? `<button class="skill" data-skill="${esc(`intern|${n.group}|${n.name}`)}">${body}</button>` : `<div class="skill">${body}</div>`;
 };
 const skillRow = (x) => `<button class="skill" data-skill="${esc(x.k)}"><span class="line"><b>${esc(x.c.proc)}</b><span>${x.n}</span></span>${seam(Math.min(x.n, 20), 0)}<span class="mute">Highest role: ${ROLES[x.best - 1][0].toLowerCase()}. Last on ${nice(x.c.date)}${x.notes ? `. ${x.notes} with notes` : ''}</span></button>`;
-// The last six months, embroidered: one cross-stitch for each case, or for every few cases in busy months.
-function monthCloth() {
-  const now = new Date(), ROWS = 4, SPOTS = ROWS * 3, left = unsigned().length;
-  const months = [...Array(6)].map((_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1), mine = cases.filter((c) => c.date.startsWith(day(d).slice(0, 7))), ops = mine.filter((c) => c.kind === 'procedure').length;
-    return { m: d.getMonth(), y: d.getFullYear(), n: mine.length, ops };
+// The calendar on Home: one cross-stitch for each case, by day for the last seven days or by month for the last six.
+// The cloth grows upwards to make room. Past its limit, one stitch stands for a few cases and the page says so.
+let calendar = 'week';
+function calendarCloth() {
+  const now = new Date(), left = unsigned().length, weekly = calendar === 'week';
+  const [ACROSS, LEAST, MOST, STEP] = weekly ? [2, 3, 8, 20] : [3, 4, 8, 17];
+  const cols = [...Array(weekly ? 7 : 6)].map((_, i) => {
+    const d = weekly ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i) : new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    const mine = cases.filter((c) => (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))), ops = mine.filter((c) => c.kind === 'procedure').length;
+    return { label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n: mine.length, ops };
   });
-  const each = Math.max(1, Math.ceil(Math.max(...months.map((x) => x.n)) / SPOTS));
-  const say = (x) => `${FULL[x.m]} ${x.y}: ${x.ops} ${x.ops === 1 ? 'procedure' : 'procedures'}, ${x.n - x.ops} ${x.n - x.ops === 1 ? 'clerkship' : 'clerkships'}`;
-  const bars = months.map((x) => {
+  const top = Math.max(...cols.map((x) => x.n)), each = Math.max(1, Math.ceil(top / (ACROSS * MOST))), rows = Math.max(LEAST, Math.ceil(top / each / ACROSS));
+  const say = (x) => `${x.full}: ${x.ops} ${x.ops === 1 ? 'procedure' : 'procedures'}, ${x.n - x.ops} ${x.n - x.ops === 1 ? 'clerkship' : 'clerkships'}`;
+  const w = weekly ? 46 : 52, edge = (w - (ACROSS - 1) * STEP) / 2;
+  const bars = cols.map((x) => {
     const all = Math.ceil(x.n / each), ops = x.ops === x.n ? all : Math.min(all - 1, Math.max(x.ops ? 1 : 0, Math.round(x.ops / each)));
-    return `<button data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 52 ${ROWS * 18}" aria-hidden="true">${[...Array(SPOTS)].map((_, k) => {
-      const cx = 9 + (k % 3) * 17, cy = (ROWS - Math.floor(k / 3)) * 18 - 9;
-      return k < all ? cross(cx, cy, k < ops ? 'op' : 'cl', 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
-    }).join('')}</svg>${MON[x.m]} <b>${x.n}</b></button>`;
+    return `<button data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 ${w} ${rows * STEP}" aria-hidden="true">${[...Array(Math.max(all, ACROSS * LEAST))].map((_, k) => {
+      const cx = edge + (k % ACROSS) * STEP, cy = (rows - Math.floor(k / ACROSS)) * STEP - STEP / 2;
+      return k < all ? cross(cx, cy, k < ops ? 'op' : 'cl', weekly ? 6.3 : 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
+    }).join('')}</svg>${x.label}<b>${x.n}</b></button>`;
   }).join('');
   const key = (k, t) => `<span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k)}</svg>${t}</span>`;
-  return `<p class="sum"><b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p><div class="year">${bars}</div>
+  return `<p class="sum"><b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>
+    <div class="by" role="group" aria-label="Show cases by">${[['week', 'Week'], ['month', 'Months']].map(([k, t]) => `<button data-cal="${k}" aria-pressed="${calendar === k}">${t}</button>`).join('')}<span>${count(cols.reduce((a, x) => a + x.n, 0))}</span></div>
+    <div class="year ${weekly ? 'days' : ''}">${bars}</div>
     <div class="legend">${key('cl', 'Clerkship')}${key('op', 'Procedure')}${each > 1 ? `<span>One stitch is about ${each} cases</span>` : ''}</div>`;
 }
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function caseList() {
@@ -592,6 +600,7 @@ document.addEventListener('click', async (e) => {
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
   else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
   else if (d.month) toast(d.month);
+  else if (d.cal) { calendar = d.cal; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${calendar}]`).focus({ preventScroll: true }); }
   else if (d.goal) openGoal(d.goal);
   else if (d.more) { const n = $('gn'); n.value = Math.min(GOAL_MAX, Math.max(1, (Math.round(+n.value) || 0) + +d.more)); goalInput(n); }
   else if (d.signer) signBy(+d.signer);
@@ -662,9 +671,9 @@ addEventListener('resize', drawBar);
 (async () => {
   try {
     await Store.open();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
-    posts = posts || []; goals = cleanGoals(goals);
+    posts = posts || []; goals = cleanGoals(goals); calendar = calendar === 'month' ? 'month' : 'week';
     cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me ? tidyPost(me) : null; posts = posts.map((p) => ({ ...tidyPost(p), end: p.end })); form = form || null;

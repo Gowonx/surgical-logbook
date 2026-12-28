@@ -35,15 +35,15 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 .cloth{background:url(stitch.svg) bottom/28px 14px repeat-x,var(--teal);color:#fff;margin:-24px 0 24px;padding:10px 0 30px;box-shadow:0 0 0 100vmax var(--teal);clip-path:inset(0 -100vmax);position:relative}
 .cloth::after{content:"";position:absolute;inset:auto calc(50% - 50vw) 0;height:14px;background:url(stitch.svg) center/28px 14px repeat-x}
 .cloth .sum{margin-bottom:14px}.cloth .sum button{border:0;background:none;color:inherit;padding:10px 0;margin:-10px 0;min-height:44px;font-weight:inherit;text-decoration:underline;text-decoration-color:var(--amber);text-underline-offset:5px}
-.year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:460px}
-.year button{border:0;min-height:0;padding:0 0 4px;border-radius:4px;background:none;color:#cfe5e5;font-size:clamp(13px,3.7vw,15px);font-weight:450;text-align:center;white-space:nowrap}.year b{color:#fff}.year svg{display:block;width:100%;margin-bottom:4px}
+.year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:460px}.year.days{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.year button{border:0;min-height:0;padding:0 0 4px;border-radius:4px;background:none;color:#cfe5e5;font-size:clamp(13px,3.7vw,15px);line-height:1.35;font-weight:450;text-align:center;white-space:nowrap}.year b{display:block;color:#fff}.year svg{display:block;width:100%;margin-bottom:6px}.days button:last-child{color:#fff;font-weight:650}
+.by{display:flex;align-items:center;gap:22px;max-width:460px;margin-bottom:12px}.by button{border:0;background:none;padding:0;min-height:44px;color:#cfe5e5;font-size:16px;font-weight:450}.by [aria-pressed=true]{color:#ffd27d;font-weight:750}.by span{margin-left:auto;color:#cfe5e5;font-size:15px}
 .cloth circle{fill:#ffffff55;stroke:none}.cloth .cl{stroke:#e6f6f6;stroke-width:2.7}.cloth .op{stroke:var(--amber);stroke-width:2.7}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:#cfe5e5;margin:12px 0 0}.legend span{display:flex;align-items:center;gap:6px}.legend svg{width:14px;height:14px}
 
-/* The week, and goals as lines of stitches */
-.home .gh h2,.own .gh h2{margin:0}.home main>.head{margin-top:26px}
-.week{display:block;width:100%;max-width:460px;margin:14px 0 0}.week text{font:500 13px Figtree,sans-serif;fill:var(--mute);stroke:none;text-anchor:middle}.week .now{font-weight:750;fill:var(--ink)}
-.week .op,.sew.op{stroke:var(--op)}.week .cl,.sew.cl{stroke:var(--act)}.week path,.sew path{stroke-width:2.8}.week .join{stroke:var(--hole);stroke-width:2}.sew .join{stroke-width:2.2}.week circle,.sew circle{fill:none;stroke:var(--hole);stroke-width:1.4}
+/* Goals as lines of stitches */
+.own .gh h2{margin:0}.home .cloth+.head{margin-top:0}
+.sew.op{stroke:var(--op)}.sew.cl{stroke:var(--act)}.sew path{stroke-width:2.8}.sew .join{stroke-width:2.2}.sew circle{fill:none;stroke:var(--hole);stroke-width:1.4}
 .goal{display:block;width:100%;min-height:0;padding:12px 0;border:0;border-radius:0;background:none;text-align:left;font-weight:450;line-height:1.35}.goal .line{margin-bottom:6px}.goal .line span{color:var(--mute);font-size:15px}.goal .line .full{color:var(--act);font-weight:700}.goal .mute{display:block;font-size:14px;margin-top:5px}
 .sew{display:block;max-width:100%;height:auto}.own{margin:38px 0}.own>.wide{margin-top:14px}
 #goalform>div{margin-bottom:26px}#goalform label,#goalform .lab{color:var(--ink);font-size:16px;font-weight:600}#goalform .words{gap:0 24px;margin-top:4px}#goalform .words span{color:var(--mute);font-weight:450}#goalform .words input:checked+span{color:var(--act);font-weight:750}

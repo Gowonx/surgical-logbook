@@ -60,16 +60,6 @@ function goalRow(g, week) {
   const body = `<span class="line"><b>${esc(g.name)}</b><span class="${full ? 'full' : ''}">${full ? 'Done ✓' : `${g.done} of ${g.n}`}</span></span>${sew(g.done, g.n, g.cl)}${small ? `<span class="mute">${small}</span>` : ''}`;
   return g.id && !week ? `<button class="goal" data-goal="${esc(g.id)}">${body}</button>` : `<div class="goal">${body}</div>`;
 }
-// The last seven days: a stitch for each case, joined across days in a row, and a needle hole for a day without one.
-function weekView() {
-  const days = [...Array(7)].map((_, i) => { const k = daysAgo(6 - i), d = new Date(`${k}T12:00`); return { t: i === 6 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' }), list: sorted().filter((c) => c.date === k).reverse() }; });
-  const total = days.reduce((a, d) => a + d.list.length, 0), tall = Math.max(1, ...days.map((d) => Math.min(3, Math.ceil(d.list.length / 3)))), base = tall * 15 - 4, x = (i) => 22 + i * 50;
-  const marks = days.map((d, i) => {
-    const n = Math.min(9, d.list.length), join = i && n && days[i - 1].list.length ? `<path class="join" d="M${x(i - 1)} ${base}H${x(i)}"/>` : '';
-    return join + (n ? d.list.slice(0, 9).map((c, k) => { const row = Math.floor(k / 3), inRow = Math.min(3, n - row * 3); return cross(x(i) + (k % 3 - (inRow - 1) / 2) * 14.5, base - row * 15, c.kind === 'procedure' ? 'op' : 'cl', 5); }).join('') : `<circle cx="${x(i)}" cy="${base}" r="2.2"/>`) + `<text class="${i === 6 ? 'now' : ''}" x="${x(i)}" y="${base + 29}">${d.t}</text>`;
-  }).join('');
-  return `<div class="gh"><h2>Your week</h2><span>${count(total)}</span></div><svg class="week" viewBox="0 0 346 ${base + 35}" role="img" aria-label="${days.map((d) => `${d.t}: ${d.list.length}`).join(', ')}">${marks}</svg>`;
-}
 // On Home: the three goals nearest to done. Interns also have the procedures every intern must complete.
 function homeGoals() {
   const dept = deptGoals(), mine = ownGoals().filter((g) => !g.over), must = me.level === 'intern' ? needs(cases).map((n) => ({ name: n.name, n: n.need, done: n.done, note: '', here: n.group === FIELDS.find((f) => f.key === specOf(me.rotation))?.name, week: cases.filter((c) => c.list === 'intern' && c.group === n.group && c.proc === n.name && c.role >= n.from && c.date >= daysAgo(6)).length })) : [];
