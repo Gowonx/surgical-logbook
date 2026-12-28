@@ -13,6 +13,8 @@ Deno.serve(async (req: Request) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: who } = await db.rpc("check_code", { code });
   if (!who) return reply(400, { message: "That code is not valid. It may have been used already." });
+  const { data: spare } = await db.rpc("spare_account", { email });
+  if (spare) await db.auth.admin.deleteUser(spare); // also ends its old sign-ins
   const made = await db.auth.admin.createUser({ email, password, email_confirm: true });
   if (made.error) return reply(400, { message: made.error.code === "email_exists" ? "There is already an account with this email. Sign in instead, then enter your code." : "The account could not be created. Check the email and password." });
   const { error } = await db.rpc("attach_user", { code, account: made.data.user.id });

@@ -96,6 +96,9 @@ begin
   if not found then perform app.fail('That code is not valid. It may have been used already.'); end if;
   return true;
 end $$;
+-- An account that belongs to nobody, left behind when a coordinator gave its owner a new code. "join" clears it, so the same email can be used again.
+create function public.spare_account(email text) returns uuid language sql stable security definer set search_path = '' as $$
+  select u.id from auth.users u where lower(u.email) = lower(trim(spare_account.email)) and not exists (select 1 from app.people p where p.user_id = u.id and p.removed_at is null) $$;
 create function public.redeem(code text) returns boolean language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then perform app.fail('Sign in first.'); end if;
@@ -240,10 +243,10 @@ end $$;
 /* ---------- who may call what ---------- */
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace in ('app'::regnamespace) or (p.pronamespace = 'public'::regnamespace and p.proname in
-    ('check_code','attach_user','redeem','my_places','submit_case','withdraw_case','my_submissions','claim_case','inbox','decide_case','verify_receipt','institution_page','add_person','new_join_code','set_supervisor','remove_person','set_scale','add_rotation')) loop
+    ('check_code','attach_user','spare_account','redeem','my_places','submit_case','withdraw_case','my_submissions','claim_case','inbox','decide_case','verify_receipt','institution_page','add_person','new_join_code','set_supervisor','remove_person','set_scale','add_rotation')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     if f::text like 'app.%' then continue; end if;
-    if f::text ~ '^(public\.)?attach_user\(' then execute format('grant execute on function %s to service_role', f); continue; end if;
+    if f::text ~ '^(public\.)?(attach_user|spare_account)\(' then execute format('grant execute on function %s to service_role', f); continue; end if;
     execute format('grant execute on function %s to authenticated', f);
     if f::text ~ '^(public\.)?(check_code|verify_receipt)\(' then execute format('grant execute on function %s to anon', f); end if;
   end loop;

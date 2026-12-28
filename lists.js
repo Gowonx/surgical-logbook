@@ -42,6 +42,7 @@ window.LISTS = {
       { name: 'Neurosurgery', from: 1, items: P(`Burr holes for intracranial haematoma|M
         Craniotomy for intracranial haematoma|M`) },
       // The log book pages of GN 703 for the other three rotations, read on 28 Dec 2026.
+      // It prints 20 for assisting in laparoscopic surgery and vaginal hysterectomy. Doc set both to 5 on 28 Dec 2026.
       { name: 'Internal medicine', from: 3, items: P(`Arterial blood gas sampling|m|10
         Lumbar puncture|m|10
         Pleural tap|m|5
@@ -79,9 +80,9 @@ window.LISTS = {
         Ovarian cystectomy|M|2
         Tubal surgery|M|5|2
         Exploratory laparotomy, gynaecology|M|5|2
-        Laparoscopic surgery|M|20|2
+        Laparoscopic surgery|M|5|2
         Total abdominal hysterectomy|M|5|2
-        Vaginal hysterectomy|M|20|2
+        Vaginal hysterectomy|M|5|2
         Myomectomy|M|10|2`) },
     ],
   },
