@@ -81,7 +81,7 @@ function postFields(p) {
 /* ---------- views ---------- */
 const views = {
   welcome() {
-    return `<form id="setup" novalidate><div class="cover"><div class="plate"><h1>Surgical logbook</h1><div data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Your name"></div></div></div>
+    return `<form id="setup" novalidate><div class="cover"><div class="plate"><h1>Medical logbook</h1><div data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Your name"></div></div></div>
     ${phone && !installed && !inClaude ? `<div class="note"><p><b>Add this app to your Home Screen first.</b> ${ios ? 'In Safari, tap Share, then Add to Home Screen, and open it from there. Entries made in Safari do not move across, and Safari can delete them after a week without use.' : 'In your browser menu, tap Add to Home screen or Install app. It then opens like any other app, even offline.'}</p></div>` : ''}
     ${postFields({ level: '', year: '', hospital: '', rotation: '', start: '' })}
     <p class="under"><b>Your entries stay on this device.</b> There is no account and nothing is uploaded. If you lose the phone or clear the browser's data, your entries go too, so save a backup file regularly.</p>

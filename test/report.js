@@ -30,8 +30,8 @@ async function makePdf(cases, profile, from, to) {
 
   const list = [...cases].sort((a, b) => a.date.localeCompare(b.date) || a.made - b.made);
   const procs = list.filter((c) => c.kind === 'procedure'), clerked = list.filter((c) => c.kind === 'clerked');
-  doc.setProperties({ title: 'Surgical logbook' });
-  let y = say('TEST logbook, not a real record', 24, 22, 'bold');
+  doc.setProperties({ title: 'Medical logbook' });
+  let y = say('TEST medical logbook, not a real record', 24, 22, 'bold');
   if (list.some((c) => c.example)) y = say('EXAMPLE DATA: not a real record', y + 1, 11, 'bold');
   y = table({ startY: y + 2, theme: 'plain', columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } }, styles: { fontSize: 10, cellPadding: 1.2, textColor: 20 }, body: [
     ['Name', profile.name], ['Level', levelText(profile)], ['Hospital', profile.hospital],

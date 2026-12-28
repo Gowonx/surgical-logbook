@@ -94,7 +94,7 @@ const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8
 const screens = {
   welcome() {
     const begun = ob.name;
-    return `<section class="hello"><div class="brand">${LOGO}<h1>STITCH</h1><p>Your surgical logbook</p>${TESTING ? `<p class="testing">${TESTING}</p>` : ''}</div>
+    return `<section class="hello"><div class="brand">${LOGO}<h1>STITCH</h1><p>Medical logbook</p>${TESTING ? `<p class="testing">${TESTING}</p>` : ''}</div>
       <div class="acts"><button class="amber wide" data-ob="go" data-v="start">${begun ? 'Carry on setting up' : 'Start my logbook'}</button>
       ${SRV ? '<button class="wide" data-ob="go" data-v="hub">I have a code from my institution</button>' : ''}
       <div class="pair">${SRV ? '<button class="link" data-ob="go" data-v="signin">Sign in</button>' : ''}<label class="link">Restore a backup<input type="file" id="restore" class="sr" accept=".json,application/json"></label></div></div></section>`;
