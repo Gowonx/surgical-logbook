@@ -143,7 +143,7 @@ const screens = {
 const FILE = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M6 3h24l12 12v38H6z"/><path d="M30 3v12h12"/><path class="x" d="M17 27l14 14m0-14L17 41"/></svg>';
 const EMAIL = () => box('email', 'Email', 'type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"');
 const secret = (kind, tip) => box('password', 'Password', `type="password" autocomplete="${kind}" enterkeyhint="go" placeholder="${tip}"`).replace('</div>', '<button type="button" class="link" data-ob="peek">Show</button></div>');
-// One square for each letter of a joining code. The real text box lies over them, so pasting works.
+// One space for each letter of a joining code. The real text box lies over them, so pasting works.
 const cells = (code) => `<span aria-hidden="true">${[...Array(10)].map((_, i) => `<i class="${code[i] ? 'full' : i === code.length ? 'now' : ''}">${esc(code[i] || '')}</i>`).join('')}</span>`;
 function drawCode(t) {
   const was = hub.code;
