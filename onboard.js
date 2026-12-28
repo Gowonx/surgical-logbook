@@ -2,22 +2,12 @@
 const TESTING = '';
 let ob = {}; // the answers so far, kept on the phone until the logbook is opened
 const LOGO = `<svg class="mark" viewBox="106 66 300 366" role="img" aria-label="STITCH"><path class="thread" pathLength="1" d="M146 226C158 264 206 266 256 272C322 280 368 300 368 346C368 390 318 414 256 414C196 414 150 392 134 346"/><path class="needle" d="M400 226C396 136 332 78 252 78C172 78 116 128 116 196C116 214 120 230 128 242L163 226C158 216 156 207 156 196C156 150 196 118 252 118C318 118 370 150 400 226Z"/><ellipse class="eye" cx="137" cy="203" rx="5.5" ry="14" transform="rotate(-7 137 203)"/></svg>`;
-// One diamond for each department: an intern moves between several, a resident stays with one.
-const dia = (x, y, r) => `<path d="M${x} ${y - r}l${r} ${r}-${r} ${r}-${r}-${r}z"/>`;
-const sewn = (rows) => `<svg class="pic sewn" viewBox="0 0 ${rows[0].length * 6} ${rows.length * 6}" aria-hidden="true"><path d="${rows.flatMap((l, y) => [...l].map((c, x) => (c === 'x' ? `M${x * 6 + 1.2} ${y * 6 + 1.2}l3.6 3.6m0-3.6l-3.6 3.6` : ''))).join('')}"/></svg>`;
-const PICS = {
-  intern: `<svg class="pic" viewBox="0 0 60 60" aria-hidden="true">${dia(30, 14, 10)}${dia(14, 30, 10)}${dia(46, 30, 10)}${dia(30, 46, 10)}</svg>`,
-  resident: `<svg class="pic" viewBox="0 0 60 60" aria-hidden="true">${dia(30, 30, 25)}${dia(30, 30, 14)}</svg>`,
-  ortho: sewn(['.xxx.......xxx.', 'xxxxx.....xxxxx', 'xxxxxxxxxxxxxxx', '..xxxxxxxxxxx..', 'xxxxxxxxxxxxxxx', 'xxxxx.....xxxxx', '.xxx.......xxx.']),
-  neuro: sewn(['..xxx.xxx..', '.xxxx.xxxx.', 'xxx.x.x.xxx', 'xxxxx.xxxxx', 'xx.xx.xx.xx', '.xxxx.xxxx.', '...xx.xx...']),
-};
-
 /* ---------- which screen ---------- */
-const STEPS = ['name', 'train', 'spec', 'year', 'hospital', 'firm', 'since', 'ready'];
-const has = { name: () => ob.name, train: () => ob.train, spec: () => ob.train !== 'resident' || ob.spec, year: () => ob.train !== 'resident' || ob.year, hospital: () => ob.hospital, firm: () => ob.rotation, since: () => ob.start !== undefined, ready: () => false };
+const STEPS = ['name', 'cadre', 'year', 'field', 'hospital', 'since', 'ready'];
+const has = { name: () => ob.name, cadre: () => LEVELS[ob.level], year: () => ob.level !== 'resident' || ob.year, field: () => ob.rotation, hospital: () => ob.hospital, since: () => ob.start !== undefined, ready: () => false };
 const nextStep = () => STEPS.find((s) => !has[s]());
 // How many of the five stitches are sewn before each screen.
-const SEWN = { name: 0, train: 1, spec: 1, year: 1, hospital: 2, firm: 3, since: 4, ready: 5 };
+const SEWN = { name: 0, cadre: 1, year: 1, field: 2, hospital: 3, since: 4, ready: 5 };
 const needsHome = () => phone && !installed && !inClaude && !ob.browser;
 const keepOb = () => Store.set('setup', ob).catch(() => {});
 const swap = (at) => { history.replaceState(null, '', `#${at}`); show(); return null; };
@@ -30,14 +20,14 @@ function onboarding(at) {
   if (me) return at.startsWith('setup-') || at === 'start' ? swap('home') : '';
   if (at === 'start') {
     const p = places[0];
-    if (p && !ob.name) ob = { ...ob, name: p.name, train: { intern: 'intern', resident: 'resident' }[p.grade] };
+    if (p && !ob.name) ob = { ...ob, name: p.name, level: { student: 'student', intern: 'intern', specialist: 'specialist', consultant: 'specialist' }[p.grade] };
     return swap(`setup-${nextStep()}`);
   }
   if (at === 'setup-install') return 'install';
   const s = at.startsWith('setup-') ? at.slice(6) : '';
   if (!s) return session || (SRV && ['inbox', 'people', 'verify'].includes(at)) ? '' : 'welcome';
   if (!STEPS.includes(s) || STEPS.indexOf(s) > STEPS.indexOf(nextStep())) return swap(`setup-${nextStep()}`);
-  if ((s === 'spec' || s === 'year') && ob.train !== 'resident') return swap('setup-train');
+  if (s === 'year' && ob.level !== 'resident') return swap('setup-cadre');
   return s;
 }
 
@@ -46,11 +36,10 @@ function rail(s) {
   const n = SEWN[s], at = (i) => 12 + i * 40;
   return `<div class="rail"><button class="link" data-ob="back" aria-label="Back">${icon('back')}</button><svg viewBox="0 0 224 24" aria-hidden="true"><path class="cut" d="M0 12h224"/><path class="run" pathLength="1" d="M0 12H${at(n)}"/>${[...Array(6)].map((_, i) => (i < n ? `<path class="x ${i === n - 1 ? 'new' : ''}" pathLength="1" d="M${at(i) - 7} 5l14 14m0-14l-14 14"/>` : `<circle class="${i === n ? 'now' : ''}" cx="${at(i)}" cy="12" r="${i === n ? 6 : 3}"/>`)).join('')}</svg><span class="sr">Step ${n + 1} of 6</span></div>`;
 }
-const step = (s, title, hint, body) => `<section class="step">${rail(s)}<h1>${title}</h1>${hint ? `<p class="mute">${hint}</p>` : ''}${body}</section>`;
+const step = (s, title, hint, body, hello = '') => `<section class="step">${rail(s)}${hello ? `<p class="hi">${hello}</p>` : ''}<h1>${title}</h1>${hint ? `<p class="mute">${hint}</p>` : ''}${body}</section>`;
 const signStep = (title, hint, body, back = 'back') => `<section class="step"><div class="rail"><button class="link" data-ob="${back}" aria-label="Back">${icon('back')}</button></div><h1>${title}</h1>${hint ? `<p class="mute">${hint}</p>` : ''}${body}</section>`;
-const patch = (key, v, title, text, pic, now) => `<button class="big-patch" data-ob="${key}" data-v="${v}" aria-pressed="${v === now}">${pic || ''}<span><b>${title}</b>${text ? `<span>${text}</span>` : ''}</span></button>`;
 const box = (name, title, more, value = '') => `<div class="box" data-f="${name}"><label for="${name}">${title}</label><input id="${name}" name="${name}" value="${esc(value)}" ${more}></div>`;
-const callMe = () => { const w = ob.name.replace(/^(dr|prof|mr|mrs|ms|miss)\.?\s+/i, '').split(/\s+/)[0]; return w && w.length < 16 ? `Welcome, ${esc(w)}` : 'Welcome'; };
+const callMe = () => { const w = ob.name.replace(/^(dr|prof|mr|mrs|ms|miss)\.?\s+/i, '').split(/\s+/)[0]; return w && w.length < 22 ? `Welcome, ${esc(w)}` : 'Welcome'; };
 
 /* ---------- lists that narrow as you type ---------- */
 const flat = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '');
@@ -59,11 +48,17 @@ const CHOICES = {
     const known = [...new Set([...places.map((p) => p.institution), ...sorted().map((c) => c.hospital)])].filter(Boolean), names = new Set(known);
     return known.map((name) => ({ name, place: places.some((p) => p.institution === name) ? 'Your institution' : 'Used before', also: '' })).concat(HOSPITALS.filter((h) => !names.has(h.name)));
   },
+  // One list for the firm and the specialty. Interns and students see their usual rotations first.
   rotation: () => {
-    const mine = { ortho: 'Orthopaedics and trauma', neuro: 'Neurosurgery' }[me ? me.level : ob.train === 'resident' ? ob.spec : ''], known = [...new Set([mine, ...places.flatMap((p) => p.rotations.map((r) => r.name)), ...sorted().map((c) => c.rotation)])].filter(Boolean);
-    return known.map((name) => ({ name, place: '', also: '' })).concat(FIRMS.filter((f) => !known.includes(f)).map((name) => ({ name, place: '', also: '' })));
+    const theirs = places.flatMap((p) => p.rotations.map((r) => r.name)), used = sorted().map((c) => c.rotation), level = me ? me.level : ob.level, core = level === 'intern' || level === 'student' ? CORE : [];
+    const top = [[theirs, 'Your institution'], [used, 'Used before'], [core, 'Main rotations']], seen = new Set(), out = [];
+    top.forEach(([names, place]) => names.forEach((name) => { if (name && !seen.has(name)) { seen.add(name); out.push({ name, place, also: FIELDS.find((f) => f.name === name)?.also || '' }); } }));
+    return out.concat(FIELDS.filter((f) => !seen.has(f.name)));
   },
+  field: () => FIELDS,
+  level: () => Object.entries(LEVELS).map(([key, name]) => ({ key, name, place: '', also: '' })),
 };
+const option = (kind, h, now, words = [], sub = '') => `<button type="button" class="opt" data-ob="${kind}" data-v="${esc(h.key && kind === 'level' ? h.key : h.name)}" aria-pressed="${(kind === 'level' ? h.key : h.name) === now}"><span>${lit(h.name, words)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><i></i></button>`;
 // The part of a name that matches what was typed is shown in amber.
 function lit(name, words) {
   const w = words.filter(Boolean).sort((a, b) => b.length - a.length).map((x) => x.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
@@ -71,22 +66,27 @@ function lit(name, words) {
 }
 function found(kind, typed) {
   const now = $('picker').open ? $(kind)?.value : ob[kind], words = flat(typed).split(' ').filter(Boolean), all = CHOICES[kind]();
-  const hit = all.filter((h) => { const t = flat(`${h.name} ${h.place} ${h.also}`).split(' '); return words.every((w) => t.some((x) => x.startsWith(w))) || flat(h.name).includes(words.join(' ')); });
-  const row = (h, sub) => `<button type="button" class="opt" data-ob="${kind}" data-v="${esc(h.name)}" aria-pressed="${h.name === now}"><i></i><span>${lit(h.name, words)}${sub && h.place ? `<small>${esc(h.place)}</small>` : ''}</span></button>`;
+  const q = words.join(' '), starts = (text) => { const t = flat(text).split(' '); return words.every((w) => t.some((x) => x.startsWith(w))); };
+  // Short words such as "ENT" must begin a word, or they would also find "Dentistry".
+  const fits = (h) => starts(`${h.name} ${kind === 'hospital' ? h.place : ''} ${h.also}`) || ((kind === 'hospital' || q.length > 3) && flat(h.name).includes(q));
+  const rank = (h) => (String(h.also).split(', ').some((a) => flat(a) === q) ? 0 : starts(h.name) ? 1 : 2);
+  const hit = all.filter(fits);
+  if (words.length && kind !== 'hospital') hit.sort((a, b) => rank(a) - rank(b));
+  const row = (h, sub) => option(kind, h, now, words, sub && kind === 'hospital' ? h.place : '');
   let out = '';
-  if (words.length || kind === 'rotation') out = hit.map((h) => row(h, true)).join('');
+  if (words.length || kind === 'level') out = hit.map((h) => row(h, true)).join('');
   else [...new Set(hit.map((h) => h.place))].forEach((p) => { out += `<h2>${esc(p)}</h2>${hit.filter((h) => h.place === p).map((h) => row(h)).join('')}`; });
   const own = typed.trim().replace(/\s+/g, ' ');
-  if (own && !all.some((h) => flat(h.name) === flat(own))) out += `<button type="button" class="opt own" data-ob="${kind}" data-v="${esc(own)}"><i></i><span>Use “${esc(own)}”<small>${hit.length ? 'If yours is not listed' : 'Not in the list, and that is fine'}</small></span></button>`;
+  if (own && !all.some((h) => flat(h.name) === flat(own))) out += `<button type="button" class="opt own" data-ob="${kind}" data-v="${esc(own)}"><span>Use “${esc(own)}”<small>${hit.length ? 'If yours is not listed' : 'Not in the list, and that is fine'}</small></span><i></i></button>`;
   return out;
 }
 const finder = (kind) => `<div class="find"><input type="search" data-find="${kind}" aria-label="Search" aria-controls="found" placeholder="${kind === 'hospital' ? 'Search by name, town or region' : 'Search, or type your own'}" maxlength="${kind === 'hospital' ? 100 : 80}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><div class="found" id="found">${found(kind, '')}</div>`;
 function drawFound(t) { $('found').innerHTML = found(t.dataset.find, t.value); }
 // The same list, opened from "Edit or start a new post".
 function openPlaces(kind) {
-  $('picker').innerHTML = `<div class="ph"><div class="top"><h2 id="pickTitle">${kind === 'hospital' ? 'Choose a hospital' : 'Choose a firm'}</h2><button class="patch" data-do="closepick">Close</button></div></div><div class="pb"></div>`;
+  $('picker').innerHTML = `<div class="ph"><div class="top"><h2 id="pickTitle" tabindex="-1" autofocus>${{ hospital: 'Choose a hospital', rotation: 'Choose a firm', field: 'Choose a specialty', level: 'Choose a cadre' }[kind]}</h2><button class="patch" data-do="closepick">Close</button></div></div><div class="pb"></div>`;
   $('picker').showModal();
-  $('picker').querySelector('.pb').innerHTML = finder(kind);
+  $('picker').querySelector('.pb').innerHTML = kind === 'level' ? CHOICES.level().map((h) => option('level', h, $('level').value)).join('') : finder(kind);
 }
 
 /* ---------- screens ---------- */
@@ -106,20 +106,19 @@ const screens = {
       ${installer ? '<button class="amber wide" data-ob="install">Install STITCH</button>' : ''}<button class="link wide" data-ob="browser">Carry on in the browser</button>`);
   },
   name: () => step('name', 'Whose logbook is this?', 'Your name goes on the cover and on your PDF.', `<form id="obname" novalidate><div class="plate" data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}"></div><button class="amber wide">Continue</button></form>`),
-  train: () => step('train', `${callMe()}. Where are you in training?`, '', patch('train', 'intern', 'Intern', 'Moving between departments', PICS.intern, ob.train) + patch('train', 'resident', 'Resident', 'Training in one specialty', PICS.resident, ob.train)),
-  spec: () => step('spec', 'Which specialty?', '', patch('spec', 'ortho', 'Orthopaedics', '', PICS.ortho, ob.spec) + patch('spec', 'neuro', 'Neurosurgery', '', PICS.neuro, ob.spec)),
+  cadre: () => step('cadre', 'What is your cadre?', '', `<div>${CHOICES.level().map((h) => option('level', h, ob.level)).join('')}</div>`, callMe()),
   year: () => step('year', 'Which year of residency?', '', `<div class="years">${[1, 2, 3, 4, 5].map((y) => `<button data-ob="year" data-v="${y}" aria-pressed="${String(y) === ob.year}" aria-label="Year ${y}">${y}</button>`).join('')}</div>`),
+  field: () => step('field', FIELDED.includes(ob.level) ? 'What is your specialty?' : 'Which firm are you in now?', `Its procedures come first when you log a case.${FIELDED.includes(ob.level) ? '' : ' Change it whenever you move.'}`, finder('rotation')),
   hospital: () => step('hospital', 'Which hospital are you at?', '', finder('hospital')),
-  firm: () => step('firm', 'Which firm are you in?', 'You can change this whenever you move.', finder('rotation')),
   since() {
     const t = new Date(), m = (n) => day(new Date(t.getFullYear(), t.getMonth() - n, 1)), opts = [[day(), 'Today'], ...(t.getDate() > 1 ? [[m(0), nice(m(0))]] : []), [m(1), nice(m(1))]];
-    return step('since', 'When did you start there?', 'This lets you make a report for this post alone.', `<div class="dates">${opts.map(([v, n]) => `<button data-ob="start" data-v="${v}" aria-pressed="${v === ob.start}">${n}</button>`).join('')}</div>
+    return step('since', 'When did you start there?', 'This lets you make a report for this post alone.', `<div>${opts.map(([v, n]) => `<button class="opt" data-ob="start" data-v="${v}" aria-pressed="${v === ob.start}"><span>${n}</span><i></i></button>`).join('')}</div>
       <form id="obdate" novalidate>${box('start', 'Another date', 'type="date"', opts.some((o) => o[0] === ob.start) ? '' : ob.start || '')}<button class="wide">Use this date</button></form><button class="link wide" data-ob="start" data-v="">Skip</button>`);
   },
   ready() {
-    const line = (s, t, v) => `<button data-ob="edit" data-v="${s}" aria-label="${t}: ${esc(v)}. Change">${esc(v)}</button>`, lvl = ob.train === 'intern' ? 'Intern' : LEVELS[ob.spec];
+    const line = (s, t, v) => `<button data-ob="edit" data-v="${s}" aria-label="${t}: ${esc(v)}. Change">${esc(v)}</button>`;
     return `<section class="step">${rail('ready')}<h1>One stitch left: your first case</h1><p class="mute">Tap any line on the cover to change it.</p>
-      <div class="plate cover-plate"><p>This logbook belongs to</p>${line('name', 'Name', ob.name)}${line('train', 'Level', lvl + (ob.train === 'resident' ? `, year ${ob.year}` : ''))}${line('hospital', 'Hospital', ob.hospital)}${line('firm', 'Firm', ob.rotation)}${line('since', 'Start date', ob.start ? `Since ${nice(ob.start)}` : 'No start date')}</div>
+      <div class="plate cover-plate"><p>This logbook belongs to</p>${line('name', 'Name', ob.name)}${line('cadre', 'Cadre', LEVELS[ob.level] + (ob.level === 'resident' ? `, year ${ob.year}` : ''))}${line('field', FIELDED.includes(ob.level) ? 'Specialty' : 'Firm', ob.rotation)}${line('hospital', 'Hospital', ob.hospital)}${line('since', 'Start date', ob.start ? `Since ${nice(ob.start)}` : 'No start date')}</div>
       <button class="amber wide" data-ob="open" data-v="log">Log my first case</button><button class="link wide" data-ob="open" data-v="home">Look around first</button>
       <p class="mute small">Your cases are kept on this phone only${places.length ? ', except the ones you send for sign-off' : ''}. Save a backup file now and then, in case you lose it.</p></section>`;
   },
@@ -138,13 +137,16 @@ const still = matchMedia('(prefers-reduced-motion:reduce)');
 function forward() { keepOb(); go(`setup-${nextStep()}`); }
 function obClick(k, v, b) {
   if (sewing) return;
-  if ($('picker').open && (k === 'hospital' || k === 'rotation')) { // picking from "Edit post"
+  if ($('picker').open) { // picking from "Edit post"
     $('picker').close(); $(k).value = v;
+    if (k === 'level') {
+      document.querySelector('[data-f=year]').hidden = v !== 'resident'; document.querySelector('[data-f=field]').hidden = !FIELDED.includes(v);
+    }
     const row = document.querySelector(`[data-place="${k}"]`);
-    row.querySelector('.val').textContent = v; row.closest('[data-f]').querySelector('.err')?.remove();
+    row.querySelector('.val').textContent = k === 'level' ? LEVELS[v] : v; row.closest('[data-f]').querySelector('.err')?.remove();
     return row.focus();
   }
-  if (['train', 'spec', 'year', 'hospital', 'rotation', 'start'].includes(k)) {
+  if (['level', 'year', 'hospital', 'rotation', 'start'].includes(k)) {
     ob = { ...ob, [k]: v };
     // Show the choice being sewn, then move on.
     b.parentElement.querySelectorAll('[aria-pressed]').forEach((x) => x.setAttribute('aria-pressed', x === b)); b.classList.add('picked');
@@ -161,12 +163,12 @@ function obClick(k, v, b) {
       const at = location.hash.slice(1), i = STEPS.indexOf(at.slice(6));
       if (at === 'hub' || at === 'signin') return go(me ? 'account' : 'home');
       if (i < 1) return go(places.length ? 'hub' : 'home');
-      go(`setup-${STEPS.slice(0, i).filter((s) => ob.train === 'resident' || (s !== 'spec' && s !== 'year')).pop()}`);
+      go(`setup-${STEPS.slice(0, i).filter((s) => ob.level === 'resident' || s !== 'year').pop()}`);
     },
     uncode() { hub.info = null; show(); }, sure() { hub.sure = true; show(); }, unsure() { hub.sure = false; show(); },
     peek() { const i = $('password'), open = i.type === 'password'; i.type = open ? 'text' : 'password'; b.textContent = open ? 'Hide' : 'Show'; },
     async open() {
-      const p = tidyPost({ ...ob, level: ob.train === 'intern' ? 'intern' : ob.spec });
+      const p = tidyPost({ ...ob, field: ob.rotation });
       try { await Store.set('me', p); await Store.set('setup', null); } catch (e) { return failed(e); }
       me = p; ob = {}; go(v);
     },

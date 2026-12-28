@@ -3,8 +3,8 @@
 // need = cases required, from Tanzania's Internship Regulations 2018 (GN 703).
 // from = lowest role level that counts towards the requirement.
 const P = (s) => s.trim().split('\n').map((l) => {
-  const [name, size, need] = l.trim().split('|');
-  return { name, size: size === 'M' ? 'Major' : 'Minor', need: need ? +need : 0 };
+  const [name, size, need, from] = l.trim().split('|');
+  return { name, size: size === 'M' ? 'Major' : 'Minor', need: need ? +need : 0, ...(from ? { from: +from } : {}) };
 });
 
 window.LISTS = {
@@ -41,6 +41,48 @@ window.LISTS = {
         Closure of colostomy|M|2`).map((p) => (p.name.startsWith('Assist') ? { ...p, from: 2 } : p)) },
       { name: 'Neurosurgery', from: 1, items: P(`Burr holes for intracranial haematoma|M
         Craniotomy for intracranial haematoma|M`) },
+      // The log book pages of GN 703 for the other three rotations, read on 28 Dec 2026.
+      { name: 'Internal medicine', from: 3, items: P(`Arterial blood gas sampling|m|10
+        Lumbar puncture|m|10
+        Pleural tap|m|5
+        Ascitic tap|m|5
+        Joint aspiration|m|5
+        Lymph node biopsy|m|5
+        Diabetic foot debridement|m|5
+        ECG recording and interpretation|m|10
+        Central venous catheter insertion|m|5|1
+        Dialysis catheter insertion|m|5|1
+        Bone marrow aspirate or trephine|m|2|1`) },
+      { name: 'Paediatrics and child health', from: 3, items: P(`Lumbar puncture|m|10
+        Intravenous or intraosseous infusion|m|10
+        Blood transfusion|m|10
+        Ascitic tap|m|5
+        Pleural tap|m|5
+        Venepuncture|m|20
+        Paediatric resuscitation|m|10
+        ECG recording and interpretation|m|5
+        Bone marrow aspirate or trephine|m|1
+        Fine needle aspiration|m|1`) },
+      { name: 'Obstetrics and gynaecology', from: 3, items: P(`Normal delivery|m|20
+        Episiotomy or perineal tear repair|m|10
+        Caesarean section|M|5
+        Vacuum delivery|m|2
+        Cervical cerclage|m|3
+        Examination under anaesthesia, antepartum haemorrhage|m|2
+        Examination under anaesthesia, postpartum haemorrhage|m|3
+        Pap smear|m|5
+        Dilatation and curettage|m|5
+        Manual vacuum aspiration|m|5
+        Marsupialisation of Bartholin abscess|m|5
+        Laparotomy for ectopic pregnancy|M|2
+        Drainage of pelvic abscess|M|2
+        Ovarian cystectomy|M|2
+        Tubal surgery|M|5|2
+        Exploratory laparotomy, gynaecology|M|5|2
+        Laparoscopic surgery|M|20|2
+        Total abdominal hysterectomy|M|5|2
+        Vaginal hysterectomy|M|20|2
+        Myomectomy|M|10|2`) },
     ],
   },
   ortho: {
@@ -142,7 +184,8 @@ window.ROLES = [
 ];
 window.AGES = ['Under 1', '1–4', '5–17', '18–39', '40–64', '65 and over'];
 window.SETTINGS = ['EMD', 'Outpatient clinic', 'Ward', 'Theatre'];
-window.LEVELS = { intern: 'Intern', ortho: 'Orthopaedic resident', neuro: 'Neurosurgery resident' };
+window.LEVELS = { student: 'Medical student', intern: 'Intern', registrar: 'Registrar or general practitioner', resident: 'Resident', fellow: 'Fellow', specialist: 'Specialist' };
+window.FIELDED = ['resident', 'fellow', 'specialist']; // these cadres have a specialty of their own, whatever firm they are in
 // Hospitals people can pick from. Anyone can also type one that is missing.
 // Sources, 28 Dec 2026: the Medical Council of Tanganyika's accredited internship centres, the Ministry of Health
 // facility registry (regional referral hospitals), and Wikipedia's list for district and mission hospitals.
@@ -259,5 +302,3 @@ window.HOSPITALS = Object.entries({
   Zanzibar: `Al Rahma Hospital
     Tasakhtaa Global Hospital`,
 }).flatMap(([place, list]) => list.split('\n').map((l) => { const [name, also = ''] = l.trim().split('|'); return { name, place, also }; }));
-// Common firms. Anyone can type their own, such as "Firm 2".
-window.FIRMS = ['Orthopaedics and trauma', 'Neurosurgery', 'General surgery', 'Anaesthesia and intensive care', 'Cardiothoracic surgery', 'Emergency medicine', 'Ear, nose and throat', 'Internal medicine', 'Obstetrics and gynaecology', 'Ophthalmology', 'Oral and maxillofacial surgery', 'Paediatric surgery', 'Paediatrics', 'Plastic surgery', 'Psychiatry', 'Urology'];
