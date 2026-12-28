@@ -15,8 +15,9 @@ const swap = (at) => { history.replaceState(null, '', `#${at}`); show(); return 
 function onboarding(at) {
   // In the test copy, #again shows the first run again. Saved cases stay, and nothing changes until the setup is finished.
   if (TESTING && at === 'again') { me = session = null; places = []; ob = {}; return swap('home'); }
-  if (SRV && !session && (at === 'hub' || at === 'signin')) return at === 'signin' ? 'signin' : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
-  if (at === 'signin') return swap('hub');
+  if (at === 'restore') return me ? swap('account') : backup ? 'found' : 'restore';
+  if (SRV && !session && ['hub', 'signin', 'forgot'].includes(at)) return at !== 'hub' ? at : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
+  if (at === 'signin' || at === 'forgot') return swap('hub');
   if (me) return at.startsWith('setup-') || at === 'start' ? swap('home') : '';
   if (at === 'start') {
     const p = places[0];
@@ -97,7 +98,7 @@ const screens = {
     return `<section class="hello"><div class="brand">${LOGO}<h1>STITCH</h1><p>Medical logbook</p>${TESTING ? `<p class="testing">${TESTING}</p>` : ''}</div>
       <div class="acts"><button class="amber wide" data-ob="go" data-v="start">${begun ? 'Carry on setting up' : 'Start my logbook'}</button>
       ${SRV ? '<button class="wide" data-ob="go" data-v="hub">I have a code from my institution</button>' : ''}
-      <div class="pair">${SRV ? '<button class="link" data-ob="go" data-v="signin">Sign in</button>' : ''}<label class="link">Restore a backup<input type="file" id="restore" class="sr" accept=".json,application/json"></label></div></div></section>`;
+      <div class="pair">${SRV ? '<button class="link" data-ob="go" data-v="signin">Sign in</button>' : ''}<button class="link" data-ob="go" data-v="restore">Restore a backup</button></div></div></section>`;
   },
   install() {
     const li = (pic, t) => `<li>${pic}<span>${t}</span></li>`, own = LOGO.replace('role="img" aria-label="STITCH"', 'aria-hidden="true"');
@@ -122,13 +123,42 @@ const screens = {
       <button class="amber wide" data-ob="open" data-v="log">Log my first case</button><button class="link wide" data-ob="open" data-v="home">Look around first</button>
       <p class="mute small">Your cases are kept on this phone only${places.length ? ', except the ones you send for sign-off' : ''}. Save a backup file now and then, in case you lose it.</p></section>`;
   },
-  // Signing in
-  code: () => signStep('Enter your code', 'Your program coordinator gives you one, whether you are a trainee or a supervisor.', `<form id="codeform" novalidate>${box('jcode', 'Personal code', 'class="codebox" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="XXXXX XXXXX"', hub.code && spaced(hub.code))}<button class="amber wide">Continue</button></form><button class="link wide" data-ob="to" data-v="signin">I already have an account</button>`),
-  confirm() { const i = hub.info; return signStep('Is this you?', '', `<div class="plate cover-plate"><p>${esc(i.institution)}</p><b>${esc(i.name)}</b><span>${GRADES[i.grade]}${i.coordinator ? ', program coordinator' : ''}</span></div><button class="amber wide" data-ob="sure">Yes, that is me</button><p class="mute small">If not, go back and check the code with your coordinator.</p>`, 'uncode'); },
-  account: () => signStep('Create your account', `For ${esc(hub.info.name)} at ${esc(hub.info.institution)}.`, `<form id="joinform" novalidate>${box('email', 'Email', 'type="email" autocomplete="username" autocapitalize="none" enterkeyhint="next"')}${secret('new-password', 'At least 8 characters')}<button class="amber wide">Create account</button></form><p class="mute small">Only cases you send for sign-off are shared with your institution, without your notes.</p>`, 'unsure'),
-  signin: () => signStep('Welcome back', '', `<form id="signinform" novalidate>${box('email', 'Email', 'type="email" autocomplete="username" autocapitalize="none" enterkeyhint="next"')}${secret('current-password', '')}<button class="amber wide">Sign in</button></form><button class="link wide" data-ob="to" data-v="hub">I have a new code</button>`),
+  // Joining with a code
+  code: () => signStep('Enter your code', 'Your program coordinator gives you a personal code of 10 letters and numbers.', `<form id="codeform" novalidate><div class="plate" data-f="jcode"><label for="jcode">Personal code</label><div class="cells">${cells(hub.code)}<input id="jcode" name="jcode" data-cells="1" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(hub.code)}"></div></div><button class="amber wide">Continue</button></form>
+    <div class="pair"><button class="link" data-ob="to" data-v="signin">I have an account</button>${me ? '' : '<button class="link" data-ob="go" data-v="start">I have no code</button>'}</div>`),
+  confirm() { const i = hub.info; return signStep('Is this you?', '', `<div class="plate cover-plate badge"><p>${esc(i.institution)}</p><b>${esc(i.name)}</b><span>${GRADES[i.grade]}${i.coordinator ? ', program coordinator' : ''}</span></div><button class="amber wide" data-ob="sure">Yes, that is me</button><button class="link wide" data-ob="uncode">No, try another code</button>`, 'uncode'); },
+  account: () => signStep('Create your account', `For ${esc(hub.info.name)} at ${esc(hub.info.institution)}.`, `<form id="joinform" novalidate><div class="plate lines">${EMAIL()}${secret('new-password', 'At least 8 characters')}</div><button class="amber wide">Create account</button></form><p class="mute small">Your institution sees only the cases you send for sign-off, without your notes.</p>`, 'unsure'),
+  signin: () => signStep('Welcome back', 'Sign in to your institution account.', `<form id="signinform" novalidate><div class="plate lines">${EMAIL()}${secret('current-password', '')}</div><button class="amber wide">Sign in</button></form>
+    <div class="pair"><button class="link" data-ob="to" data-v="forgot">Forgot password?</button><button class="link" data-ob="to" data-v="hub">I have a code</button></div>${me ? '' : '<p class="mute small">Your cases are kept on your phone, not in your account. On a new phone, <button class="inline" data-ob="go" data-v="restore">restore your backup</button> first.</p>'}`),
+  // The institution vouches for people, so a new code from the coordinator is the way back in. No email is sent.
+  forgot: () => signStep('Forgot your password?', 'Your coordinator can let you back in.', `<ol class="how nums"><li><i>1</i><span><b>Ask for a new code</b>They make one from your page in the app.</span></li><li><i>2</i><span><b>Enter the code</b>It replaces your old sign-in.</span></li><li><i>3</i><span><b>Choose a new password</b>You can use the same email. Your cases and sign-offs stay.</span></li></ol><button class="amber wide" data-ob="to" data-v="hub">Enter my new code</button>`),
+  // Bringing back a backup file
+  restore: () => signStep('Bring back your logbook', 'Choose the backup file you saved from your Account page.', `<div data-f="restore"><div class="plate filed">${FILE}<span>The name starts with<b>logbook-backup</b></span></div><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><button class="amber wide" data-ob="file">Choose file</button><button class="link wide" data-ob="go" data-v="start">I have no backup file</button>
+    <p class="mute small">Look in ${ios ? 'Files' : 'your downloads'}, or in the email or chat where you kept it.</p>`),
+  found() {
+    const p = backup.profile, dates = backup.cases.map((c) => c.date).filter(Boolean).sort(), n = dates.length, first = nice(dates[0] || day()), last = nice(dates[n - 1] || day()), saved = Date.parse(backup.saved);
+    return signStep(p ? 'Is this your logbook?' : 'Are these your cases?', '', `<div class="plate cover-plate">${p ? `<p>This logbook belongs to</p><b>${esc(p.name)}</b><span>${esc(levelText(p))}</span><span>${esc(p.hospital)}</span><hr>` : ''}<b>${backup.cases.length} ${backup.cases.length === 1 ? 'case' : 'cases'}</b>${n ? `<span>${first === last ? first : `${first} to ${last}`}</span>` : ''}${saved ? `<p class="saved">Backup saved on ${nice(day(new Date(saved)))}</p>` : ''}</div><button class="amber wide" data-ob="unpack">Open this logbook</button><button class="link wide" data-ob="unfile">Choose another file</button>`);
+  },
 };
-const secret = (kind, tip) => box('password', 'Password', `type="password" autocomplete="${kind}" placeholder="${tip}"`).replace('</div>', '<button type="button" class="link" data-ob="peek">Show</button></div>');
+const FILE = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M6 3h24l12 12v38H6z"/><path d="M30 3v12h12"/><path class="x" d="M17 27l14 14m0-14L17 41"/></svg>';
+const EMAIL = () => box('email', 'Email', 'type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"');
+const secret = (kind, tip) => box('password', 'Password', `type="password" autocomplete="${kind}" enterkeyhint="go" placeholder="${tip}"`).replace('</div>', '<button type="button" class="link" data-ob="peek">Show</button></div>');
+// One square for each letter of a joining code. The real text box lies over them, so pasting works.
+const cells = (code) => `<span aria-hidden="true">${[...Array(10)].map((_, i) => `<i class="${code[i] ? 'full' : i === code.length ? 'now' : ''}">${esc(code[i] || '')}</i>`).join('')}</span>`;
+function drawCode(t) {
+  const was = hub.code;
+  hub.code = t.value = bare(t.value).slice(0, 10);
+  t.closest('[data-f]').querySelector('.err')?.remove();
+  t.previousElementSibling.outerHTML = cells(hub.code);
+  if (hub.code.length === 10 && was !== hub.code) t.form.requestSubmit(); // a whole code goes straight on
+}
+let backup = null; // a backup file that has been read but not opened yet
+async function openBackup(file) {
+  try { backup = await readBackup(file); show(); } catch (e) {
+    console.warn(e); $('restore').value = '';
+    mark($('main'), { restore: 'That is not a logbook backup. Choose the file whose name starts with logbook-backup.' });
+  }
+}
 
 /* ---------- what the buttons do ---------- */
 let installer = null, sewing = false;
@@ -161,11 +191,19 @@ function obClick(k, v, b) {
     to() { go(v); }, edit() { go(`setup-${v}`); },
     back() {
       const at = location.hash.slice(1), i = STEPS.indexOf(at.slice(6));
-      if (at === 'hub' || at === 'signin') return go(me ? 'account' : 'home');
+      if (at === 'forgot') return go('signin');
+      if (at === 'restore' && backup) { backup = null; return show(); }
+      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'account' : 'home');
       if (i < 1) return go(places.length ? 'hub' : 'home');
       go(`setup-${STEPS.slice(0, i).filter((s) => ob.level === 'resident' || s !== 'year').pop()}`);
     },
-    uncode() { hub.info = null; show(); }, sure() { hub.sure = true; show(); }, unsure() { hub.sure = false; show(); },
+    file() { $('restore').click(); }, unfile() { backup = null; show(); },
+    async unpack() {
+      try { const done = await addBackup(backup), saved = Date.parse(backup.saved);
+        if (!lastBackup && saved) { lastBackup = saved; await Store.set('backup', saved); }
+        backup = null; ob = {}; await Store.set('setup', null); go(me ? 'home' : 'start'); toast(done); } catch (e) { failed(e); }
+    },
+    uncode() { hub.info = null; hub.code = ''; show(); }, sure() { hub.sure = true; show(); }, unsure() { hub.sure = false; show(); },
     peek() { const i = $('password'), open = i.type === 'password'; i.type = open ? 'text' : 'password'; b.textContent = open ? 'Hide' : 'Show'; },
     async open() {
       const p = tidyPost({ ...ob, field: ob.rotation });

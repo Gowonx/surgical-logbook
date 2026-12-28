@@ -543,20 +543,27 @@ const actions = {
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
 };
 
+async function readBackup(file) {
+  const d = JSON.parse(await file.text());
+  if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null };
+}
+// Adds what is new and says how many cases that was. Nothing already on the phone is changed.
+async function addBackup(d) {
+  const have = new Set(cases.map((c) => c.id)), fresh = d.cases.filter((c) => !have.has(c.id));
+  await Store.put(fresh);
+  cases = cases.concat(fresh);
+  if (!me && d.profile) {
+    me = d.profile;
+    if (Array.isArray(d.posts) && !posts.length) { posts = d.posts.slice(0, 50).map((p) => ({ ...tidyPost(p), end: tidyPost({ start: p.end }).start })); await Store.set('posts', posts); }
+    await Store.set('me', me);
+  }
+  return `${fresh.length} ${fresh.length === 1 ? 'case' : 'cases'} restored`;
+}
 async function restore(file) {
   try {
-    const d = JSON.parse(await file.text());
-    if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-    const add = d.cases.map(clean), have = new Set(cases.map((c) => c.id)), fresh = add.filter((c) => !have.has(c.id));
-    await Store.put(fresh);
-    cases = cases.concat(fresh);
-    if (!me && d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level])) {
-      me = tidyPost(d.profile);
-      if (Array.isArray(d.posts) && !posts.length) { posts = d.posts.slice(0, 50).map((p) => ({ ...tidyPost(p), end: tidyPost({ start: p.end }).start })); await Store.set('posts', posts); }
-      await Store.set('me', me);
-    }
-    go('cases'); show();
-    toast(`${fresh.length} ${fresh.length === 1 ? 'case' : 'cases'} restored`);
+    const done = await addBackup(await readBackup(file));
+    go('cases'); show(); toast(done);
   } catch (e) { console.error(e); toast('That is not a logbook backup file. Nothing was changed.'); }
 }
 
@@ -633,7 +640,8 @@ document.addEventListener('input', (e) => {
   if (t.id === 'psearch') return drawPicker();
   if (t.dataset.find) return drawFound(t);
   if (t.id === 'from' || t.id === 'to') { range[t.id] = t.value; resetPdf(); return; }
-  if (t.id === 'restore') { if (t.files[0]) restore(t.files[0]); return; }
+  if (t.id === 'restore') { if (t.files[0]) (me ? restore : openBackup)(t.files[0]); return; }
+  if (t.dataset.cells) return drawCode(t);
   if (!t.closest('#case')) { t.closest('[data-f]')?.querySelector('.err')?.remove(); return; }
   form[t.name] = t.name === 'role' ? +t.value : t.value;
   if (t.name === 'date') form.dateSet = true;
