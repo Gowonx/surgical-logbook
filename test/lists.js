@@ -143,5 +143,121 @@ window.ROLES = [
 window.AGES = ['Under 1', '1–4', '5–17', '18–39', '40–64', '65 and over'];
 window.SETTINGS = ['EMD', 'Outpatient clinic', 'Ward', 'Theatre'];
 window.LEVELS = { intern: 'Intern', ortho: 'Orthopaedic resident', neuro: 'Neurosurgery resident' };
-// Suggestions only. People can type any hospital.
-window.HOSPITALS = ['Muhimbili Orthopaedic Institute (MOI)', 'Muhimbili National Hospital', 'Bugando Medical Centre', 'Kilimanjaro Christian Medical Centre (KCMC)', 'Mbeya Zonal Referral Hospital', 'Benjamin Mkapa Hospital', 'Mnazi Mmoja Hospital', 'Amana Regional Referral Hospital', 'Temeke Regional Referral Hospital', 'Mwananyamala Regional Referral Hospital'];
+// Hospitals people can pick from. Anyone can also type one that is missing.
+// Sources, 28 Dec 2026: the Medical Council of Tanganyika's accredited internship centres, the Ministry of Health
+// facility registry (regional referral hospitals), and Wikipedia's list for district and mission hospitals.
+// After "|": other names people may type.
+window.HOSPITALS = Object.entries({
+  'National and zonal': `Muhimbili Orthopaedic Institute (MOI)|Dar es Salaam
+    Muhimbili National Hospital|MNH Dar es Salaam
+    Muhimbili National Hospital, Mloganzila|MNH Dar es Salaam
+    Jakaya Kikwete Cardiac Institute (JKCI)|Dar es Salaam heart
+    Ocean Road Cancer Institute (ORCI)|Dar es Salaam
+    Benjamin Mkapa Hospital|BMH Dodoma
+    Bugando Medical Centre|BMC Mwanza
+    Kilimanjaro Christian Medical Centre (KCMC)|Moshi
+    Mbeya Zonal Referral Hospital|MZRH
+    Chato Zonal Referral Hospital|Geita
+    Southern Zone Referral Hospital|Mtwara
+    Mirembe National Mental Health Hospital|Dodoma
+    Kibong'oto Infectious Diseases Hospital|Kilimanjaro Siha
+    Mnazi Mmoja Hospital|Zanzibar`,
+  Arusha: `Mount Meru Regional Referral Hospital|Mt. Meru
+    Arusha Lutheran Medical Centre|ALMC
+    Selian Lutheran Hospital
+    Karatu Lutheran Hospital
+    Meru District Hospital
+    Monduli District Hospital
+    St. Elizabeth Hospital
+    Wasso Hospital|Ngorongoro Loliondo`,
+  'Dar es Salaam': `Aga Khan Hospital, Dar es Salaam
+    Amana Regional Referral Hospital|Ilala
+    Cardinal Rugambwa Hospital
+    CCBRT Hospital
+    Hindu Mandal Hospital
+    Kairuki Hospital|HKMU
+    Lugalo General Military Hospital
+    Mwananyamala Regional Referral Hospital|Kinondoni
+    Rabininsia Memorial Hospital
+    Regency Medical Centre
+    Saifee Hospital
+    Temeke Regional Referral Hospital
+    TMJ Hospital`,
+  Dodoma: `Dodoma Regional Referral Hospital
+    Chamwino District Hospital
+    Chemba District Hospital
+    Kondoa District Hospital
+    Kongwa District Hospital
+    Mpwapwa District Hospital`,
+  Geita: 'Geita Regional Referral Hospital',
+  Iringa: `Iringa Regional Referral Hospital
+    Tosamaganga Hospital`,
+  Kagera: `Bukoba Regional Referral Hospital
+    Biharamulo Designated District Hospital
+    Nyakahanga Hospital|Karagwe`,
+  Katavi: 'Katavi Regional Referral Hospital|Mpanda',
+  Kigoma: `Maweni Regional Referral Hospital
+    Kabanga Mission Hospital|Kasulu`,
+  Kilimanjaro: `Mawenzi Regional Referral Hospital|Moshi
+    Huruma Hospital|Rombo
+    Kibosho Hospital
+    Kilema Hospital
+    Machame Hospital
+    Marangu Hospital
+    St. Joseph Hospital, Moshi`,
+  Lindi: `Sokoine Regional Referral Hospital
+    St. Walburg's Hospital, Nyangao`,
+  Manyara: `Manyara Regional Referral Hospital|Babati
+    Dareda Hospital
+    Haydom Lutheran Hospital
+    Mbulu District Hospital`,
+  Mara: 'Mwalimu Nyerere Memorial Regional Referral Hospital|Musoma',
+  Mbeya: 'Mbeya Regional Referral Hospital',
+  Morogoro: `Morogoro Regional Referral Hospital
+    Berega Mission Hospital
+    Lugala Hospital|Malinyi
+    St. Francis Referral Hospital, Ifakara
+    St. Kizito Hospital|Mikumi`,
+  Mtwara: `Ligula Regional Referral Hospital
+    St. Benedict Ndanda Referral Hospital|Masasi`,
+  Mwanza: `Sekou Toure Regional Referral Hospital
+    Aga Khan Hospital, Mwanza
+    Kamanga Hospital
+    Magu District Hospital
+    Misungwi District Hospital
+    Ngudu Hospital|Kwimba
+    Sengerema Designated District Hospital
+    Ukerewe District Hospital|Nansio`,
+  Njombe: `Njombe Regional Referral Hospital
+    Consolata Hospital, Ikonda|Makete
+    Ilembula Lutheran Hospital`,
+  Pwani: `Tumbi Regional Referral Hospital|Kibaha
+    Bagamoyo District Hospital
+    Kisarawe District Hospital
+    Mkuranga District Hospital
+    Utete Hospital|Rufiji`,
+  Rukwa: `Sumbawanga Regional Referral Hospital
+    Namanyere Hospital|Nkasi`,
+  Ruvuma: `Songea Regional Referral Hospital|Ruvuma
+    Litembo Diocesan Hospital|Mbinga
+    St. Joseph Mission Hospital, Peramiho`,
+  Shinyanga: 'Shinyanga Regional Referral Hospital',
+  Simiyu: `Simiyu Regional Referral Hospital|Bariadi
+    Mkula Hospital|Busega`,
+  Singida: `Singida Regional Referral Hospital
+    Kilimatinde Hospital|Manyoni
+    St. Gaspar Referral Hospital, Itigi|Gasper`,
+  Songwe: `Songwe Regional Referral Hospital|Vwawa
+    Mbozi Mission Hospital
+    Tunduma Hospital`,
+  Tabora: `Kitete Regional Referral Hospital
+    Ndala Hospital|Nzega
+    Nkinga Referral Hospital|Igunga`,
+  Tanga: `Bombo Regional Referral Hospital
+    Magunga District Hospital|Korogwe
+    Pangani District Hospital`,
+  Zanzibar: `Al Rahma Hospital
+    Tasakhtaa Global Hospital`,
+}).flatMap(([place, list]) => list.split('\n').map((l) => { const [name, also = ''] = l.trim().split('|'); return { name, place, also }; }));
+// Common firms. Anyone can type their own, such as "Firm 2".
+window.FIRMS = ['Orthopaedics and trauma', 'Neurosurgery', 'General surgery', 'Anaesthesia and intensive care', 'Cardiothoracic surgery', 'Emergency medicine', 'Ear, nose and throat', 'Internal medicine', 'Obstetrics and gynaecology', 'Ophthalmology', 'Oral and maxillofacial surgery', 'Paediatric surgery', 'Paediatrics', 'Plastic surgery', 'Psychiatry', 'Urology'];

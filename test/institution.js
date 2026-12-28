@@ -92,11 +92,8 @@ const iViews = {
       return `<button class="link back" data-do="hubback">${icon('back')}Back</button><h2>${esc(i.institution)}</h2>${card(fact('Name', esc(i.name)) + fact('Level', GRADES[i.grade]) + (i.coordinator ? fact('Role', 'Program coordinator') : ''))}
         <p class="mute">Not you? Go back and check the code with your coordinator.</p>
         ${session ? '<button class="main wide" data-do="redeem">Join this institution</button>'
-          : `<form id="joinform" novalidate>${card(field('email', 'Email', '', 'type="email" autocomplete="username" autocapitalize="none"') + field('password', 'Password', '', 'type="password" autocomplete="new-password" placeholder="At least 8 characters"'), 'Create your account')}<button class="main wide">Create account and join</button></form>`}`;
+          : ''}`;
     }
-    if (!session) return `${me ? back : `<button class="link back" data-go="start">${icon('back')}Back</button>`}<p class="mute">Join your university or hospital to get verified sign-offs. Your coordinator gives you a personal code.</p>${codeForm('Join with a code')}
-      <form id="signinform" novalidate>${card(field('email', 'Email', '', 'type="email" autocomplete="username" autocapitalize="none"') + field('password', 'Password', '', 'type="password" autocomplete="current-password"'), 'I already have an account')}<button class="wide">Sign in</button></form>
-      <p class="under gap">Only cases you send for sign-off are shared with your institution, without your notes. Everything else stays on this device.</p>`;
     return `${back}${places.map((p) => `<section class="place"><h2>${esc(p.institution)}</h2>${card(fact('Name', esc(p.name)) + fact('Level', GRADES[p.grade]) + (p.no ? fact('Supervisor ID', `<b class="code">${esc(p.no)}</b>`) : '') + (p.signs.length ? fact('Signs for', esc(p.rotations.filter((r) => p.signs.includes(r.id)).map((r) => r.name).join(', '))) : ''))}</section>`).join('') || '<h2>No institution yet</h2>'}
       ${canSign() || runs() ? `<div class="stack gapless">${canSign() ? `<button class="amber wide" data-go="inbox">Cases to sign off${inbox?.waiting.length ? ` (${inbox.waiting.length})` : ''}</button>` : ''}${runs() ? '<button class="main wide" data-go="people">People and progress</button>' : ''}</div>` : ''}
       ${me ? '' : '<button class="wide" data-go="start">Start my own logbook</button>'}
