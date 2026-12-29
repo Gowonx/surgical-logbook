@@ -1,5 +1,5 @@
 // Keeps the app working offline. Raise VERSION with every release.
-const VERSION = 'logbook-22';
+const VERSION = 'logbook-23';
 const FILES = ['./', 'index.html', 'style.css', 'cloth.svg', 'stitch.svg', 'config.js', 'lists.js', 'specialties.js', 'store.js', 'report.js', 'sign.js', 'goals.js', 'target.js', 'institution.js', 'onboard.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'vendor/qrcode.min.js', 'vendor/jsqr.min.js', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/figtree-latin-wght-normal.woff2'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

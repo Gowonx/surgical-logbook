@@ -233,37 +233,67 @@ const longView = () => (hasTarget() ? 'year' : me.level === 'student' && departm
 function calendarCloth() {
   const now = new Date(), left = unsigned().length, long = longView(), lastYear = hasTarget() && cases.some((c) => counts(c) && c.date.startsWith(String(now.getFullYear() - 1)));
   const view = calendar === 'week' || (!calendar && long === 'month') ? 'week' : calendar === 'last' && lastYear ? 'last' : long, plainView = view === 'week' || view === 'month';
-  const { bars, each, side, head, pace, n } = plainView ? plainCloth(view === 'week') : view === 'rotation' ? rotationCloth() : yearCloth(view === 'last' ? 1 : 0);
-  const key = (k, t) => `<span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k)}</svg>${t}</span>`, tabs = [['week', 'Week'], [long, { year: 'Year', rotation: 'Rotation', month: 'Months' }[long]], ...(lastYear ? [['last', 'Last year']] : [])];
+  const kinds = heatKinds(), pages = kinds.map((k) => (plainView ? plainCloth(view === 'week', k) : view === 'rotation' ? rotationCloth(k) : yearCloth(view === 'last' ? 1 : 0, k))), { head, pace } = plainView ? {} : view === 'rotation' ? rotationHead() : yearHead(view === 'last' ? 1 : 0);
+  if (!kinds.includes(heatKind)) heatKind = kinds[0];
+  const tabs = [['week', 'Week'], [long, { year: 'Year', rotation: 'Rotation', month: 'Months' }[long]], ...(lastYear ? [['last', 'Last year']] : [])], shape = { week: 'days', month: 'months', rotation: 'rotation' }[view] || 'year12';
+  const name = { procedure: view === 'year' || view === 'last' ? (kinds.length > 1 ? 'Procedures' : 'Procedures assisted or performed') : 'Procedures', clerked: 'Clerkships' }, tag = (k) => `<svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k === 'procedure' ? 'op' : 'cl')}</svg>${name[k]}`;
   return `<p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}
-    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}<span>${side}</span></div>
-    <div class="year ${view === 'week' ? 'days' : view === 'last' ? 'year12' : view === 'year' ? 'year12' : view}" style="--cols:${n}">${bars}</div>
-    <div class="legend">${view === 'year' || view === 'last' ? key('op', 'Assisted or performed') : key('cl', 'Clerkship') + key('op', 'Procedure')}${plainView ? '' : '<span><svg viewBox="0 0 16 12" aria-hidden="true"><path class="min" d="M0 6h16"/></svg>Minimum</span>'}${each > 1 ? `<span>One stitch is about ${each} cases</span>` : ''}</div>`;
+    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}<span id="side"></span></div>
+    <div class="pages" id="pages">${pages.map((x, i) => `<div class="page" role="group" aria-label="${name[kinds[i]]}" data-kind="${kinds[i]}" data-side="${x.side}"><div class="year ${shape}" style="--cols:${x.n}">${x.bars}</div>${x.each > 1 ? `<p class="each">One stitch is about ${x.each} cases</p>` : ''}</div>`).join('')}</div>
+    <div class="legend">${kinds.length > 1 ? kinds.map((k) => `<button data-heat="${k}">${tag(k)}</button>`).join('') : `<span>${tag(kinds[0])}</span>`}</div>`;
 }
-function yearCloth(back) {
-  const { y, t, cols } = yearCols(back), done = cols.reduce((a, c) => a + c.list.length, 0), months = cols.filter((c) => c.min).length;
-  return { ...lineCloth(cols, t.month, 2, 13, 4.3), n: 12, side: `minimum ${t.month}`, head: `<b>${done}</b>${months ? ` of ${Math.round(target.n / t.span * months)}` : ''} ${back ? `in ${y}` : 'this year'}`, pace: back ? '' : paceText() };
+// Procedures and clerkships each have a heatmap of their own. A kind nobody has logged is left out, so there is nothing to swipe to.
+let heatKind = 'procedure';
+const heatKinds = () => { const k = ['procedure', 'clerked'].filter((x) => cases.some((c) => c.kind === x)); return k.length ? k : ['procedure']; };
+const onHeat = () => { const p = $('pages'); return p && p.children[Math.min(p.children.length - 1, Math.max(0, Math.round(p.scrollLeft / (p.clientWidth || 1))))]; };
+function drawHeat() {
+  const page = onHeat();
+  if (!page) return;
+  heatKind = page.dataset.kind; $('side').textContent = page.dataset.side;
+  document.querySelectorAll('[data-heat]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.heat === heatKind));
 }
-function rotationCloth() {
-  const { min, past, cols } = rotationCols(), goals = deptGoals(), need = goals.reduce((a, g) => a + g.n, 0), done = goals.reduce((a, g) => a + Math.min(g.done, g.n), 0), weeks = ROTATION - past;
-  return { ...lineCloth(cols, min, 3, 20, 6.3), n: cols.length, side: `minimum ${min}`, head: `<b>${done}</b> of ${need} this rotation`, pace: done >= need ? 'Every rotation goal is done.' : `${need - done} to go${weeks > 1 ? `, with ${weeks} weeks left` : weeks === 1 ? ' in the last week' : ''}.` };
+// Goes to one heatmap: at once when the page is drawn, or sliding when its name is tapped.
+function showHeat(kind, slide) {
+  const p = $('pages'), i = p ? [...p.children].findIndex((x) => x.dataset.kind === kind) : -1;
+  if (i >= 0) p.scrollTo({ left: p.children[i].offsetLeft - p.children[0].offsetLeft, behavior: slide && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'instant' });
+  drawHeat();
+}
+document.addEventListener('scroll', (e) => { if (e.target.id === 'pages') drawHeat(); }, { capture: true, passive: true });
+
+const kindCount = (n, kind) => `${n} ${kind === 'procedure' ? 'procedure' : 'clerkship'}${n === 1 ? '' : 's'}`;
+const least = (n) => (n ? `minimum ${n}` : '');
+function yearCloth(back, kind) {
+  const { t, cols } = yearCols(back, kind), min = kind === 'procedure' ? t.month : 0;
+  return { ...lineCloth(cols, min, 2, 13, 4.3, kind), n: 12, side: least(min) || count(cols.reduce((a, c) => a + c.list.length, 0)) };
+}
+function yearHead(back) {
+  const { y, t, cols } = yearCols(back, 'procedure'), done = cols.reduce((a, c) => a + c.list.length, 0), months = cols.filter((c) => c.min).length;
+  return { head: `<b>${done}</b>${months ? ` of ${Math.round(target.n / t.span * months)}` : ''} ${back ? `in ${y}` : 'this year'}`, pace: back ? '' : paceText() };
+}
+function rotationCloth(kind) {
+  const { min, cols } = rotationCols(kind);
+  return { ...lineCloth(cols, min, 3, 20, 6.3, kind), n: cols.length, side: least(min) };
+}
+function rotationHead() {
+  const { past } = rotationCols('procedure'), goals = deptGoals(), need = goals.reduce((a, g) => a + g.n, 0), done = goals.reduce((a, g) => a + Math.min(g.done, g.n), 0), weeks = ROTATION - past;
+  return { head: `<b>${done}</b> of ${need} this rotation`, pace: done >= need ? 'Every rotation goal is done.' : `${need - done} to go${weeks > 1 ? `, with ${weeks} weeks left` : weeks === 1 ? ' in the last week' : ''}.` };
 }
 // Without a minimum the cloth grows upwards to make room. Past its limit, one stitch stands for a few cases and the page says so.
-function plainCloth(weekly) {
+function plainCloth(weekly, kind) {
   const now = new Date(), [ACROSS, LEAST, MOST, STEP] = weekly ? [2, 3, 8, 20] : [3, 4, 8, 17];
   const cols = [...Array(weekly ? 7 : 6)].map((_, i) => {
     const d = weekly ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i) : new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
-    const mine = cases.filter((c) => (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))), ops = mine.filter((c) => c.kind === 'procedure').length;
-    return { label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n: mine.length, ops };
+    const n = cases.filter((c) => c.kind === kind && (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))).length;
+    return { label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n };
   });
   const top = Math.max(...cols.map((x) => x.n)), each = Math.max(1, Math.ceil(top / (ACROSS * MOST))), rows = Math.max(LEAST, Math.ceil(top / each / ACROSS));
-  const say = (x) => `${x.full}: ${x.ops} ${x.ops === 1 ? 'procedure' : 'procedures'}, ${x.n - x.ops} ${x.n - x.ops === 1 ? 'clerkship' : 'clerkships'}`;
+  const say = (x) => `${x.full}: ${kindCount(x.n, kind)}`;
   const w = weekly ? 46 : 52, edge = (w - (ACROSS - 1) * STEP) / 2;
   const bars = cols.map((x) => {
-    const all = Math.ceil(x.n / each), ops = x.ops === x.n ? all : Math.min(all - 1, Math.max(x.ops ? 1 : 0, Math.round(x.ops / each)));
+    const all = Math.ceil(x.n / each);
     return `<button data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 ${w} ${rows * STEP}" aria-hidden="true">${[...Array(Math.max(all, ACROSS * LEAST))].map((_, k) => {
       const cx = edge + (k % ACROSS) * STEP, cy = (rows - Math.floor(k / ACROSS)) * STEP - STEP / 2;
-      return k < all ? cross(cx, cy, k < ops ? 'op' : 'cl', weekly ? 6.3 : 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
+      return k < all ? cross(cx, cy, kind === 'procedure' ? 'op' : 'cl', weekly ? 6.3 : 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
     }).join('')}</svg>${x.label}<b>${x.n}</b></button>`;
   }).join('');
   return { bars, each, n: cols.length, side: count(cols.reduce((a, x) => a + x.n, 0)) };
@@ -314,7 +344,7 @@ function show(focus = true) {
   $('who').innerHTML = !me ? '' : v === 'goal' || v === 'target' ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
-  countLeft(); grow(); tickCount(); drawBar();
+  countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind);
   if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
@@ -400,7 +430,7 @@ async function saveCase(sure) {
   cases = cases.filter((x) => x.id !== c.id).concat(c);
   await dropDraft();
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  search = '';
+  search = ''; heatKind = c.kind;
   go(old ? 'cases' : 'home');
   toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
 }
@@ -621,6 +651,7 @@ document.addEventListener('click', async (e) => {
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
   else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
   else if (d.month) toast(d.month);
+  else if (d.heat) showHeat(d.heat, true);
   else if (d.cal) { calendar = ['week', 'last'].includes(d.cal) ? d.cal : 'long'; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${d.cal}]`).focus({ preventScroll: true }); }
   else if (d.goal) openGoal(d.goal);
   else if (d.more) { const n = $('gn'); n.value = Math.min(GOAL_MAX, Math.max(1, (Math.round(+n.value) || 0) + +d.more)); goalInput(n); }
