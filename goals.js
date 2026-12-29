@@ -15,6 +15,8 @@ const COUNTS = {
   majorSeen: ['Major procedures observed', (c) => c.size === 'Major' && role(c, 1)],
   minorDone: ['Minor procedures done', (c) => c.size === 'Minor' && role(c, 3, 5)],
   minorAssist: ['Minor procedures assisted', (c) => c.size === 'Minor' && role(c, 2)],
+  major: ['Major procedures', (c) => c.kind === 'procedure' && c.size === 'Major'],
+  minor: ['Minor procedures', (c) => c.kind === 'procedure' && c.size === 'Minor'],
   minorSeen: ['Minor procedures observed', (c) => c.size === 'Minor' && role(c, 1)],
 };
 const goalName = (what) => (what.startsWith('p:') ? what.slice(2) : COUNTS[what][0]);
@@ -26,7 +28,13 @@ const DEPARTMENTS = [{
   hospital: /kairuki|hkmu/i, firms: ['ortho', 'neuro'], name: 'Orthopaedics and neurosurgery',
   goals: [['Clerking', 'emd', 5], ['Clerking', 'ward', 5], ['Major procedures', 'majorAssist', 5], ['Major procedures', 'majorSeen', 10], ['Minor procedures', 'minorDone', 2], ['Minor procedures', 'minorAssist', 5], ['Minor procedures', 'minorSeen', 10]],
 }];
-const department = () => (me.level === 'student' && DEPARTMENTS.find((d) => d.hospital.test(me.hospital) && d.firms.includes(specOf(me.rotation)))) || null;
+// Everywhere else, the usual number for one rotation in a surgical specialty, as given by Doc on 28 Dec 2026.
+const USUAL = [['Clerking', 'clerked', 15], ['Procedures', 'minor', 15], ['Procedures', 'major', 15]];
+function department() {
+  const firm = me.level === 'student' && specOf(me.rotation), f = firm && FIELDS.find((x) => x.key === firm);
+  if (!f) return null;
+  return DEPARTMENTS.find((d) => d.hospital.test(me.hospital) && d.firms.includes(firm)) || (f.place === 'Surgery' ? { firms: [firm], name: f.name, goals: USUAL, usual: true } : null);
+}
 
 function cleanGoal(g) {
   const isDay = (v) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
@@ -39,7 +47,7 @@ const daysAgo = (n) => { const d = new Date(); return day(new Date(d.getFullYear
 const monday = () => daysAgo((new Date().getDay() + 6) % 7);
 const tally = (g, list) => ({ ...g, name: goalName(g.what), cl: isClerking(g.what), done: list.length, week: list.filter((c) => c.date >= daysAgo(6)).length });
 function deptGoals() {
-  const d = department(), mine = d ? cases.filter((c) => d.firms.includes(specOf(c.rotation))) : [];
+  const d = department(), mine = d ? rotationCases() : [];
   return d ? d.goals.map(([set, what, n]) => tally({ set, what, n, note: '' }, mine.filter(goalHit(what)))) : [];
 }
 const ownGoals = () => goals.map((g) => {
@@ -64,17 +72,18 @@ function goalRow(g, week) {
 function homeGoals() {
   const dept = deptGoals(), mine = ownGoals().filter((g) => !g.over), must = me.level === 'intern' ? needs(cases).map((n) => ({ name: n.name, n: n.need, done: n.done, note: '', here: n.group === FIELDS.find((f) => f.key === specOf(me.rotation))?.name, week: cases.filter((c) => c.list === 'intern' && c.group === n.group && c.proc === n.name && c.role >= n.from && c.date >= daysAgo(6)).length })) : [];
   const all = [...dept, ...must, ...mine], full = (g) => g.done >= g.n;
+  if (!all.length && hasTarget()) return '';
   if (!all.length) return `<div class="head"><h2>Your goals</h2></div><p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button class="wide" data-goal="new">Set a goal</button>`;
   // A goal someone set for themselves always gets a place beside the required ones.
   const near = (list) => [...list].sort((a, b) => full(a) - full(b) || !!b.week - !!a.week || !!b.here - !!a.here || b.done / b.n - a.done / a.n), set = near([...dept, ...must]), own = near(mine), keep = set.length ? own.slice(0, 1) : own.slice(0, 3);
   const top = [...set.slice(0, 3 - keep.length), ...keep];
-  return `<div class="head"><h2>${keep.length || !set.length ? 'Your goals' : dept.length ? 'Department goals' : 'Required cases'}</h2><button class="link" data-go="progress">${all.length > top.length ? `See all ${all.length}` : 'Open'}</button></div>${top.map((g) => goalRow(g, true)).join('')}`;
+  return `<div class="head"><h2>${keep.length || !set.length ? 'Your goals' : dept.length ? (department().usual ? 'Rotation goals' : 'Department goals') : 'Required cases'}</h2><button class="link" data-go="progress">${all.length > top.length ? `See all ${all.length}` : 'Open'}</button></div>${top.map((g) => goalRow(g, true)).join('')}`;
 }
 // On Progress: the department's goals in full, then the person's own.
 function deptView() {
   const d = department(), list = deptGoals();
   if (!d) return '';
-  return `<h2>Department goals</h2><p class="sum"><b>${list.reduce((a, g) => a + Math.min(g.done, g.n), 0)}</b> of ${list.reduce((a, g) => a + g.n, 0)} cases</p><p class="mute">${d.name}, from the Kairuki logbook. A case counts as soon as you log it.</p>${[...new Set(list.map((g) => g.set))].map((s) => `<h3 class="cap">${s}</h3>${list.filter((g) => g.set === s).map((g) => goalRow(g)).join('')}`).join('')}`;
+  return `<h2>${d.usual ? 'Rotation goals' : 'Department goals'}</h2><p class="sum"><b>${list.reduce((a, g) => a + Math.min(g.done, g.n), 0)}</b> of ${list.reduce((a, g) => a + g.n, 0)} cases</p><p class="mute">${d.name}, ${d.usual ? 'the usual number for one rotation' : 'from the Kairuki logbook'}. A case counts as soon as you log it.</p>${[...new Set(list.map((g) => g.set))].map((s) => `<h3 class="cap">${s}</h3>${list.filter((g) => g.set === s).map((g) => goalRow(g)).join('')}`).join('')}`;
 }
 function ownView() {
   const list = ownGoals(), met = list.filter((g) => g.done >= g.n).length;

@@ -108,7 +108,7 @@ const screens = {
   },
   name: () => step('name', 'Whose logbook is this?', 'Your name goes on the cover and on your PDF.', `<form id="obname" novalidate><div class="cover-plate named" data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}"></div><button class="amber wide">Continue</button></form>`),
   cadre: () => step('cadre', 'What is your cadre?', '', `<div>${CHOICES.level().map((h) => option('level', h, ob.level)).join('')}</div>`, callMe()),
-  year: () => step('year', 'Which year of residency?', '', `<div class="years">${[1, 2, 3, 4, 5].map((y) => `<button data-ob="year" data-v="${y}" aria-pressed="${String(y) === ob.year}" aria-label="Year ${y}">${y}</button>`).join('')}</div>`),
+  year: () => step('year', 'Which year of residency?', '', `<div class="years">${[1, 2, 3, 4, 5, 6].map((y) => `<button data-ob="year" data-v="${y}" aria-pressed="${String(y) === ob.year}" aria-label="Year ${y}">${y}</button>`).join('')}</div>`),
   field: () => step('field', FIELDED.includes(ob.level) ? 'What is your specialty?' : 'Which firm are you in now?', `Its procedures come first when you log a case.${FIELDED.includes(ob.level) ? '' : ' Change it whenever you move.'}`, finder('rotation')),
   hospital: () => step('hospital', 'Which hospital are you at?', '', finder('hospital')),
   since() {
@@ -208,7 +208,7 @@ function obClick(k, v, b) {
     async open() {
       const p = tidyPost({ ...ob, field: ob.rotation });
       try { await Store.set('me', p); await Store.set('setup', null); } catch (e) { return failed(e); }
-      me = p; ob = {}; go(v);
+      me = p; ob = {}; await syncTarget().catch((e) => console.error(e)); go(v);
     },
   })[k]();
 }

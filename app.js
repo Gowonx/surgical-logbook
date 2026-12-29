@@ -74,7 +74,7 @@ const levelText = (p) => cadre(p) + (p.year ? `, year ${p.year}` : '');
 const hide = (html, off) => (off ? html.replace('<div', '<div hidden') : html);
 function postFields(p) {
   return card(chooser('level', 'Cadre', p.level, LEVELS[p.level])
-      + hide(choice('year', 'Year of residency', ['1', '2', '3', '4', '5'], p.year), p.level !== 'resident')
+      + hide(choice('year', 'Year of residency', ['1', '2', '3', '4', '5', '6'], p.year), p.level !== 'resident')
       + hide(chooser('field', 'Specialty', p.field), !FIELDED.includes(p.level)))
     + card(chooser('hospital', 'Hospital', p.hospital) + chooser('rotation', 'Firm', p.rotation) + field('start', 'Start date', p.start, 'type="date"'));
 }
@@ -88,7 +88,7 @@ const views = {
     return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}
       ${half ? '<div class="note draft"><p><b>You have an unfinished case.</b></p><button data-go="log">Finish it</button></div>' : ''}
       ${backupNote()}
-      ${cases.length ? `${homeGoals()}`
+      ${cases.length ? `${homeExam()}${homeGoals()}`
         : `<h2>Your goals will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
 
@@ -113,6 +113,8 @@ const views = {
   sign() { return signView(); },
 
   goal() { return goalView(); },
+
+  target() { return targetView(); },
 
   log() {
     const f = form, op = f.kind === 'procedure', brief = (a) => a.map((x) => [x, SHORT[x] || x]);
@@ -146,7 +148,7 @@ const views = {
 
   progress() {
     const ops = cases.filter((c) => c.kind === 'procedure'), list = skills();
-    if (!cases.length) return `${deptView()}${ownView()}<h2>Nothing to chart yet</h2><p class="mute">Your charts appear here once you have logged a case.</p><button class="main wide" data-go="log">Log a case</button>`;
+    if (!cases.length) return `${targetSection()}${deptView()}${ownView()}<h2>Nothing to chart yet</h2><p class="mute">Your charts appear here once you have logged a case.</p><button class="main wide" data-go="log">Log a case</button>`;
     const now = new Date(), month = (back) => { const k = day(new Date(now.getFullYear(), now.getMonth() - back, 1)).slice(0, 7); return cases.filter((c) => c.date.startsWith(k)).length; };
     const many = (n, one) => `<b>${n}</b> ${one}${n === 1 ? '' : 's'}`;
     let need = '';
@@ -157,7 +159,7 @@ const views = {
         <p class="small mute">Numbers come from Tanzania's 2018 internship regulations. Assisting counts from level 2, and the lines and biopsies listed as observed in the regulations count from level 1. Everything else counts from level 3. Extra cases of one procedure do not count towards another.</p>`;
     }
     const other = list.filter((x) => !x.need), max = Math.max(1, ...ROLES.map((_, i) => ops.filter((c) => c.role === i + 1).length));
-    return `<p class="sum">${many(ops.length, 'procedure')} and ${many(cases.length - ops.length, 'clerkship')}<br><b>${month(0)}</b> this month, <b>${month(1)}</b> last month</p>${deptView()}${need}${ownView()}
+    return `<p class="sum">${many(ops.length, 'procedure')} and ${many(cases.length - ops.length, 'clerkship')}<br><b>${month(0)}</b> this month, <b>${month(1)}</b> last month</p>${targetSection()}${deptView()}${need}${ownView()}
       ${other.length ? `<h2>${me.level === 'intern' ? 'Other procedures' : 'Your procedures'}</h2><p class="mute">Each stitch is one case, up to 20.</p>${card(other.map(skillRow).join(''))}` : ''}
       ${ops.length ? `<h2>Your role</h2>${ROLES.map((r, i) => { const n = ops.filter((c) => c.role === i + 1).length; return `<div class="bar"><span>${i + 1}. ${r[0]}</span><b>${n}</b><i><u style="width:${n / max * 100}%;background:var(--l${i + 1})"></u></i></div>`; }).join('')}` : ''}`;
   },
@@ -224,12 +226,31 @@ const needRow = (n) => {
   return known ? `<button class="skill" data-skill="${esc(`intern|${n.group}|${n.name}`)}">${body}</button>` : `<div class="skill">${body}</div>`;
 };
 const skillRow = (x) => `<button class="skill" data-skill="${esc(x.k)}"><span class="line"><b>${esc(x.c.proc)}</b><span>${x.n}</span></span>${seam(Math.min(x.n, 20), 0)}<span class="mute">Highest role: ${ROLES[x.best - 1][0].toLowerCase()}. Last on ${nice(x.c.date)}${x.notes ? `. ${x.notes} with notes` : ''}</span></button>`;
-// The calendar on Home: one cross-stitch for each case, by day for the last seven days or by month for the last six.
-// The cloth grows upwards to make room. Past its limit, one stitch stands for a few cases and the page says so.
-let calendar = 'week';
+// The calendar on Home: one cross-stitch for each case. Everyone can see the last seven days. Beside it, residents with an
+// exam target see the year, students see their rotation by week, and everyone else sees the last six months.
+let calendar = ''; // what the person chose. Until then: the view with a minimum line if there is one, or else the week
+const longView = () => (hasTarget() ? 'year' : me.level === 'student' && department() ? 'rotation' : 'month');
 function calendarCloth() {
-  const now = new Date(), left = unsigned().length, weekly = calendar === 'week';
-  const [ACROSS, LEAST, MOST, STEP] = weekly ? [2, 3, 8, 20] : [3, 4, 8, 17];
+  const now = new Date(), left = unsigned().length, long = longView(), lastYear = hasTarget() && cases.some((c) => counts(c) && c.date.startsWith(String(now.getFullYear() - 1)));
+  const view = calendar === 'week' || (!calendar && long === 'month') ? 'week' : calendar === 'last' && lastYear ? 'last' : long, plainView = view === 'week' || view === 'month';
+  const { bars, each, side, head, pace, n } = plainView ? plainCloth(view === 'week') : view === 'rotation' ? rotationCloth() : yearCloth(view === 'last' ? 1 : 0);
+  const key = (k, t) => `<span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k)}</svg>${t}</span>`, tabs = [['week', 'Week'], [long, { year: 'Year', rotation: 'Rotation', month: 'Months' }[long]], ...(lastYear ? [['last', 'Last year']] : [])];
+  return `<p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}
+    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}<span>${side}</span></div>
+    <div class="year ${view === 'week' ? 'days' : view === 'last' ? 'year12' : view === 'year' ? 'year12' : view}" style="--cols:${n}">${bars}</div>
+    <div class="legend">${view === 'year' || view === 'last' ? key('op', 'Assisted or performed') : key('cl', 'Clerkship') + key('op', 'Procedure')}${plainView ? '' : '<span><svg viewBox="0 0 16 12" aria-hidden="true"><path class="min" d="M0 6h16"/></svg>Minimum</span>'}${each > 1 ? `<span>One stitch is about ${each} cases</span>` : ''}</div>`;
+}
+function yearCloth(back) {
+  const { y, t, cols } = yearCols(back), done = cols.reduce((a, c) => a + c.list.length, 0), months = cols.filter((c) => c.min).length;
+  return { ...lineCloth(cols, t.month, 2, 13, 4.3), n: 12, side: `minimum ${t.month}`, head: `<b>${done}</b>${months ? ` of ${Math.round(target.n / t.span * months)}` : ''} ${back ? `in ${y}` : 'this year'}`, pace: back ? '' : paceText() };
+}
+function rotationCloth() {
+  const { min, past, cols } = rotationCols(), goals = deptGoals(), need = goals.reduce((a, g) => a + g.n, 0), done = goals.reduce((a, g) => a + Math.min(g.done, g.n), 0), weeks = ROTATION - past;
+  return { ...lineCloth(cols, min, 3, 20, 6.3), n: cols.length, side: `minimum ${min}`, head: `<b>${done}</b> of ${need} this rotation`, pace: done >= need ? 'Every rotation goal is done.' : `${need - done} to go${weeks > 1 ? `, with ${weeks} weeks left` : weeks === 1 ? ' in the last week' : ''}.` };
+}
+// Without a minimum the cloth grows upwards to make room. Past its limit, one stitch stands for a few cases and the page says so.
+function plainCloth(weekly) {
+  const now = new Date(), [ACROSS, LEAST, MOST, STEP] = weekly ? [2, 3, 8, 20] : [3, 4, 8, 17];
   const cols = [...Array(weekly ? 7 : 6)].map((_, i) => {
     const d = weekly ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i) : new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
     const mine = cases.filter((c) => (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))), ops = mine.filter((c) => c.kind === 'procedure').length;
@@ -245,11 +266,7 @@ function calendarCloth() {
       return k < all ? cross(cx, cy, k < ops ? 'op' : 'cl', weekly ? 6.3 : 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
     }).join('')}</svg>${x.label}<b>${x.n}</b></button>`;
   }).join('');
-  const key = (k, t) => `<span><svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k)}</svg>${t}</span>`;
-  return `<p class="sum"><b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>
-    <div class="by" role="group" aria-label="Show cases by">${[['week', 'Week'], ['month', 'Months']].map(([k, t]) => `<button data-cal="${k}" aria-pressed="${calendar === k}">${t}</button>`).join('')}<span>${count(cols.reduce((a, x) => a + x.n, 0))}</span></div>
-    <div class="year ${weekly ? 'days' : ''}">${bars}</div>
-    <div class="legend">${key('cl', 'Clerkship')}${key('op', 'Procedure')}${each > 1 ? `<span>One stitch is about ${each} cases</span>` : ''}</div>`;
+  return { bars, each, n: cols.length, side: count(cols.reduce((a, x) => a + x.n, 0)) };
 }
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -283,17 +300,18 @@ function show(focus = true) {
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal'].includes(at) ? at : 'home');
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal', 'target'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
   if (v === 'log' && !form) form = blank();
+  if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#progress'); return show(focus); }
   if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#progress'); return show(focus); }
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : v === 'goal' ? 'progress' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : v === 'goal' || v === 'target' ? 'progress' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', target: 'Exam target', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
-  $('who').innerHTML = !me ? '' : v === 'goal' ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
+  $('who').innerHTML = !me ? '' : v === 'goal' || v === 'target' ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); drawBar();
@@ -393,7 +411,7 @@ function tidyPost(p) {
   const s = (v, n) => String(v || '').trim().slice(0, n), date = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
   // Until 28 Dec 2026 the only levels were intern, orthopaedic resident and neurosurgery resident.
   const was = WAS[p.level], level = was ? 'resident' : LEVELS[p.level] ? p.level : 'intern';
-  return { level, year: level === 'resident' && /^[1-5]$/.test(p.year) ? String(p.year) : '', field: FIELDED.includes(level) ? s(was || p.field || p.rotation, 80) : '', name: s(p.name, 80), hospital: s(p.hospital, 100), rotation: s(p.rotation, 80), start: date(p.start) };
+  return { level, year: level === 'resident' && /^[1-6]$/.test(p.year) ? String(p.year) : '', field: FIELDED.includes(level) ? s(was || p.field || p.rotation, 80) : '', name: s(p.name, 80), hospital: s(p.hospital, 100), rotation: s(p.rotation, 80), start: date(p.start) };
 }
 
 // Keeps only known fields and valid values. Used on save and on restore.
@@ -518,7 +536,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, saved: new Date().toISOString(), profile: me, posts, goals, cases };
+    const data = { app: 'surgical-logbook', version: 1, saved: new Date().toISOString(), profile: me, posts, goals, target, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -530,6 +548,8 @@ const actions = {
   keep() { $('confirm').close(); },
   async clear() { $('confirm').close(); await actions.clearform(); },
   sign() { startSign(); },
+  target() { openTarget(); },
+  droptarget() { return dropTarget(); },
   dropgoal() { return dropGoal(); },
   totop() { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
   signnext() { signing.step = 2; guessSigner(); show(); },
@@ -541,7 +561,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; goals = []; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; goals = []; target = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -550,7 +570,7 @@ const actions = {
 async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals) };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target) };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
@@ -559,10 +579,11 @@ async function addBackup(d) {
   cases = cases.concat(fresh);
   const more = d.goals.filter((g) => !goals.some((x) => x.id === g.id));
   if (more.length) { goals = goals.concat(more).slice(0, 30); await Store.set('goals', goals); }
+  if (d.target && (!target || target.auto)) { target = d.target; await Store.set('target', target); }
   if (!me && d.profile) {
     me = d.profile;
     if (Array.isArray(d.posts) && !posts.length) { posts = d.posts.slice(0, 50).map((p) => ({ ...tidyPost(p), end: tidyPost({ start: p.end }).start })); await Store.set('posts', posts); }
-    await Store.set('me', me);
+    await Store.set('me', me); await syncTarget();
   }
   return `${fresh.length} ${fresh.length === 1 ? 'case' : 'cases'} restored`;
 }
@@ -600,7 +621,7 @@ document.addEventListener('click', async (e) => {
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
   else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
   else if (d.month) toast(d.month);
-  else if (d.cal) { calendar = d.cal; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${calendar}]`).focus({ preventScroll: true }); }
+  else if (d.cal) { calendar = ['week', 'last'].includes(d.cal) ? d.cal : 'long'; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${d.cal}]`).focus({ preventScroll: true }); }
   else if (d.goal) openGoal(d.goal);
   else if (d.more) { const n = $('gn'); n.value = Math.min(GOAL_MAX, Math.max(1, (Math.round(+n.value) || 0) + +d.more)); goalInput(n); }
   else if (d.signer) signBy(+d.signer);
@@ -628,6 +649,7 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'case') return saveCase();
   if (e.target.id === 'signform') return saveSign();
   if (e.target.id === 'goalform') return saveGoal();
+  if (e.target.id === 'targetform') return saveTarget();
   if (obForms[e.target.id]) return obForms[e.target.id](e.target);
   if (iForms[e.target.id]) return busy(e.target, () => iForms[e.target.id](e.target, e.submitter?.value === 'yes'));
   const v = Object.fromEntries(new FormData(e.target)), er = {};
@@ -639,7 +661,7 @@ document.addEventListener('submit', async (e) => {
   if (!mark(e.target, er)) return;
   const past = fresh ? [{ ...tidyPost(me), end: next.start || day() }, ...posts] : posts;
   try { if (fresh) await Store.set('posts', past); await Store.set('me', next); } catch (x) { return failed(x); }
-  me = next; posts = past;
+  const was = me; me = next; posts = past; await syncTarget(was).catch(failed);
   if (form && !form.id) Object.assign(form, { hospital: me.hospital, rotation: me.rotation });
   show(); toast(fresh ? 'New post started' : 'Changes saved');
 });
@@ -648,6 +670,7 @@ document.addEventListener('input', (e) => {
   if (t.name === 'theme') { theme = t.value; applyTheme(); Store.set('theme', theme).catch(failed); try { localStorage.setItem('logbook-theme', theme); } catch (x) { /* the saved copy above is enough */ } return; }
   if (t.dataset.tick) { signing.ids[t.checked ? 'add' : 'delete'](t.dataset.tick); return tickCount(); }
   if (t.closest('#goalform')) return goalInput(t);
+  if (t.closest('#targetform')) return targetInput(t);
   if (t.id === 'search') { search = t.value; shown = 50; $('list').innerHTML = caseList(); return; }
   if (t.id === 'psearch') return drawPicker();
   if (t.dataset.find) return drawFound(t);
@@ -671,12 +694,13 @@ addEventListener('resize', drawBar);
 (async () => {
   try {
     await Store.open();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
-    posts = posts || []; goals = cleanGoals(goals); calendar = calendar === 'month' ? 'month' : 'week';
+    posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last'].includes(calendar) ? calendar : ''; target = cleanTarget(target);
     cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me ? tidyPost(me) : null; posts = posts.map((p) => ({ ...tidyPost(p), end: p.end })); form = form || null;
+    await syncTarget().catch((e) => console.error(e));
     if (form && !form.id && !form.dateSet) form.date = day();
     show(false); loadFor((location.hash.slice(1) || 'home'));
   } catch (e) {
