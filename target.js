@@ -99,14 +99,14 @@ async function dropTarget() {
 }
 
 /* ---------- a student's rotation ---------- */
-const ROTATION = 4; // weeks
+const ROTATION = 4; // weeks, unless the person sets another length
 // Where this rotation began: the start date of the post, or of an earlier post that belongs to the same rotation, or else its first case.
 function rotationFrom() {
   let from = me.start;
   for (const p of posts) { if (!from || p.level !== 'student' || !sameRotation(p.rotation)) break; from = p.start || from; }
   return from || cases.filter((c) => sameRotation(c.rotation)).reduce((a, c) => (c.date < a ? c.date : a), day());
 }
-const sameRotation = (firm) => department().firms.includes(specOf(firm));
+const sameRotation = (firm) => department().firms.includes(firmKey(firm));
 const rotationCases = () => { const from = me.start ? rotationFrom() : ''; return cases.filter((c) => sameRotation(c.rotation) && c.date >= from); };
 
 /* ---------- the calendar with a minimum line ---------- */
@@ -129,7 +129,7 @@ function yearCols(back, kind) {
   return { y, t, cols: MON.map((name, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return { label: name[0], full: `${FULL[i]} ${y}`, list: cases.filter((c) => c.date.startsWith(k) && (kind === 'procedure' ? counts(c) : c.kind === kind)), min: kind === 'procedure' && k >= target.from.slice(0, 7) && k <= target.by.slice(0, 7) ? t.month : 0, ahead: !back && i > now.getMonth() }; }) };
 }
 function rotationCols(kind) {
-  const from = rotationFrom(), list = rotationCases().filter((c) => c.kind === kind), d = department(), at = (n) => { const x = new Date(`${from}T12:00`); x.setDate(x.getDate() + n); return day(x); };
-  const past = Math.max(0, Math.floor((new Date(`${day()}T12:00`) - new Date(`${from}T12:00`)) / 864e5 / 7 + 0.01)), all = Math.max(ROTATION, past + 1), first = Math.max(0, all - 6), min = Math.ceil(d.goals.filter((g) => isClerking(g[1]) === (kind === 'clerked')).reduce((a, g) => a + g[2], 0) / ROTATION);
-  return { min, past, cols: [...Array(all - first)].map((_, i) => { const w = first + i; return { label: all > ROTATION ? `Wk ${w + 1}` : `Week ${w + 1}`, full: `Week ${w + 1}`, list: list.filter((c) => c.date >= at(w * 7) && c.date < at(w * 7 + 7)), min: w < ROTATION ? min : 0, ahead: w > past }; }) };
+  const weeks = department().weeks || ROTATION, from = rotationFrom(), list = rotationCases().filter((c) => c.kind === kind), d = department(), at = (n) => { const x = new Date(`${from}T12:00`); x.setDate(x.getDate() + n); return day(x); };
+  const past = Math.max(0, Math.floor((new Date(`${day()}T12:00`) - new Date(`${from}T12:00`)) / 864e5 / 7 + 0.01)), all = Math.max(weeks, past + 1), first = Math.max(0, Math.min(all - 6, past - 4)), last = Math.min(all, first + 6), min = Math.ceil(once(d.goals.map((g) => ({ what: g[1], n: g[2] }))).filter((g) => isClerking(g.what) === (kind === 'clerked')).reduce((a, g) => a + g.n, 0) / weeks);
+  return { min, past, cols: [...Array(last - first)].map((_, i) => { const w = first + i; return { label: all > 4 ? `Wk ${w + 1}` : `Week ${w + 1}`, full: `Week ${w + 1}`, list: list.filter((c) => c.date >= at(w * 7) && c.date < at(w * 7 + 7)), min: w < weeks ? min : 0, ahead: w > past }; }) };
 }

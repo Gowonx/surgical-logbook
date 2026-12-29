@@ -266,3 +266,9 @@ html:has(body.ob){background:var(--teal)}
 .ob-ready .rail .now{animation:beat 1.4s ease-in-out infinite}@keyframes beat{50%{r:9px}}
 .picked{animation:tug .3s ease-out}@keyframes tug{40%{transform:scale(.98)}}
 }
+/* The numbers for a rotation */
+.vweeks{display:flex;justify-content:space-between;align-items:center;margin:14px 0 18px;font-weight:600}.vweeks div,.vstep div{display:flex;align-items:center}.vweeks b{min-width:84px;text-align:center;font-weight:600}
+.vweeks button,.vstep button{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--act);font-size:24px;line-height:1}.vweeks div{margin-right:-12px}
+.vrow{margin-bottom:20px}.vrow .line{align-items:center;margin-bottom:0}.vrow .line .link{flex:none;font-size:14px;font-weight:450;padding:6px 0;min-height:44px}.vpair{display:grid;grid-template-columns:1fr 1fr;gap:20px}.vstep .mute{font-size:14px;display:block}.vstep div{justify-content:space-between;margin:0 -12px 0 -14px}
+.vstep input{width:56px;min-height:44px;padding:0;border:0;background:none;text-align:center;font:600 17px Figtree,sans-serif;color:var(--ink)}.vstep input::placeholder{color:var(--mute);font-weight:450;opacity:1}
+#vadd{font:inherit;font-size:16px;width:100%;min-height:50px;padding:8px 0;border:0;border-bottom:1.5px solid var(--hole);border-radius:0;background:var(--bg);color:var(--act);font-weight:600}#volform [data-f=add]{margin-bottom:22px}#volform .split{margin-bottom:6px}#volform .split+.mute{margin-bottom:22px}
