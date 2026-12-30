@@ -180,7 +180,7 @@ const views = {
       <p class="under">Keep the file somewhere other than this phone, such as your email or cloud drive. Restoring adds to what is here and deletes nothing.</p>
       <h3 class="cap">Colours</h3><div role="radiogroup" aria-label="Colours">${chips('theme', [['', 'As phone'], ['light', 'Light'], ['dark', 'Dark']], theme)}</div>
       <h3 class="cap">Privacy</h3><p class="under">Your entries stay on this device. ${SRV ? 'Only a case you send for verified sign-off goes to your institution’s records, without your notes. There is no tracking.' : 'The app has no accounts, no tracking and no server that receives your cases.'} Anyone who can unlock this phone can read them. PDFs and backup files hold your cases and signatures too, so share them with care. ${PRIVATE}</p>
-      <details class="card" id="danger"><summary>Delete everything on this device</summary><div class="in"><p>This removes every case and your details. It cannot be undone, so save a backup first.</p><label for="sure">Type DELETE to confirm</label><input id="sure" autocomplete="off"><p></p><button class="danger" data-do="wipe">Delete everything</button></div></details>`;
+      <details class="card" id="danger"><summary>Delete everything on this device</summary><div class="in"><p>This removes every case and your details. It cannot be undone, so save a backup first.</p><label for="sure">Type DELETE to confirm</label><input id="sure" autocomplete="off"><p></p><button class="danger" data-do="wipe">Delete everything</button></div></details>${versionLine()}`;
   },
 };
 const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) && (!range.to || c.date <= range.to));
@@ -189,8 +189,8 @@ const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) 
 // A row is one stitch on the thread. A procedure shows its diagnosis and your role below it. A clerkship is already titled by its diagnosis. The day is written once for all the cases that share it.
 const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry ${c.kind === 'procedure' ? '' : 'cl'}">${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
-const exampleNote = () => (cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
-const backupNote = () => (backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
+const exampleNote = () => (!tester && cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
+const backupNote = () => (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
 
 // Which specialty a case belongs to: from its procedure list, or else from the rotation it was logged under.
 function specialty(c) {
@@ -345,7 +345,8 @@ function show(focus = true) {
   $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
-    : `<button class="patch" data-go="account" aria-label="Your account: ${esc(me.hospital)}, ${esc(levelText(me))}"><b>${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
+    : `<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="account"'} aria-label="Your account: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
+  $('testbar').hidden = !(tester && !me);
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind);
   if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
@@ -569,7 +570,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, cases };
+    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -594,7 +595,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); cases = []; posts = []; goals = []; target = null; volumes = {}; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -602,6 +603,7 @@ const actions = {
 
 async function readBackup(file) {
   const d = JSON.parse(await file.text());
+  if (d.test && !tester) throw new Error('Not a backup of a real logbook');
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
   return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes) };
 }
@@ -657,6 +659,7 @@ document.addEventListener('click', async (e) => {
   else if (d.month) toast(d.month);
   else if (d.heat) showHeat(d.heat, true);
   else if (d.cal) { calendar = ['week', 'last'].includes(d.cal) ? d.cal : 'long'; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${d.cal}]`).focus({ preventScroll: true }); }
+  else if (d.acc) accClick(b);
   else if (d.vol) volClick(b);
   else if (d.goal) openGoal(d.goal);
   else if (d.more) { const n = $('gn'); n.value = Math.min(GOAL_MAX, Math.max(1, (Math.round(+n.value) || 0) + +d.more)); goalInput(n); }
@@ -687,6 +690,7 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'goalform') return saveGoal();
   if (e.target.id === 'targetform') return saveTarget();
   if (e.target.id === 'volform') return saveVolumes();
+  if (e.target.id === 'masterform') return unlock();
   if (obForms[e.target.id]) return obForms[e.target.id](e.target);
   if (iForms[e.target.id]) return busy(e.target, () => iForms[e.target.id](e.target, e.submitter?.value === 'yes'));
   const v = Object.fromEntries(new FormData(e.target)), er = {};
@@ -732,6 +736,7 @@ addEventListener('resize', drawBar);
 (async () => {
   try {
     await Store.open();
+    if (tester) await fillTester();
     [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
     posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last'].includes(calendar) ? calendar : ''; target = cleanTarget(target); volumes = cleanVolumes(volumes);

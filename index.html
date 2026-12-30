@@ -14,6 +14,7 @@
 <script>try{const t=localStorage.getItem('logbook-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
+<div id="testbar" hidden><span>Test account: new user</span><button data-acc="open">Switch</button></div>
 <header><div><h1 id="title"></h1></div><div id="who"></div></header>
 <main id="main" tabindex="-1"><p class="pad">Opening your logbook…</p></main>
 <nav id="nav" hidden aria-label="Main">
@@ -27,6 +28,7 @@
 <dialog id="confirm" class="ask" aria-labelledby="sureTitle"><h2 id="sureTitle">Clear this form?</h2><p>Everything you have filled in for this case will be erased.</p><button class="wide danger" data-do="clear">Clear form</button><button class="wide main" data-do="keep" autofocus>Keep editing</button></dialog>
 <dialog id="unsign" class="ask" aria-labelledby="unsignTitle"><h2 id="unsignTitle">Remove the sign-off?</h2><p id="unsignText">A supervisor signed this case as it was. If you save these changes, it will need to be signed again.</p><button class="wide danger" data-do="unsignsave">Save and remove sign-off</button><button class="wide main" data-do="keepsign" autofocus>Keep editing</button></dialog>
 <dialog id="scanner" aria-label="Scan a QR code"><video playsinline muted></video><p>Point the camera at the trainee’s QR code.</p><button class="wide" data-do="closescan">Close</button></dialog>
+<dialog id="switch" aria-labelledby="switchTitle"></dialog>
 <div id="toast" role="status"></div>
 <script src="config.js"></script>
 <script src="vendor/qrcode.min.js"></script>
@@ -40,6 +42,7 @@
 <script src="volumes.js"></script>
 <script src="institution.js"></script>
 <script src="onboard.js"></script>
+<script src="accounts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

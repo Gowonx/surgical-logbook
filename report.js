@@ -32,7 +32,7 @@ async function makePdf(cases, profile, from, to) {
   const procs = list.filter((c) => c.kind === 'procedure'), clerked = list.filter((c) => c.kind === 'clerked');
   doc.setProperties({ title: 'Medical logbook' });
   let y = say('Medical logbook', 24, 22, 'bold');
-  if (list.some((c) => c.example)) y = say('EXAMPLE DATA: not a real record', y + 1, 11, 'bold');
+  if (tester || list.some((c) => c.example)) y = say('EXAMPLE DATA: not a real record', y + 1, 11, 'bold');
   y = table({ startY: y + 2, theme: 'plain', columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } }, styles: { fontSize: 10, cellPadding: 1.2, textColor: 20 }, body: [
     ['Name', profile.name], ['Cadre', levelText(profile)], ['Hospital', profile.hospital],
     ['Period', `${nice(from || list[0].date)} to ${nice(to || list.at(-1).date)}`],
