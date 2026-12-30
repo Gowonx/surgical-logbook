@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 25; // the number in sw.js, shown at the foot of Account
+const APP_VERSION = 26; // the number in sw.js, shown at the foot of Account
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -138,17 +138,34 @@ function testCases(t, who) {
     if (!signed.has(k)) { let x = 60; const y = () => 40 + Math.floor(rnd() * 140); signed.set(k, { id: uid(), name: man[0], post: man[1], at: 0, ink: `M${x} ${y()}${[...Array(16)].map(() => `L${(x += 12 + Math.floor(rnd() * 20))} ${y()}`).join('')}` }); }
     const sign = signed.get(k); sign.at = Math.max(sign.at, new Date(`${c.date}T15:00`).getTime()); c.sign = sign;
   });
-  return out.map(clean);
+  return withDetails(out).map(clean);
+}
+// Time falls as someone does more of a procedure, so that Technique has something to show.
+function withDetails(list) {
+  let q = 5; const r = () => ((q = (q * 48271) % 2147483647) / 2147483647), usual = { 'Burr holes for chronic subdural haematoma': 75, 'CSF shunt insertion': 95, 'ICP catheter insertion': 35, 'Carpal tunnel decompression': 40, Tracheostomy: 40, Appendicectomy: 60, 'Repair of inguinal hernia': 65, 'Exploratory laparotomy': 130 }, seen = {};
+  orderly(list.filter((c) => c.kind === 'procedure')).forEach((c) => {
+    if (r() < .12) return;
+    const i = seen[c.proc] = (seen[c.proc] || 0) + 1, a = APPROACH[c.proc], big = c.size === 'Major', z = r();
+    if (a) c.approach = a[1][Math.floor(r() ** 2 * a[1].length)];
+    if (big && c.role > 1) c.parts = c.role === 2 ? (r() < .5 ? ['Closing'] : ['Opening', 'Closing']) : c.role === 3 && r() < .5 ? ['Opening', 'Main step'] : [...PARTS];
+    c.mins = Math.max(5, five((usual[c.proc] || (big ? 150 : 25)) * (1 + .75 * Math.exp(-i / 10)) * (.82 + r() * .4)));
+    if (big) c.loss = LOSS[Math.floor(r() ** 2.2 * 4)];
+    c.comp = z < .02 ? 'Major' : z < .09 ? 'Minor' : 'None';
+  });
+  return list;
 }
 // Runs before the logbook is read. An account that has been opened before is left as it is.
 async function fillTester() {
   const t = TESTERS[tester];
-  if (!t?.me || await Store.get('filled')) return;
+  const filled = await Store.get('filled');
+  if (!t?.me || filled === 2) return;
+  // Accounts filled before version 26 get the operation details and keep everything else.
+  if (filled) { const l = (await Store.cases()).filter((c) => c.example && !c.mins); await Store.put(withDetails(l).map(clean)); return Store.set('filled', 2); }
   const who = tidyPost({ name: `Test ${t.name.split(',')[0].toLowerCase()}`, ...t.me() });
   await Store.put(testCases(t, who));
   await Store.set('posts', (t.past?.() || []).map((p) => ({ ...tidyPost({ ...p, name: who.name }), end: p.end })));
   await Store.set('goals', t.goals.map(([what, n, when]) => cleanGoal({ what, n, when, from: ago(75), by: ago(-30) })));
-  await Store.set('me', who); await Store.set('filled', true);
+  await Store.set('me', who); await Store.set('filled', 2);
 }
 const dropTesters = () => Promise.all(Object.keys(TESTERS).map((k) => new Promise((ok) => { const r = indexedDB.deleteDatabase(`surgical-logbook-test-${k}`); r.onsuccess = r.onerror = r.onblocked = ok; })));
 

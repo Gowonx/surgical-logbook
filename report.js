@@ -65,7 +65,7 @@ async function makePdf(cases, profile, from, to) {
   if (procs.length) {
     y = say('Procedures', room(y + 8, 40), 13, 'bold');
     y = table({ startY: y, didDrawCell, head: [['Date', 'Patient', 'Diagnosis and indication', 'Procedure', 'Role', 'Supervisor']], columnStyles: { 0: { cellWidth: 21 }, 1: { cellWidth: 23 }, 4: { cellWidth: 27 }, 5: { cellWidth: 27 } },
-      body: procs.map((c) => [nice(c.date), who(c), `${c.dx}\nIndication: ${c.ind}`, `${c.proc}\n${c.size}, ${c.urgency.toLowerCase()}. ${c.setting}, ${c.hospital}`, `${c.role} ${ROLES[c.role - 1][0]}`].map(T).concat([signedBy(c)])) });
+      body: procs.map((c) => [nice(c.date), who(c), `${c.dx}\nIndication: ${c.ind}`, `${c.proc}\n${c.size}, ${c.urgency.toLowerCase()}. ${c.setting}, ${c.hospital}${detailRows(c).map(([t, v]) => `\n${t}: ${v.toLowerCase() === v || t !== 'Complication' ? v : v.toLowerCase()}`).join('')}`, `${c.role} ${ROLES[c.role - 1][0]}`].map(T).concat([signedBy(c)])) });
   }
   if (clerked.length) {
     y = say('Clerkships', room(y + 10, 40), 13, 'bold');

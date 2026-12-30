@@ -5,8 +5,8 @@ const PAD = [600, 220], INK_MAX = 40000;
 let signing = null; // { step, ids, single, name, post, ink }
 
 // What the supervisor sees and signs for. Changing any of it later removes the signature. Notes are private and are not part of it.
-const COVERED = ['kind', 'date', 'proc', 'group', 'list', 'size', 'role', 'dx', 'ind', 'urgency', 'age', 'sex', 'setting', 'hospital', 'rotation', 'sup'];
-const sameCase = (a, b) => COVERED.every((k) => (a[k] ?? '') === (b[k] ?? ''));
+const COVERED = ['kind', 'date', 'proc', 'group', 'list', 'size', 'role', 'dx', 'ind', 'urgency', 'age', 'sex', 'setting', 'hospital', 'rotation', 'sup', 'approach', 'parts', 'mins', 'loss', 'comp'];
+const sameCase = (a, b) => COVERED.every((k) => String(a[k] ?? '') === String(b[k] ?? ''));
 
 const goodInk = (v) => typeof v === 'string' && v.length <= INK_MAX && /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})+)+$/.test(v);
 function cleanSign(s) {
@@ -74,7 +74,7 @@ function padView() {
   return `<button class="link back" data-do="signback">${icon('back')}Back</button>
     <h2>${n === 1 ? 'Check this case' : `Check these ${n} cases`}</h2><p class="mute">For the supervisor. If something is wrong, go back${n > 1 ? ' or leave that case out' : ''} and ask for it to be corrected first.</p>
     ${list.map((c) => {
-      const op = c.kind === 'procedure', rows = [['Diagnosis', c.dx], op && ['Indication', c.ind], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`], ['Place', `${c.setting}, ${c.hospital}, ${c.rotation}`], c.sup && ['Supervisor', c.sup]];
+      const op = c.kind === 'procedure', rows = [['Diagnosis', c.dx], op && ['Indication', c.ind], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ...(op ? detailRows(c) : []), ['Patient', `${c.age}, ${c.sex.toLowerCase()}`], ['Place', `${c.setting}, ${c.hospital}, ${c.rotation}`], c.sup && ['Supervisor', c.sup]];
       return `<section class="check"><div class="gh"><h3 class="cap">${esc(op ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${rows.filter(Boolean).map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${n > 1 ? `<button type="button" class="link" data-leave="${esc(c.id)}" aria-label="Leave out ${esc(op ? c.proc : c.dx)}">Leave out</button>` : ''}</section>`;
     }).join('')}
     <form id="signform" novalidate>${card(field('sname', 'Name', signing.name, 'maxlength="80" placeholder="Supervisor’s name"') + field('spost', 'Position', signing.post, 'maxlength="60" list="posts" placeholder="Such as Consultant"'), 'Supervisor')}
