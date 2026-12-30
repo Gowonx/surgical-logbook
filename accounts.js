@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 26; // the number in sw.js, shown at the foot of Account
+const APP_VERSION = 27; // the number in sw.js, shown at the foot of Account
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -175,13 +175,22 @@ function openSwitch() {
   $('switch').innerHTML = `<div class="head"><h2 id="switchTitle">Switch account</h2><button class="link" data-acc="close">Close</button></div>
     ${row('', 'My logbook', tester ? 'Your real cases' : me?.name || '')}<h3 class="cap">Test accounts</h3>${Object.entries(TESTERS).map(([k, t]) => row(k, t.name, t.sub)).join('')}
     <div class="accmore">${me ? '<button class="link" data-acc="settings">Account settings</button>' : ''}${tester ? '<button class="link" data-acc="again">Fill this test account afresh</button>' : ''}<button class="link" data-acc="off">Hide test accounts</button></div>`;
-  $('switch').showModal(); $('switch').scrollTop = 0;
+  if (!$('switch').open) $('switch').showModal();
+  $('switch').scrollTop = 0;
 }
-let taps = 0, asking = false;
-const versionLine = () => `<button class="ver" data-acc="tap">STITCH, version ${APP_VERSION}</button>${asking ? '<form id="masterform" class="card" novalidate><div data-f="mcode"><label for="mcode">Code</label><input id="mcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="wide">Continue</button></form>' : ''}`;
+let taps = 0;
+const versionLine = () => `<button class="ver" data-acc="tap">STITCH, version ${APP_VERSION}</button>`;
+// Five taps on the version line, or the address ending in #test, which also works before a logbook has been started.
+function askCode() {
+  if (held()) return openSwitch();
+  $('switch').innerHTML = `<div class="head"><h2 id="switchTitle">Test accounts</h2><button class="link" data-acc="close">Close</button></div><form id="masterform" class="card" novalidate><div data-f="mcode"><label for="mcode">Code</label><input id="mcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="wide">Continue</button></form>`;
+  if (!$('switch').open) $('switch').showModal();
+  $('mcode').focus();
+}
 async function accClick(b) {
   const [what, k] = b.dataset.acc.split('|');
-  if (what === 'tap') { if (++taps < 5 || held()) return; taps = 0; asking = true; show(false); $('mcode').focus(); $('mcode').scrollIntoView({ block: 'center' }); return; }
+  if (what === 'tap') { if (++taps < 5 || held()) return; taps = 0; return askCode(); }
+  if (what === 'close') return $('switch').close();
   if (!held()) return;
   if (what === 'open') return openSwitch();
   if (what === 'again' && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase its cases and refill it'; return; }
@@ -194,6 +203,6 @@ async function accClick(b) {
 async function unlock() {
   const code = $('mcode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)))].map((x) => x.toString(16).padStart(2, '0')).join('');
   if (sum !== MASTER) return mark($('masterform'), { mcode: 'That code is not right.' });
-  asking = false;
+  $('switch').close();
   if (hold('')) { show(false); openSwitch(); }
 }

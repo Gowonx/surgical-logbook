@@ -309,6 +309,7 @@ const backupDue = () => { const real = cases.filter((c) => !c.example); return r
 
 let openCase = null;
 function show(focus = true) {
+  if (location.hash === '#test') { history.replaceState(null, '', '#home'); setTimeout(askCode); }
   const at = location.hash.slice(1).replace('export', 'reports').replace('more', 'account');
   if (SRV && at.startsWith('scan-')) { history.replaceState(null, '', '#inbox'); return claim(at); }
   const open = SRV && (['hub', 'inbox', 'people', 'verify'].includes(at) || (me && at === 'send')) ? at : '';
@@ -329,7 +330,7 @@ function show(focus = true) {
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="account"'} aria-label="Your account: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
-  $('testbar').hidden = !(tester && !me);
+  $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn();
   if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
@@ -739,6 +740,12 @@ addEventListener('resize', drawBar);
     console.error(e);
     $('main').innerHTML = '<h2>This browser cannot keep a logbook</h2><p>The app needs to store entries on your device, and this browser is blocking that. Turn off private browsing, or open the app in another browser.</p>';
   }
-  if (!inClaude && navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => toast('A new version is ready', 'Update', () => location.reload()), { once: true });
-  if (!inClaude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A new version opens by itself if nothing has been touched yet. Otherwise it asks, so that nothing being typed or signed is lost.
+  let touched = false; ['pointerdown', 'keydown'].forEach((t) => addEventListener(t, () => { touched = true; }, { capture: true, once: true }));
+  if (!inClaude && navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => (touched || $('switch').open ? toast('A new version is ready', 'Update', () => location.reload()) : location.reload()), { once: true });
+  if (!inClaude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((reg) => {
+    // A window left open for days looks for a new version when it is used again.
+    let looked = Date.now();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - looked > 36e5) { looked = Date.now(); reg.update().catch(() => {}); } });
+  }).catch(() => {});
 })();
