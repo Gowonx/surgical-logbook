@@ -72,7 +72,7 @@ async function volClick(b) {
   if (what === 'open') return openVolumes();
   if (what === 'usual') {
     const was = volumes, next = { ...volumes }; delete next[f.key];
-    if (await keepVolumes(next)) { volForm = null; go('progress'); toast('Your numbers were removed', 'Undo', async () => { if (await keepVolumes(was)) show(false); }); }
+    if (await keepVolumes(next)) { volForm = null; go(cameFrom); toast('Your numbers were removed', 'Undo', async () => { if (await keepVolumes(was)) show(false); }); }
     return;
   }
   if (what === 'drop') { f.rows.splice(+i, 1); show(false); return $('vadd').focus({ preventScroll: true }); }
@@ -98,5 +98,5 @@ async function saveVolumes() {
   f.rows.forEach((r, i) => { if (r.n < 1 || r.n > VOL_MAX) e[`r${i}`] = `Choose a minimum from 1 to ${VOL_MAX}.`; else if (r.max && r.max < r.n) e[`r${i}`] = 'The maximum is below the minimum.'; else if (r.max > VOL_MAX) e[`r${i}`] = `The maximum can be up to ${VOL_MAX}.`; });
   if (!f.rows.length) e.add = 'Add at least one thing to count.';
   if (!mark($('volform'), e)) return;
-  if (await keepVolumes({ ...volumes, [f.key]: cleanSet(f) })) { volForm = null; go('progress'); toast('Numbers saved'); }
+  if (await keepVolumes({ ...volumes, [f.key]: cleanSet(f) })) { volForm = null; go(cameFrom); toast('Numbers saved'); }
 }

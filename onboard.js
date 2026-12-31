@@ -15,7 +15,7 @@ const swap = (at) => { history.replaceState(null, '', `#${at}`); show(); return 
 function onboarding(at) {
   // In the test copy, #again shows the first run again. Saved cases stay, and nothing changes until the setup is finished.
   if (TESTING && at === 'again') { me = session = null; places = []; ob = {}; return swap('home'); }
-  if (at === 'restore') return me ? swap('account') : backup ? 'found' : 'restore';
+  if (at === 'restore') return me ? swap('profile') : backup ? 'found' : 'restore';
   if (SRV && !session && ['hub', 'signin', 'forgot'].includes(at)) return at !== 'hub' ? at : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
   if (at === 'signin' || at === 'forgot') return swap('hub');
   if (me) return at.startsWith('setup-') || at === 'start' ? swap('home') : '';
@@ -193,7 +193,7 @@ function obClick(k, v, b) {
       const at = location.hash.slice(1), i = STEPS.indexOf(at.slice(6));
       if (at === 'forgot') return go('signin');
       if (at === 'restore' && backup) { backup = null; return show(); }
-      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'account' : 'home');
+      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'profile' : 'home');
       if (i < 1) return go(places.length ? 'hub' : 'home');
       go(`setup-${STEPS.slice(0, i).filter((s) => ob.level === 'resident' || s !== 'year').pop()}`);
     },

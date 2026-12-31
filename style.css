@@ -322,3 +322,12 @@ html:has(body.ob){background:var(--teal)}
 .steprow{display:flex;justify-content:center;gap:10px;margin:0 0 22px}.steprow button{border:0;border-radius:0;background:none;padding:0 0 8px;flex:0 1 62px;min-height:0}.steprow [aria-pressed=true]{box-shadow:inset 0 -3px var(--amber)}
 .onoff{display:flex;justify-content:space-between;align-items:center;min-height:50px;margin:0;position:relative;cursor:pointer}.onoff input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer}.onoff i{width:24px;height:24px;border:1.5px solid var(--mute);border-radius:4px}.onoff input:checked+i{border-color:var(--amber);background:var(--stitch) center/16px no-repeat}.onoff input:focus-visible+i{outline:3px solid var(--iodine);outline-offset:2px}.onoff+.wide{margin-top:16px}
 .onebadge canvas.seethrough{background:repeating-conic-gradient(#8b9896 0 25%,#7c8a88 0 50%) 0/22px 22px;padding:10px}.under.pic{margin:-6px 0 16px}.pic .link{display:block;padding-left:0}.lead+.wide{margin-bottom:6px}#recapname{margin-bottom:10px}
+
+/* The Profile tab */
+.profile header{background:var(--teal);padding-bottom:4px}
+.nametag{max-width:460px;margin:12px 4px 20px;padding:16px 18px 15px;border:1.5px dashed var(--amber);border-radius:4px;background:none;color:#fff;text-align:left;width:calc(100% - 8px);display:block;font-weight:450}
+.nametag b{display:block;font-size:24px;line-height:1.2;font-weight:750;margin-bottom:5px;overflow-wrap:anywhere}.nametag span{display:block;font-size:15px;line-height:1.45;color:#cfe5e5}
+.tagged .sewnbadge{filter:drop-shadow(0 0 .8px #dff0f0) drop-shadow(0 0 .8px #dff0f0)}.tagged .shelf{color:#fff;padding:0 0 8px}.tagged .shelf .line span{color:#ffd27d}
+.profile .cloth+.own,.profile .cloth+.head{margin-top:0}.profile .own>h2{margin:0 0 6px}.profile #dates .card{margin:6px 0 14px}.profile #export .sum{margin:10px 0 0}
+.set .card{border:0;margin:0}.set .r{border:0;min-height:48px}.set .words{gap:0 16px}
+@media(max-width:359px){.tagged .three .sewnbadge{width:42px}.tagged .shelf{gap:12px}.profile .words{gap:0 14px}}

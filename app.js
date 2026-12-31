@@ -156,22 +156,13 @@ const views = {
 
   recap() { return recapView(); },
 
-  reports() {
-    return `<p class="mute">A PDF with your totals, your case list, the signatures you have collected, and a space for a final comment and signature.</p>
-      <div class="chips sort">${[['all', 'All cases'], ['month', 'This month'], ...(me.start && me.start <= day() ? [['post', 'This post']] : [])].map(([k, t]) => `<button class="tog" data-range="${k}">${t}</button>`).join('')}</div>
-      ${card(field('from', 'From', range.from, 'type="date"') + field('to', 'To', range.to, 'type="date"') + `<div class="r"><span class="lab">Cases</span><span class="val" id="many">${inRange().length}</span></div><div class="r"><span class="lab">Signed</span><span class="val" id="manysigned">${inRange().filter((c) => c.sign || verified(c)).length}</span></div>`)}
-      <p class="under">Leave the dates empty to include everything.</p>
-      <button class="main wide" data-do="pdf">Create PDF</button>`;
-  },
+  profile() { return profileView(); },
 
-  account() {
-    return `${card(fact('Name', esc(me.name)) + fact('Cadre', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Firm', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}${badgeEntry()}${hubLink()}
-      ${card(fact('Last backup', lastBackup ? nice(day(new Date(lastBackup))) : 'None yet') + link('Save backup file', '', 'data-do="backup"') + '<div class="r tall"><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>', 'Backup')}
-      <p class="under">Keep the file somewhere other than this phone, such as your email or cloud drive. Restoring adds to what is here and deletes nothing.</p>
-      <h3 class="cap">Colours</h3><div role="radiogroup" aria-label="Colours">${chips('theme', [['', 'As phone'], ['light', 'Light'], ['dark', 'Dark']], theme)}</div>
-      <h3 class="cap">Privacy</h3><p class="under">Your entries stay on this device. ${SRV ? 'Only a case you send for verified sign-off goes to your institution’s records, without your notes. There is no tracking.' : 'The app has no accounts, no tracking and no server that receives your cases.'} Anyone who can unlock this phone can read them. PDFs and backup files hold your cases and signatures too, so share them with care. ${PRIVATE}</p>
-      <details class="card" id="danger"><summary>Delete everything on this device</summary><div class="in"><p>This removes every case and your details. It cannot be undone, so save a backup first.</p><label for="sure">Type DELETE to confirm</label><input id="sure" autocomplete="off"><p></p><button class="danger" data-do="wipe">Delete everything</button></div></details>${versionLine()}`;
-  },
+  backup() { return backupView(); },
+
+  privacy() { return privacyView(); },
+
+  required() { return `${toProfile()}${requiredView()}`; },
 };
 const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) && (!range.to || c.date <= range.to));
 
@@ -316,27 +307,28 @@ const backupDue = () => { const real = cases.filter((c) => !c.example); return r
 let openCase = null;
 function show(focus = true) {
   if (location.hash === '#test') { history.replaceState(null, '', '#home'); setTimeout(askCode); }
-  const at = location.hash.slice(1).replace('export', 'reports').replace('more', 'account');
+  const at = location.hash.slice(1).replace(/^(export|reports|more|account)$/, 'profile');
   if (SRV && at.startsWith('scan-')) { history.replaceState(null, '', '#inbox'); return claim(at); }
   const open = SRV && (['hub', 'inbox', 'people', 'verify'].includes(at) || (me && at === 'send')) ? at : '';
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap'].includes(at) ? at : 'home');
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', 'backup', 'privacy', 'required', 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
+  if (['home', 'progress', 'profile'].includes(v)) cameFrom = v;
   if (!first) keepBadges();
   if (v === 'log' && !form) form = blank();
-  if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#progress'); return show(focus); }
-  if (v !== 'volumes') volForm = null; else if (!volForm) { history.replaceState(null, '', '#progress'); return show(focus); }
-  if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#progress'); return show(focus); }
+  if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#profile'); return show(focus); }
+  if (v !== 'volumes') volForm = null; else if (!volForm) { history.replaceState(null, '', '#profile'); return show(focus); }
+  if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#profile'); return show(focus); }
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap'].includes(v) ? 'progress' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap'].includes(v) ? cameFrom : ['backup', 'privacy', 'required', 'post'].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', backup: 'Backup', privacy: 'Privacy', required: 'Required cases', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
-  $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
-    : `<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="account"'} aria-label="Your account: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
+  $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' ? '<button class="patch" data-go="post">Edit</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
+    : `<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
@@ -545,7 +537,7 @@ async function deliver(blob, filename) {
   return true;
 }
 
-const resetPdf = () => { const b = document.querySelector('[data-do=pdf]'); b.blob = null; b.textContent = 'Create PDF'; $('many').textContent = inRange().length; $('manysigned').textContent = inRange().filter((c) => c.sign || verified(c)).length; };
+const resetPdf = () => { const b = document.querySelector('[data-do=pdf]'); b.blob = null; b.textContent = 'Create PDF'; $('many').innerHTML = rangeSum(); };
 
 const actions = {
   async pdf(b) {
@@ -660,7 +652,6 @@ document.addEventListener('click', async (e) => {
   else if (d.goal) openGoal(d.goal);
   else if (d.more) { const n = $('gn'); n.value = Math.min(GOAL_MAX, Math.max(1, (Math.round(+n.value) || 0) + +d.more)); goalInput(n); }
   else if (d.signer) signBy(+d.signer);
-  else if (d.range) { range = { from: d.range === 'month' ? day().slice(0, 8) + '01' : d.range === 'post' ? me.start : '', to: d.range === 'all' ? '' : day() }; $('from').value = range.from; $('to').value = range.to; resetPdf(); }
   else if (d.unpost) { const was = posts; posts = posts.filter((_, i) => i !== +d.unpost); try { await Store.set('posts', posts); show(false); toast('Post removed. Its cases are still here.', 'Undo', async () => { posts = was; await Store.set('posts', posts); show(false); }); } catch (x) { posts = was; failed(x); } }
   else if (d.by) { groupBy = d.by; Store.set('groupBy', groupBy).catch(() => {}); show(false); document.querySelector('[data-by]').focus({ preventScroll: true }); }
   else if (d.sign) startSign([d.sign]);
@@ -704,6 +695,7 @@ document.addEventListener('submit', async (e) => {
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.name === 'part') return pickRange(t.value);
   if (t.name === 'theme') { theme = t.value; applyTheme(); Store.set('theme', theme).catch(failed); try { localStorage.setItem('logbook-theme', theme); } catch (x) { /* the saved copy above is enough */ } return; }
   if (t.dataset.tick) { signing.ids[t.checked ? 'add' : 'delete'](t.dataset.tick); return tickCount(); }
   if (t.closest('#goalform')) return goalInput(t);

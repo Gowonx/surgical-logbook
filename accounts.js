@@ -174,7 +174,7 @@ function openSwitch() {
   const row = (k, name, sub) => `<button class="acc" data-acc="to|${k}" ${k === tester ? 'aria-current="true"' : ''}><span><b>${esc(name)}</b>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${k === tester ? icon('tick') : ''}</button>`;
   $('switch').innerHTML = `<div class="head"><h2 id="switchTitle">Switch account</h2><button class="link" data-acc="close">Close</button></div>
     ${row('', 'My logbook', tester ? 'Your real cases' : me?.name || '')}<h3 class="cap">Test accounts</h3>${Object.entries(TESTERS).map(([k, t]) => row(k, t.name, t.sub)).join('')}
-    <div class="accmore">${me ? '<button class="link" data-acc="settings">Account settings</button>' : ''}${tester ? '<button class="link" data-acc="again">Fill this test account afresh</button>' : ''}<button class="link" data-acc="off">Hide test accounts</button></div>`;
+    <div class="accmore">${me ? '<button class="link" data-acc="settings">Profile and settings</button>' : ''}${tester ? '<button class="link" data-acc="again">Fill this test account afresh</button>' : ''}<button class="link" data-acc="off">Hide test accounts</button></div>`;
   if (!$('switch').open) $('switch').showModal();
   $('switch').scrollTop = 0;
 }
@@ -196,7 +196,7 @@ async function accClick(b) {
   if (what === 'again' && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase its cases and refill it'; return; }
   $('switch').close();
   if (what === 'to' && k !== tester) return openAccount(k);
-  if (what === 'settings') { openCase = null; return go('account'); }
+  if (what === 'settings') { openCase = null; return go('profile'); }
   if (what === 'again') { clearTimeout(draftTimer); try { await Store.wipe(); } catch (e) { return failed(e); } history.replaceState(null, '', '#home'); location.reload(); }
   if (what === 'off') { clearTimeout(draftTimer); if (form && me) await Store.set('draft', form).catch(() => {}); localStorage.removeItem(HELD); history.replaceState(null, '', '#home'); location.reload(); }
 }

@@ -184,7 +184,7 @@ function smallCloth() {
 const strip = () => `<div class="angles" id="angles" role="group" aria-label="Look at your progress by">${[['', 'Overview'], ...Object.entries(ANGLES).map(([k, a]) => [k, a[0]])].map(([k, t]) => `<button data-angle="${k}" aria-pressed="${k === angle}">${t}</button>`).join('')}</div>`;
 function overview() {
   const c = smallCloth(), rows = Object.entries(ANGLES).map(([k, [name, view]]) => { const p = parts(view()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.textContent || ''; return `<button class="angle-row" data-angle="${k}"><span><span class="mute">${k === 'month' ? FULL[new Date().getMonth()] : name}</span><span class="says">${sum}</span>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${PIC[k]()}</button>`; }).join('');
-  return `<section class="cloth vis">${strip()}<p class="sum">${c.sum}</p>${c.svg}<p class="each">One stitch is one case.${cases.length ? ' Each diamond is a badge.' : ''}</p></section>${cases.length ? badgeRow() : firstCase}<div class="looks">${rows}</div>${targetSection()}${deptView()}${requiredView()}${ownView()}`;
+  return `<section class="cloth vis">${strip()}<p class="sum">${c.sum}</p>${c.svg}<p class="each">One stitch is one case.${cases.length ? ' Each diamond is a badge.' : ''}</p></section>${cases.length ? badgeRow() : firstCase}<div class="looks">${rows}</div>`;
 }
 function progressView() {
   if (!angle) { monthBack = 0; single = false; return overview(); }
@@ -216,7 +216,7 @@ document.addEventListener('touchend', (e) => { if (!swipeFrom) return; const dx 
 function requiredView() {
   if (me.level !== 'intern') return '';
   const mine = FIELDS.find((f) => f.key === specOf(me.rotation))?.name, ns = needs(cases).sort((a, b) => (b.group === mine) - (a.group === mine)), met = ns.filter((n) => n.done >= n.need).length;
-  return `<h2>Required cases</h2><p class="mute">${met} of ${ns.length} procedures complete. Each stitch is one case, and the holes are still to do.</p>
-    ${[...new Set(ns.map((n) => n.group))].map((g, i) => { const of = ns.filter((n) => n.group === g); return `<details class="card needs" ><summary><span>${g}</span><span class="val">${of.reduce((a, n) => a + Math.min(n.done, n.need), 0)} of ${of.reduce((a, n) => a + n.need, 0)}</span></summary>${of.map(needRow).join('')}</details>`; }).join('')}
+  return `<p class="mute">${met} of ${ns.length} procedures complete. Each stitch is one case, and the holes are still to do.</p>
+    ${[...new Set(ns.map((n) => n.group))].map((g, i) => { const of = ns.filter((n) => n.group === g); return `<details class="card needs"><summary><span>${g}</span><span class="val">${of.reduce((a, n) => a + Math.min(n.done, n.need), 0)} of ${of.reduce((a, n) => a + n.need, 0)}</span></summary>${of.map(needRow).join('')}</details>`; }).join('')}
     <p class="small mute">Numbers come from Tanzania's 2018 internship regulations. Assisting counts from level 2, and the lines and biopsies listed as observed in the regulations count from level 1. Everything else counts from level 3. Extra cases of one procedure do not count towards another.</p>`;
 }
