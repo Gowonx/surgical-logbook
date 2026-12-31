@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 32; // the number in sw.js, shown at the foot of Profile
+const APP_VERSION = 33; // the number in sw.js, shown at the foot of Profile
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.

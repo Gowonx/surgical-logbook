@@ -326,7 +326,7 @@ function show(focus = true) {
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
   $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
-  document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}.png)`);
+  document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
@@ -759,7 +759,7 @@ addEventListener('resize', drawBar);
   // A new version opens by itself if nothing has been touched yet. Otherwise it asks, so that nothing being typed or signed is lost.
   let touched = false; ['pointerdown', 'keydown'].forEach((t) => addEventListener(t, () => { touched = true; }, { capture: true, once: true }));
   if (!inClaude && navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => (touched || $('switch').open ? toast('A new version is ready', 'Update', () => location.reload()) : location.reload()), { once: true });
-  if (!inClaude) navigator.serviceWorker?.addEventListener('controllerchange', () => fetch(`tissue/${tissueOf(me)}.png`).catch(() => {})); // keeps the print for offline use from the first visit
+  if (!inClaude) navigator.serviceWorker?.addEventListener('controllerchange', () => fetch(`tissue/${tissueOf(me)}-tile.png`).catch(() => {})); // keeps the print for offline use from the first visit
   if (!inClaude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((reg) => {
     // A window left open for days looks for a new version when it is used again.
     let looked = Date.now();

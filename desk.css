@@ -36,7 +36,7 @@ html.desk:has(.ob){scrollbar-gutter:auto}html.desk{background:var(--teal);scroll
 .narrow nav .plus{width:46px;height:46px;min-height:0;margin:0 auto 22px;border-radius:50%}.narrow nav .plus::after{border-radius:50%}.narrow nav .plus svg{width:24px;height:24px;stroke-width:2.4}
 
 /* The header */
-.desk header,.desk .home header,.desk .tosign header,.desk .logging header,.desk .progress header,.desk .profile header{background:none;padding:20px var(--pad) 18px;min-height:84px;max-width:calc(var(--most) + 2*var(--pad));width:100%;gap:28px}.desk .cases header,.desk .sign header{max-width:none}.desk :is(header,.ph .top,.cloth)::before,.desk :is(header,.ph .top,.cloth)::after{display:none}.desk :is(header,.ph .top,.cloth){border-image:none}.desk .cloth{z-index:auto}.desk .ph .top{background:var(--teal)}.desk .ph .top{padding-bottom:14px}
+.desk header,.desk .home header,.desk .tosign header,.desk .logging header,.desk .progress header,.desk .profile header{background:none;padding:20px var(--pad) 18px;min-height:84px;max-width:calc(var(--most) + 2*var(--pad));width:100%;gap:28px}.desk .cases header,.desk .sign header{max-width:none}.desk :is(header,.ph .top,.cloth)::before,.desk body::before{display:none}.desk :is(header,.ph .top,.cloth){border-image:none}.desk .cloth{z-index:auto}.desk .ph .top{background:var(--teal)}.desk .ph .top{padding-bottom:14px}
 .desk h1,.desk .logging h1{font-size:30px;letter-spacing:-.012em;white-space:nowrap}.desk .logging header span{display:block}
 .desk #who{flex:1;gap:14px;min-width:0}
 .desk .patch,.desk .logging .patch{border:1.5px dashed var(--amber);box-shadow:none;background:none;min-height:46px;padding:4px 14px;max-width:230px;font-weight:650}.desk .patch:hover{background:#ffffff14}.desk .patch b{font-size:14.5px}

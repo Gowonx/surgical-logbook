@@ -34,14 +34,17 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 
 /* Year on cloth */
 .cloth{background:var(--teal);color:#fff;margin:-24px 0 24px;padding:10px 0 24px;position:relative}
-/* On a phone the teal carries a quiet print of the tissue of the person's specialty and melts into the page, --out px of it below its own box.
-   --tissue is set in app.js. Its file is the left half: the right half is its mirror image. main and .ph keep the teal under what follows it. */
+/* On a phone the tissue of the person's specialty is printed faintly over the whole page, and the teal melts into it, --out px of it below its own box.
+   --tissue is set in app.js: one tile that repeats, white in the teal and teal on the page. main and .ph keep the teal under what follows it.
+   The page you type a case into, and the first run, stay plain. */
 main{isolation:isolate}header,.cloth,.ph .top{isolation:isolate;--out:30px;--melt:52px;background:none;border-image:linear-gradient(var(--teal) calc(100% - var(--melt)),color-mix(in srgb,var(--teal) 95.7%,#0000) calc(100% - var(--melt)*0.875),color-mix(in srgb,var(--teal) 84.4%,#0000) calc(100% - var(--melt)*0.75),color-mix(in srgb,var(--teal) 68.4%,#0000) calc(100% - var(--melt)*0.625),color-mix(in srgb,var(--teal) 50%,#0000) calc(100% - var(--melt)*0.5),color-mix(in srgb,var(--teal) 31.6%,#0000) calc(100% - var(--melt)*0.375),color-mix(in srgb,var(--teal) 15.6%,#0000) calc(100% - var(--melt)*0.25),color-mix(in srgb,var(--teal) 4.3%,#0000) calc(100% - var(--melt)*0.125),#0000) fill 0/0/0 0 var(--out)}
 .cloth{border-image-outset:0 100vmax var(--out);--edge:calc(50% - 50vw)}.cloth,.ph .top{z-index:-1}
-:is(header,.cloth,.ph .top)::before,:is(header,.cloth,.ph .top)::after{content:"";position:absolute;z-index:-1;inset:0 50% calc(var(--out)*-1) var(--edge,0px);background:var(--tissue) 100% 100%/100% auto no-repeat;opacity:.16;pointer-events:none}
-:is(header,.cloth,.ph .top)::after{left:50%;right:var(--edge,0px);transform:scaleX(-1)}
-@media(min-width:600px){:is(header,.cloth,.ph .top)::before,:is(header,.cloth,.ph .top)::after{background-size:260px auto;-webkit-mask:linear-gradient(90deg,#0000 calc(100% - 260px),#000 calc(100% - 130px));mask:linear-gradient(90deg,#0000 calc(100% - 260px),#000 calc(100% - 130px))}}
-:is(.home,.tosign,.progress,.profile,.badges) header{background:var(--teal);border-image:none}:is(.home,.tosign,.progress,.profile,.badges) header::before,:is(.home,.tosign,.progress,.profile,.badges) header::after{display:none}
+:is(header,.cloth,.ph .top)::before,body::before{content:"";pointer-events:none;z-index:-1;-webkit-mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat;mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat}
+:is(header,.cloth,.ph .top)::before{position:absolute;inset:0 var(--edge,0px) calc(var(--out)*-1);background:#fff;opacity:.09}
+body::before{position:fixed;inset:0;background:light-dark(rgb(11 93 102/.06),rgb(108 197 203/.09))}body:is(.logging,.ob)::before{display:none}
+:is(.home,.tosign,.progress,.profile,.badges) header{background:var(--teal);border-image:none}
+/* On the teal pages the cloth carries on from the header: the header's tile ends where the cloth's begins. */
+:is(.home,.tosign,.progress,.profile,.badges) header::before{bottom:2px;-webkit-mask-position:50% 100%;mask-position:50% 100%}
 .cloth .sum{margin-bottom:14px}.cloth .sum button{border:0;background:none;color:inherit;padding:10px 0;margin:-10px 0;min-height:44px;font-weight:inherit;text-decoration:underline;text-decoration-color:var(--amber);text-underline-offset:5px}
 .year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:460px}.year.days{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .year button{border:0;min-height:0;padding:0 0 4px;border-radius:4px;background:none;color:#cfe5e5;font-size:clamp(13px,3.7vw,15px);line-height:1.35;font-weight:450;text-align:center;white-space:nowrap}.year b{display:block;color:#fff}.year svg{display:block;width:100%;margin-bottom:6px}.days button:last-child{color:#fff;font-weight:650}
