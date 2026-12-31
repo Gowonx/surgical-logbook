@@ -376,19 +376,19 @@ async function drawPost(cv, t, n) {
   if (post.ground !== 'cloth') { paintBadgeOver(cv, x, t, n); return endPost(cv); }
   const W = cv.width, H = cv.height, p = patch(face(t, n)), mid = W / 2, font = inFont(x);
   paintCloth(x, W, H); x.textAlign = 'center';
-  let size = 76, title; do { font(800, size); title = wrapText(x, t.name, 920); size -= 4; } while (title.length > 2 && size > 48); size += 4;
+  let size = 60, title; do { font(800, size); title = wrapText(x, t.name, 860); size -= 4; } while (title.length > 2 && size > 40); size += 4;
   const who = post.name && me.name, dare = post.dare && nextIn(t) ? `My next stop is ${nextIn(t)}. Sew along with me.` : post.dare ? 'Your turn. Sew along with me.' : '';
-  const text = title.length * size * 1.1 + 74 + (who ? 104 : 0), foot = dare ? 250 : 170, room = H - 80 - foot - text - 150, k = Math.min(post.tall ? 1.95 : 1.85, room / p.h, 820 / p.w), ph = p.h * k;
+  const text = title.length * size * 1.1 + 58 + (who ? 86 : 0), foot = dare ? 232 : 170, room = H - 80 - foot - text - 150, k = Math.min(post.tall ? 1.95 : 1.85, room / p.h, 820 / p.w), ph = p.h * k;
   let y = 40 + Math.max(56, (H - 80 - foot - ph - 60 - text) / 2);
   paintPatch(x, p, mid - p.w * k / 2, y, k);
   y += ph + 60 + size * .8; x.fillStyle = '#fff'; font(800, size); title.forEach((l) => { x.fillText(l, mid, y); y += size * 1.1; });
-  font(600, 52); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), mid, y += 8);
-  if (who) { font(600, 38); x.fillStyle = '#fff'; x.fillText(me.name.length > 44 ? `${me.name.slice(0, 43)}…` : me.name, mid, y += 74); font(400, 32); x.fillStyle = '#cfe5e5'; x.fillText(levelText(me), mid, y += 44); }
-  if (dare) { font(600, 38); x.fillStyle = '#ffd27d'; x.fillText(dare, mid, H - 214); }
+  font(600, 40); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), mid, y += 4);
+  if (who) { font(600, 31); x.fillStyle = '#fff'; x.fillText(me.name.length > 44 ? `${me.name.slice(0, 43)}…` : me.name, mid, y += 62); font(400, 27); x.fillStyle = '#cfe5e5'; x.fillText(levelText(me), mid, y += 38); }
+  if (dare) { font(600, 31); x.fillStyle = '#ffd27d'; x.fillText(dare, mid, H - 200); }
   // Name of the app, and where to find it.
-  font(800, 34); const word = 'S T I T C H', ww = x.measureText(word).width, left = mid - (ww + 62) / 2, by = H - 124; x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(word, left + 62, by);
-  x.save(); x.translate(left - 14, by - 46); x.scale(.135, .135); x.strokeStyle = '#f2a81d'; x.lineWidth = 36; x.stroke(new Path2D(LINES.S)); x.fill(new Path2D(LINES.N)); x.restore();
-  x.textAlign = 'center'; font(400, 26); x.fillStyle = '#cfe5e5'; x.fillText(`${APP_LINK.replace(/^https:\/\/|\/$/g, '')}${cases.some((c) => c.example) ? '  ·  example data' : ''}`, mid, H - 68);
+  font(800, 30); const word = 'S T I T C H', ww = x.measureText(word).width, left = mid - (ww + 56) / 2, by = H - 120; x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(word, left + 56, by);
+  x.save(); x.translate(left - 12, by - 41); x.scale(.12, .12); x.strokeStyle = '#f2a81d'; x.lineWidth = 36; x.stroke(new Path2D(LINES.S)); x.fill(new Path2D(LINES.N)); x.restore();
+  x.textAlign = 'center'; font(400, 24); x.fillStyle = '#cfe5e5'; x.fillText(`${APP_LINK.replace(/^https:\/\/|\/$/g, '')}${cases.some((c) => c.example) ? '  ·  example data' : ''}`, mid, H - 68);
   endPost(cv);
 }
 function badgeDrawn() { const cv = $('postpic'), t = cv && tracks().find((x) => x.key === badgeKey); if (t) drawPost(cv, t, badgeStep).catch((e) => console.error(e)); }

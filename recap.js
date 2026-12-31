@@ -28,7 +28,7 @@ function recapStats(list) {
 /* ---------- the thread ---------- */
 // One loop for each case, in the order they were done, and a bigger loop for a bigger part in it. The same cases always give the same thread.
 // The loops run along one row, or three when there are many: there, back and there again, so that the needle always leaves on the right.
-function threadOf(list, w, h) {
+function threadOf(list, w, h, most = 96) {
   const N = list.length, rows = N > 9 ? 3 : 1, seed = (s) => ([...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % 100) / 100, ease = (t) => t * t * (3 - 2 * t);
   const each = list.map((c) => ({ r: c.kind === 'procedure' ? .5 + c.role * .1 : .55, lift: (seed(c.proc || c.dx) - .5) * .9, step: 1.05 + seed((c.dx || '') + c.role) * .5 })), at = (k, i) => each[Math.min(N - 1, Math.max(0, i))][k], mix = (k, u) => { const v = u - .5, i = Math.floor(v), t = ease(v - i); return at(k, i) * (1 - t) + at(k, i + 1) * t; };
   const far = each.map((_, i) => each.slice(0, i).reduce((a, e) => a + e.step, 0)), long = far[N - 1] + each[N - 1].step, GAP = 1.15, bend = Math.PI * GAP / 2, row = (long - (rows - 1) * bend) / rows;
@@ -37,11 +37,11 @@ function threadOf(list, w, h) {
   const STEPS = 16, pts = [], sewn = [];
   for (let k = 0; k <= N * STEPS; k++) { const u = k / STEPS, i = Math.min(N - 1, Math.floor(u)), [x, y] = mid(far[i] + at('step', i) * (u - i)), a = u * 2 * Math.PI, soft = Math.min(1, .35 + Math.min(u, N - u) * 1.3), r = mix('r', u) * soft; if (k % STEPS === STEPS / 2) sewn.push(pts.length); pts.push([x - Math.sin(a) * r, y + mix('lift', u) * (rows === 1 ? 1 : .5) + Math.cos(a) * r]); }
   const a = pts[0], b = pts[pts.length - 1]; pts.unshift([a[0] - 2, a[1] + .45], [a[0] - 1.1, a[1] + .1]); pts.push([b[0] + 1, b[1] + .12], [b[0] + 1.9, b[1] - .3]);
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), k = Math.min(w / (Math.max(...xs) - x0), h / (Math.max(...ys) - y0), 96), fit = pts.map(([p, q]) => [(p - x0) * k, (q - y0) * k]);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), k = Math.min(w / (Math.max(...xs) - x0), h / (Math.max(...ys) - y0), most), fit = pts.map(([p, q]) => [(p - x0) * k, (q - y0) * k]);
   // A smooth line through all the points.
   let d = `M${fit[0].map((v) => v.toFixed(1)).join(' ')}`;
   for (let n = 0; n < fit.length - 1; n++) { const p = fit[n - 1] || fit[n], q = fit[n], c = fit[n + 1], e = fit[n + 2] || c; d += `C${[q[0] + (c[0] - p[0]) / 6, q[1] + (c[1] - p[1]) / 6, c[0] - (e[0] - q[0]) / 6, c[1] - (e[1] - q[1]) / 6, c[0], c[1]].map((v) => v.toFixed(1)).join(' ')}`; }
-  return { path: d, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(13, Math.max(6, k * .17)) };
+  return { path: d, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(16, Math.max(6, k * .17)), k };
 }
 
 /* ---------- painting, shared with the badges ---------- */
@@ -67,10 +67,10 @@ function paintPatch(x, p, left, top, k) {
   x.strokeStyle = p.cloth; x.lineWidth = 6; x.stroke(out); x.lineWidth = 3.1; p.threads.forEach(([c, d]) => { x.strokeStyle = c; x.stroke(new Path2D(d)); }); x.restore();
 }
 function paintBrand(x, left, by) {
-  const font = inFont(x); font(800, 34); x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('S T I T C H', left + 62, by);
-  x.save(); x.translate(left - 14, by - 46); x.scale(.135, .135); x.strokeStyle = '#f2a81d'; x.lineWidth = 36; x.stroke(new Path2D(LINES.S)); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
-  const w = x.measureText('S T I T C H').width + 62;
-  font(400, 26); x.fillStyle = '#d9ebeb'; x.fillText(`${APP_LINK.replace(/^https:\/\/|\/$/g, '')}${cases.some((c) => c.example) ? '  ·  example data' : ''}`, left + w + 26, by - 2);
+  const font = inFont(x); font(800, 28); x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('S T I T C H', left + 52, by);
+  x.save(); x.translate(left - 12, by - 38); x.scale(.112, .112); x.strokeStyle = '#f2a81d'; x.lineWidth = 36; x.stroke(new Path2D(LINES.S)); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
+  const w = x.measureText('S T I T C H').width + 52;
+  font(400, 23); x.fillStyle = '#d9ebeb'; x.fillText(`${APP_LINK.replace(/^https:\/\/|\/$/g, '')}${cases.some((c) => c.example) ? '  ·  example data' : ''}`, left + w + 26, by - 2);
 }
 const wrapText = (x, s, w) => s.split(' ').reduce((a, k) => { const l = a[a.length - 1]; if (l && x.measureText(`${l} ${k}`).width > w) a.push(k); else a[a.length - 1] = l ? `${l} ${k}` : k; return a; }, ['']);
 // A sticker is cut to what is drawn on it.
@@ -99,12 +99,12 @@ function endPost(cv) {
 /* ---------- a badge on a photo or as a sticker ---------- */
 function paintBadgeOver(cv, x, t, n) {
   const W = cv.width, H = cv.height, font = inFont(x), p = patch(face(t, n)), k = .98, pw = p.w * k, ph = p.h * k, left = 84, foot = post.tall ? 330 : 92, by = H - foot, dare = post.dare && nextIn(t) ? `My next stop is ${nextIn(t)}. Sew along with me.` : post.dare ? 'Your turn. Sew along with me.' : '', who = post.name && me.name ? `${me.name}, ${levelText(me)}` : '';
-  const tx = left + pw + 48, tw = W - 84 - tx, top = by - 96 - (dare ? 62 : 0) - (who ? 52 : 0) - ph;
+  const tx = left + pw + 48, tw = W - 84 - tx, top = by - 90 - (dare ? 48 : 0) - (who ? 40 : 0) - ph;
   paintGround(x, W, H, top); x.textAlign = 'left'; paintPatch(x, p, left, top, k); shade(x);
-  let size = 62, title; do { font(800, size); title = wrapText(x, t.name, tw); size -= 4; } while ((title.length > 3 || title.some((l) => x.measureText(l).width > tw)) && size > 34); size += 4;
-  let y = top + ph / 2 - (title.length * size * 1.1 + 62) / 2 + size * .8; x.fillStyle = '#fff'; title.forEach((l) => { x.fillText(l, tx, y); y += size * 1.1; });
-  font(600, 46); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), tx, y + 8);
-  y = top + ph + 62; if (who) { let s = 34; do font(600, s--); while (x.measureText(who).width > W - 168 && s > 20); x.fillStyle = '#fff'; x.fillText(who, left, y); y += 52; } if (dare) { font(600, 34); x.fillStyle = '#ffd27d'; x.fillText(dare, left, y); }
+  let size = 48, title; do { font(800, size); title = wrapText(x, t.name, tw); size -= 4; } while ((title.length > 3 || title.some((l) => x.measureText(l).width > tw)) && size > 30); size += 4;
+  let y = top + ph / 2 - (title.length * size * 1.1 + 48) / 2 + size * .8; x.fillStyle = '#fff'; title.forEach((l) => { x.fillText(l, tx, y); y += size * 1.1; });
+  font(600, 34); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), tx, y + 2);
+  y = top + ph + 52; if (who) { let s = 27; do font(600, s--); while (x.measureText(who).width > W - 168 && s > 20); x.fillStyle = '#fff'; x.fillText(who, left, y); y += 40; } if (dare) { font(600, 27); x.fillStyle = '#ffd27d'; x.fillText(dare, left, y); }
   paintBrand(x, left, by);
 }
 
@@ -112,27 +112,27 @@ function paintBadgeOver(cv, x, t, n) {
 async function drawRecap(cv) {
   const x = await startPost(cv); if (!x) return;
   const list = recapCases(), W = cv.width, H = cv.height, font = inFont(x), left = 84, wide = W - left * 2, cloth = post.ground === 'cloth', all = recapLines(list), lines = all.filter((l) => !recap.hide.has(l.name)).slice(0, post.tall ? 6 : 5), stats = recapStats(list), who = post.name && me.name ? `${me.name}, ${levelText(me)}` : '';
-  const row = 72, foot = post.tall ? (cloth ? 170 : 330) : cloth ? 104 : 88, th = cloth ? (post.tall ? 470 : 250) : post.tall ? 260 : 210, thread = threadOf(list, wide - 90, th - 20), gap = 44;
-  const block = 118 + (who ? 46 : 0) + 40 + 118 + 34 + lines.length * row + gap + thread.h + 60, by = H - foot, top = cloth ? Math.max(76, (by - block) / 2 + 10) : by - block - 20;
+  const row = 54, foot = post.tall ? (cloth ? 170 : 330) : cloth ? 104 : 88, th = cloth ? (post.tall ? 640 : 390) : post.tall ? 260 : 210, thread = threadOf(list, wide - 110, th - 20, cloth ? 150 : 96), gap = 44;
+  const block = 92 + (who ? 36 : 0) + 34 + 90 + 26 + lines.length * row + gap + thread.h + 60, by = H - foot, top = cloth ? Math.max(76, (by - block) / 2 + 10) : by - block - 20;
   paintGround(x, W, H, top); x.textAlign = 'left'; shade(x);
   // The name of it, and the whole of it in numbers.
-  let y = top + 78, size = 80; do font(800, size -= 2); while (x.measureText(recapTitle()).width > wide && size > 44);
-  x.fillStyle = '#fff'; x.fillText(recapTitle(), left, y); if (who) { let s = 34; do font(400, s--); while (x.measureText(who).width > wide && s > 20); x.fillStyle = '#d9ebeb'; x.fillText(who, left, y += 50); }
-  y += 40; x.strokeStyle = '#f2a81d'; x.lineWidth = 4; x.setLineDash([16, 14]); x.beginPath(); x.moveTo(left, y); x.lineTo(W - left, y); x.stroke(); x.setLineDash([]);
-  y += 96; let at = left, big = 84; const long = (s) => stats.reduce((a, [n, w]) => { font(800, s); a += x.measureText(n).width + 14; font(600, s * .43); return a + x.measureText(w).width + 44; }, -44); while (long(big) > wide && big > 50) big -= 2;
-  stats.forEach(([n, w], i) => { font(800, big); x.fillStyle = i ? '#fff' : '#f2a81d'; x.fillText(n, at, y); at += x.measureText(n).width + 14; font(600, big * .43); x.fillStyle = '#fff'; x.fillText(w, at, y); at += x.measureText(w).width + 44; });
-  y += 46;
+  let y = top + 58, size = 60; do font(800, size -= 2); while (x.measureText(recapTitle()).width > wide && size > 40);
+  x.fillStyle = '#fff'; x.fillText(recapTitle(), left, y); if (who) { let s = 27; do font(400, s--); while (x.measureText(who).width > wide && s > 20); x.fillStyle = '#d9ebeb'; x.fillText(who, left, y += 40); }
+  y += 34; x.strokeStyle = '#f2a81d'; x.lineWidth = 3; x.setLineDash([13, 12]); x.beginPath(); x.moveTo(left, y); x.lineTo(W - left, y); x.stroke(); x.setLineDash([]);
+  y += 74; let at = left, big = 62; const long = (s) => stats.reduce((a, [n, w]) => { font(800, s); a += x.measureText(n).width + 11; font(600, s * .45); return a + x.measureText(w).width + 36; }, -36); while (long(big) > wide && big > 44) big -= 2;
+  stats.forEach(([n, w], i) => { font(800, big); x.fillStyle = i ? '#fff' : '#f2a81d'; x.fillText(n, at, y); at += x.measureText(n).width + 11; font(600, big * .45); x.fillStyle = '#fff'; x.fillText(w, at, y); at += x.measureText(w).width + 36; });
+  y += 34;
   lines.forEach((l) => {
-    const m = MOTIF[l.motif].split('\n'), u = 52 / Math.max(m.length, m[0].length); inkSewn(x, m, left + (56 - m[0].length * u) / 2, y + (row - m.length * u) / 2, u, '#f2a81d', '#fff');
-    font(800, 46); x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(l.n, left + 132, y + row / 2 + 16); x.textAlign = 'left';
-    let s = 42, name = l.name; do font(600, s--); while (x.measureText(name).width > wide - 160 && s > 30); while (x.measureText(name).width > wide - 160) name = `${name.replace(/…$/, '').slice(0, -1).trim()}…`;
-    x.fillText(name, left + 160, y + row / 2 + 15); y += row;
+    const m = MOTIF[l.motif].split('\n'), u = 42 / Math.max(m.length, m[0].length); inkSewn(x, m, left + (44 - m[0].length * u) / 2, y + (row - m.length * u) / 2, u, '#f2a81d', '#fff');
+    font(800, 33); x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(l.n, left + 98, y + row / 2 + 12); x.textAlign = 'left';
+    let s = 31, name = l.name; do font(600, s--); while (x.measureText(name).width > wide - 118 && s > 26); while (x.measureText(name).width > wide - 118) name = `${name.replace(/…$/, '').slice(0, -1).trim()}…`;
+    x.fillText(name, left + 118, y + row / 2 + 11); y += row;
   });
   // The thread: a knot, a loop for each case, and the needle still on the end of it.
-  y += gap; x.save(); x.translate(left + 6, y); x.fillStyle = x.strokeStyle = '#f2a81d'; x.beginPath(); x.arc(...thread.start, 13, 0, 7); x.fill();
-  x.lineWidth = 7; x.stroke(new Path2D(thread.path)); x.shadowColor = 'transparent';
+  y += gap; x.save(); x.translate(left + 6, y); x.fillStyle = x.strokeStyle = '#f2a81d'; x.beginPath(); x.arc(...thread.start, cloth ? 14 : 11, 0, 7); x.fill();
+  x.lineWidth = cloth ? 7.5 : 6; x.stroke(new Path2D(thread.path)); x.shadowColor = 'transparent';
   const q = thread.size; [['#0b3c42', q * .95], ['#fff', q * .5]].forEach(([c, w]) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); thread.sewn.forEach(([a, b]) => { x.moveTo(a - q, b - q); x.lineTo(a + q, b + q); x.moveTo(a + q, b - q); x.lineTo(a - q, b + q); }); x.stroke(); });
-  shade(x); x.translate(...thread.end); x.scale(.3, .3); x.rotate(.35); x.translate(-137, -203); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
+  shade(x); x.translate(...thread.end); const e = Math.min(.42, Math.max(.24, thread.k * .0031)); x.scale(e, e); x.rotate(.35); x.translate(-137, -203); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
   paintBrand(x, left, by); endPost(cv);
 }
 function recapDrawn() { const cv = $('postpic'); if (cv) drawRecap(cv).catch((e) => console.error(e)); }
