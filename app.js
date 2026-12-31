@@ -150,6 +150,10 @@ const views = {
 
   progress() { return progressView(); },
 
+  badges() { return badgesView(); },
+
+  badge() { return badgeView(); },
+
   reports() {
     return `<p class="mute">A PDF with your totals, your case list, the signatures you have collected, and a space for a final comment and signature.</p>
       <div class="chips sort">${[['all', 'All cases'], ['month', 'This month'], ...(me.start && me.start <= day() ? [['post', 'This post']] : [])].map(([k, t]) => `<button class="tog" data-range="${k}">${t}</button>`).join('')}</div>
@@ -159,7 +163,7 @@ const views = {
   },
 
   account() {
-    return `${card(fact('Name', esc(me.name)) + fact('Cadre', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Firm', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}${hubLink()}
+    return `${card(fact('Name', esc(me.name)) + fact('Cadre', esc(levelText(me))) + fact('Hospital', esc(me.hospital)) + fact('Firm', esc(me.rotation)) + (me.start ? fact('Since', nice(me.start)) : '') + link('Edit or start a new post', '', 'data-go="post"'), 'Current post')}${badgeEntry()}${hubLink()}
       ${card(fact('Last backup', lastBackup ? nice(day(new Date(lastBackup))) : 'None yet') + link('Save backup file', '', 'data-do="backup"') + '<div class="r tall"><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>', 'Backup')}
       <p class="under">Keep the file somewhere other than this phone, such as your email or cloud drive. Restoring adds to what is here and deletes nothing.</p>
       <h3 class="cap">Colours</h3><div role="radiogroup" aria-label="Colours">${chips('theme', [['', 'As phone'], ['light', 'Light'], ['dark', 'Dark']], theme)}</div>
@@ -316,7 +320,7 @@ function show(focus = true) {
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal', 'target', 'volumes'].includes(at) ? at : 'home');
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
   if (v === 'log' && !form) form = blank();
   if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#progress'); return show(focus); }
@@ -324,15 +328,15 @@ function show(focus = true) {
   if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#progress'); return show(focus); }
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes'].includes(v) ? 'progress' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge'].includes(v) ? 'progress' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', reports: 'Reports', account: 'Account', badges: 'Badges', badge: 'Badge', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? '<button class="patch" data-go="progress">Cancel</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="account"'} aria-label="Your account: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
-  countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn();
+  countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn();
   if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
@@ -416,13 +420,14 @@ async function saveCase(sure) {
     }
     withdraw(old);
   }
+  const had = new Set(earned().map((x) => x.id));
   try { await Store.put(c); } catch (x) { return failed(x); }
   cases = cases.filter((x) => x.id !== c.id).concat(c);
   await dropDraft();
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = ''; heatKind = c.kind;
   go(old ? 'cases' : 'home');
-  toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
+  if (old || !tellBadge(had)) toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
 }
 
 // A person's details and current post. Older saved details have no year or start date, and that is fine.
