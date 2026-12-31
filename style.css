@@ -34,7 +34,7 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 
 /* Year on cloth */
 .cloth{background:var(--teal);color:#fff;margin:-24px 0 24px;padding:10px 0 24px;position:relative}
-/* On a phone the teal carries a quiet print for the person's specialty and melts into the page, --out px of it below its own box.
+/* On a phone the teal carries a quiet print of the tissue of the person's specialty and melts into the page, --out px of it below its own box.
    --tissue is set in app.js. Its file is the left half: the right half is its mirror image. main and .ph keep the teal under what follows it. */
 main{isolation:isolate}header,.cloth,.ph .top{isolation:isolate;--out:30px;--melt:52px;background:none;border-image:linear-gradient(var(--teal) calc(100% - var(--melt)),color-mix(in srgb,var(--teal) 95.7%,#0000) calc(100% - var(--melt)*0.875),color-mix(in srgb,var(--teal) 84.4%,#0000) calc(100% - var(--melt)*0.75),color-mix(in srgb,var(--teal) 68.4%,#0000) calc(100% - var(--melt)*0.625),color-mix(in srgb,var(--teal) 50%,#0000) calc(100% - var(--melt)*0.5),color-mix(in srgb,var(--teal) 31.6%,#0000) calc(100% - var(--melt)*0.375),color-mix(in srgb,var(--teal) 15.6%,#0000) calc(100% - var(--melt)*0.25),color-mix(in srgb,var(--teal) 4.3%,#0000) calc(100% - var(--melt)*0.125),#0000) fill 0/0/0 0 var(--out)}
 .cloth{border-image-outset:0 100vmax var(--out);--edge:calc(50% - 50vw)}.cloth,.ph .top{z-index:-1}
@@ -112,7 +112,7 @@ textarea{min-height:92px;resize:vertical;display:block}
 .seg button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -4px var(--amber)}
 .sort{margin:14px 0 18px;align-items:center}.sort .link{margin-left:auto}
 
-/* Tab bar, with a kanga diamond for logging. One thread runs along it, and its only stitch marks the page that is open.
+/* Tab bar, with a round button for logging, sewn onto the thread. A diamond always means a badge. One thread runs along it, and its only stitch marks the page that is open.
    --at is where that page's button is (app.js), so the stitch slides there. */
 @property --at{syntax:"<length>";inherits:true;initial-value:-40px}
 nav{position:fixed;inset:auto 0 0;z-index:5;display:flex;justify-content:center;background:var(--teal);padding:16px 4px calc(2px + env(safe-area-inset-bottom,0px))}
@@ -120,7 +120,7 @@ nav::before{content:"";position:absolute;inset:2px 0 auto;height:14px;pointer-ev
 nav a{flex:1;max-width:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:#cfe5e5;text-decoration:none;font-weight:550;font-size:13px}
 nav svg{width:24px;height:24px;stroke-width:1.8}
 nav a[aria-current]{color:#ffd27d;font-weight:700}
-nav .plus{position:relative}.plus i{position:absolute;top:-34px;width:58px;height:58px;display:grid;place-items:center;background:var(--amber);color:var(--onamber);transform:rotate(45deg);border-radius:8px;box-shadow:0 0 0 5px var(--teal);}.plus i::after{content:"";position:absolute;inset:4px;border:1.5px dashed;border-radius:5px}.plus svg{transform:rotate(45deg);width:28px;height:28px;stroke-width:2.6}
+nav .plus{position:relative}.plus i{position:absolute;top:-38px;width:62px;height:62px;display:grid;place-items:center;background:var(--amber);color:var(--onamber);border-radius:50%;box-shadow:0 0 0 5px var(--teal)}.plus i::after{content:"";position:absolute;inset:4.5px;border:1.5px dashed;border-radius:50%}.plus svg{width:28px;height:28px;stroke-width:2.6}
 
 /* Plain words to tap, and ordered choices on a line of thread */
 .words{gap:0 22px}.r .words{padding-left:14px}
