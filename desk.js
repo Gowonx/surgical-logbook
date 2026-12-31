@@ -23,8 +23,8 @@ function spine() {
 function deskWho(v) {
   if (['goal', 'target', 'volumes'].includes(v)) return `<button class="patch" data-go="${cameFrom}">Cancel</button>`;
   if (v === 'log') return `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`;
-  const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${kbd('/')}</div>`
-    : `<button class="findbox" data-desk="find" aria-keyshortcuts="/">${icon('find')}<span>Find a case, or log one</span>${kbd('/')}</button>`;
+  // Only Cases has a search box. On the other pages the / key opens the finder.
+  const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${kbd('/')}</div>` : '';
   const place = me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital;
   return `${find}${bell()}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
 }
@@ -103,7 +103,7 @@ function deskCalendar() {
     return `<figure class="heat" style="flex:${(cols.length * colW(across, step)).toFixed(0)} 1 0"><figcaption>${x12(kind)}<b>${kind === 'procedure' ? 'Procedures' : 'Clerkships'}</b><span>${min ? `minimum ${min}` : sum}${each > 1 ? `, one stitch is ${each} cases` : ''}</span></figcaption><div class="year" style="--cols:${cols.length};--w:${w.toFixed(1)}px">${bars.replace(/<button /g, () => { const c = cols[k++]; return `<button data-from="${c.from}" data-to="${c.to}" data-kind="${kind}" data-label="${esc(c.full)}" `; })}</div></figure>`;
   };
   return `<div class="calhead"><div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>
-    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div></div><div class="heats ${stack ? 'stack' : ''}">${sets.map(chart).join('')}</div>`;
+    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div></div><div class="heats ${stack ? 'piled' : ''}">${sets.map(chart).join('')}</div>`;
 }
 // The three goals nearest to done, from the ones this person has to reach.
 const closest = (list, n) => [...list].sort((a, b) => (a.done >= a.n) - (b.done >= b.n) || !!b.here - !!a.here || !!b.week - !!a.week || b.done / b.n - a.done / a.n).slice(0, n);
@@ -442,7 +442,7 @@ function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Key
 
 /* ---------- what the pointer and the keys do ---------- */
 const DO = {
-  find() { openFinder(); }, keys() { openKeys(); }, shut() { $('keys').close(); }, file() { $('restore').click(); },
+  keys() { openKeys(); }, shut() { $('keys').close(); }, file() { $('restore').click(); },
   noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
   closeleaf() { leafOpen = false; document.querySelector('.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
   tksign() { signFor(cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id)); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { deleteTicked(); }, tknone() { ticked.clear(); drawTicks(); },

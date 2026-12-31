@@ -43,7 +43,7 @@ html.desk:has(.ob){scrollbar-gutter:auto}html.desk{background:var(--teal);scroll
 .desk #who{flex:1;gap:14px;min-width:0}
 .desk .patch,.desk .logging .patch{border:1.5px dashed var(--amber);box-shadow:none;background:none;min-height:46px;padding:4px 14px;max-width:230px;font-weight:650}.desk .patch:hover{background:#ffffff14}.desk .patch b{font-size:14.5px}
 .findbox{flex:0 1 340px;display:flex;align-items:center;gap:10px;height:42px;min-height:0!important;padding:0 2px!important;border:0!important;border-bottom:1.5px solid #ffffff66!important;border-radius:0!important;background:none;color:var(--pale);font-weight:450!important;font-size:15.5px;text-align:left}
-.findbox>svg{width:19px;height:19px;flex:none;color:var(--pale);stroke-width:1.9}.findbox span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}button.findbox:hover{border-color:var(--amber)!important;color:#fff}
+.findbox>svg{width:19px;height:19px;flex:none;color:var(--pale);stroke-width:1.9}
 .desk #search{border:0;color:#fff;min-height:40px;padding:0;font-size:15.5px;outline:0}.desk #search::placeholder{color:var(--pale)}.findbox:focus-within{border-color:var(--amber)!important;box-shadow:inset 0 -1.5px var(--amber)}
 #search::-webkit-search-cancel-button{filter:invert(1)}
 kbd{font:600 12px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px;border:1px solid currentColor;border-radius:4px;text-align:center;opacity:.65;flex:none}
@@ -55,7 +55,7 @@ kbd{font:600 12px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px
 .desk .pace{font-size:16px;color:var(--pale);margin:4px 0 0}
 .desk .by{margin:0;gap:4px;flex:none}.desk .by button{min-height:38px;padding:0 10px;font-size:15.5px;border-radius:4px}.desk .by button:hover{color:#fff;background:#ffffff14}
 .heats{display:flex;gap:60px;align-items:stretch}.heat{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:space-between}.heat figcaption{display:flex;align-items:baseline;gap:8px;margin-bottom:14px;color:var(--pale);font-size:15px}.heat figcaption b{color:#fff;font-weight:650;font-size:16px}.heat .x{width:13px;height:13px;align-self:center}.heat .x path{stroke-width:2.4}
-.heats.stack{flex-direction:column;align-items:stretch;gap:30px}.heats.stack .heat{flex:none!important}
+.heats.piled{flex-direction:column;align-items:stretch;gap:30px}.heats.piled .heat{flex:none!important}
 .desk .heat .year{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:0;max-width:none;align-items:end}
 .desk .heat .year button{padding:0 0 6px;font-size:14px;border-radius:4px;color:var(--pale)}.heat .year svg{width:var(--w)!important;max-width:100%;margin:0 auto 10px!important;overflow:visible}.desk .heat .year b{font-size:15.5px;font-weight:700}
 .desk .heat .year button:hover{background:linear-gradient(#0000,#ffffff14)}.desk .heat text{font-size:11.5px}.heat .year b.met{color:var(--gold)}
