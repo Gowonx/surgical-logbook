@@ -759,6 +759,7 @@ addEventListener('resize', drawBar);
   // A new version opens by itself if nothing has been touched yet. Otherwise it asks, so that nothing being typed or signed is lost.
   let touched = false; ['pointerdown', 'keydown'].forEach((t) => addEventListener(t, () => { touched = true; }, { capture: true, once: true }));
   if (!inClaude && navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => (touched || $('switch').open ? toast('A new version is ready', 'Update', () => location.reload()) : location.reload()), { once: true });
+  if (!inClaude) navigator.serviceWorker?.addEventListener('controllerchange', () => fetch(`tissue/${tissueOf(me)}.png`).catch(() => {})); // keeps the print for offline use from the first visit
   if (!inClaude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((reg) => {
     // A window left open for days looks for a new version when it is used again.
     let looked = Date.now();

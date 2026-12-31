@@ -1,11 +1,13 @@
 // Keeps the app working offline. Raise VERSION with every release.
 const VERSION = 'logbook-32';
 const FILES = ['./', 'index.html', 'style.css', 'desk.css', 'desk.js', 'cloth.svg', 'config.js', 'lists.js', 'specialties.js', 'store.js', 'accounts.js', 'details.js', 'progress.js', 'badges.js', 'recap.js', 'notices.js', 'profile.js', 'report.js', 'sign.js', 'goals.js', 'target.js', 'volumes.js', 'institution.js', 'onboard.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  ...['brain', 'bone', 'gut', 'skin', 'eye', 'ear', 'vessels', 'heart', 'lung', 'kidney', 'womb', 'blood', 'cells'].map((t) => `tissue/${t}.png`),
+  'tissue/cells.png',
   'vendor/qrcode.min.js', 'vendor/jsqr.min.js', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/figtree-latin-wght-normal.woff2'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('logbook-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
+  // A specialty's print is kept when it is first shown, so that nobody downloads the other 43.
+  const keep = (r) => { if (r.ok && e.request.url.includes('/tissue/')) { const copy = r.clone(); e.waitUntil(caches.open(VERSION).then((c) => c.put(e.request, copy))); } return r; };
+  e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request).then(keep)));
 });

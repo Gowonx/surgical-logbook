@@ -34,7 +34,7 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 
 /* Year on cloth */
 .cloth{background:var(--teal);color:#fff;margin:-24px 0 24px;padding:10px 0 24px;position:relative}
-/* On a phone the teal carries a quiet print of the tissue of the person's specialty and melts into the page, --out px of it below its own box.
+/* On a phone the teal carries a quiet print for the person's specialty and melts into the page, --out px of it below its own box.
    --tissue is set in app.js. Its file is the left half: the right half is its mirror image. main and .ph keep the teal under what follows it. */
 main{isolation:isolate}header,.cloth,.ph .top{isolation:isolate;--out:30px;--melt:52px;background:none;border-image:linear-gradient(var(--teal) calc(100% - var(--melt)),color-mix(in srgb,var(--teal) 95.7%,#0000) calc(100% - var(--melt)*0.875),color-mix(in srgb,var(--teal) 84.4%,#0000) calc(100% - var(--melt)*0.75),color-mix(in srgb,var(--teal) 68.4%,#0000) calc(100% - var(--melt)*0.625),color-mix(in srgb,var(--teal) 50%,#0000) calc(100% - var(--melt)*0.5),color-mix(in srgb,var(--teal) 31.6%,#0000) calc(100% - var(--melt)*0.375),color-mix(in srgb,var(--teal) 15.6%,#0000) calc(100% - var(--melt)*0.25),color-mix(in srgb,var(--teal) 4.3%,#0000) calc(100% - var(--melt)*0.125),#0000) fill 0/0/0 0 var(--out)}
 .cloth{border-image-outset:0 100vmax var(--out);--edge:calc(50% - 50vw)}.cloth,.ph .top{z-index:-1}

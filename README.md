@@ -14,7 +14,7 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `server/`: the database and the account function (Supabase). `server/build-test.sh` makes the test copy in `test/`
 - `store.js`: on-device storage (IndexedDB)
 - `cloth.svg`: the kanga-inspired cloth pattern. The only border is one thread along the menu, with a stitch at the open page (`placeStitch` in `app.js`). Cases are drawn as cross-stitches (`yearCloth` and `seam` in `app.js`)
-- `tissue/`: on a phone, the teal carries a quiet print of the tissue of the person's specialty (`tissueOf` in `specialties.js`) and melts into the page. Each file is the left half, in white; `style.css` mirrors it
+- `tissue/`: on a phone, the teal carries a quiet print for the person's specialty and melts into the page. One file for each specialty, named by its key in `specialties.js` (`tissueOf`), and `cells.png` for everyone else. Each is the left half, in white; `style.css` mirrors it. `sw.js` keeps only the prints that were shown
 - `sw.js`: offline copy. Raise `VERSION` with every release, or phones keep the old one.
 - `vendor/`: jsPDF 4.2.1 and jsPDF-AutoTable 5.0.9 (MIT), Figtree (SIL OFL)
 
