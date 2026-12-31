@@ -305,10 +305,9 @@ html:has(body.ob){background:var(--teal)}
 .looks{margin-bottom:10px}.angle-row{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:18px;align-items:center;width:100%;border:0;border-radius:0;background:none;text-align:left;padding:12px 0;font-weight:450;line-height:1.35}
 .angle-row .mute{display:block;font-size:14px}.angle-row .says{display:block;font-size:17px;margin:1px 0}.angle-row .says b{font-weight:750}
 .mini{overflow:visible}.mini .op{stroke:var(--op);stroke-width:2.2}.mini .t{stroke:var(--act);stroke-width:2}.mini .rule{stroke:var(--line);stroke-width:1}.mini .m{stroke:var(--hole);stroke-width:1.3;stroke-dasharray:3 4;stroke-linecap:butt}.mini circle{fill:none;stroke:var(--hole);stroke-width:1.3}
-#case .ops{margin:-26px 0 46px;border:0}#case .ops summary{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:46px;cursor:pointer;list-style:none}.ops summary::-webkit-details-marker{display:none}#case .ops summary span{min-width:0}
 #case .det{align-items:start}#case .det .lab{padding-top:12px}#case .det .tip{margin:-4px 0 6px;padding-left:14px}
 .mins{display:flex;align-items:center;gap:10px;padding-left:10px;min-height:46px}.mins b{min-width:88px;text-align:center;font-weight:600;font-size:15px}.mins button{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--act);font-size:24px;line-height:1}
-#case .det .lab{padding-right:0}#case .det:last-child .lab{font-size:13px;letter-spacing:-.01em}#case .r .mins.val{padding:0 0 0 4px}#case .mins b{color:var(--ink)}.facts.below{margin-top:12px}
+#case .det .lab{padding-right:0}#ops .det:last-child .lab{font-size:13px;letter-spacing:-.01em}#case .r .mins.val{padding:0 0 0 4px}#case .mins b{color:var(--ink)}.facts.below{margin-top:12px}
 
 /* Badges */
 .sewnbadge{display:block;height:auto;overflow:visible;stroke-linejoin:round}.unsewn{opacity:.38;filter:grayscale(.75)}

@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 29; // the number in sw.js, shown at the foot of Account
+const APP_VERSION = 30; // the number in sw.js, shown at the foot of Account
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -149,7 +149,7 @@ function withDetails(list) {
     if (a) c.approach = a[1][Math.floor(r() ** 2 * a[1].length)];
     if (big && c.role > 1) c.parts = c.role === 2 ? (r() < .5 ? ['Closing'] : ['Opening', 'Closing']) : c.role === 3 && r() < .5 ? ['Opening', 'Main step'] : [...PARTS];
     c.mins = Math.max(5, five((usual[c.proc] || (big ? 150 : 25)) * (1 + .75 * Math.exp(-i / 10)) * (.82 + r() * .4)));
-    if (big) c.loss = LOSS[Math.floor(r() ** 2.2 * 4)];
+    c.loss = big ? LOSS[Math.floor(r() ** 2.2 * 4)] : LOSS[0];
     c.comp = z < .02 ? 'Major' : z < .09 ? 'Minor' : 'None';
   });
   return list;
