@@ -305,11 +305,13 @@ function keepBadges() {
 
 /* ---------- the milestones ---------- */
 const PARTDONE = { seen: ['observed', (c) => c.role === 1], helped: ['assisted', (c) => c.role === 2], did: ['performed', (c) => c.role >= 3] };
+// The steps on the way to a number of cases.
+const stepsTo = (n) => [...[5, 10, 25, 50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000].filter((x) => x < n && (n < 100 || x > 5) && !(n < 60 && x === 25)), ...(n < 60 ? [20, 30].filter((x) => x < n) : []), n].sort((a, b) => a - b);
 // A line of badges: { key, set, name, unit, shape, motif, ground, steps, list, before }. "list" holds the cases that count, oldest first.
 function tracks() {
   const small = ['student', 'intern'].includes(me.level), ops = orderly(opsNow()), out = [], add = (t) => { t.before = t.before || 0; t.total = t.before + t.list.length; t.steps = [...new Set([...t.steps, ...(kept.steps[t.key] || []).filter((n) => n <= t.total)])].sort((a, b) => a - b); if (t.total) out.push(t); };
-  const c = course(), up = (n) => [...[5, 10, 25, 50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000].filter((x) => x < n && (n < 100 || x > 5) && !(n < 60 && x === 25)), ...(n < 60 ? [20, 30].filter((x) => x < n) : []), n];
-  if (c) add({ key: 'course', set: 'Cases', name: c.unit === 'month' ? (target.scope === 'neuro' ? 'Neurosurgery cases' : 'Cases assisted or performed') : `${department().name} rotation`, unit: 'logged', shape: 'diamond', ground: 'helped', steps: up(c.n).concat(kept.past.filter((p) => sameCourse(p, c)).flatMap((p) => Object.keys(p.dates).map(Number)).filter((n) => n <= c.before + c.list.length)), end: c.n, list: orderly(c.list), before: c.before });
+  const c = course();
+  if (c) add({ key: 'course', set: 'Cases', name: c.unit === 'month' ? (target.scope === 'neuro' ? 'Neurosurgery cases' : 'Cases assisted or performed') : `${department().name} rotation`, unit: 'logged', shape: 'diamond', ground: 'helped', steps: stepsTo(c.n).concat(kept.past.filter((p) => sameCourse(p, c)).flatMap((p) => Object.keys(p.dates).map(Number)).filter((n) => n <= c.before + c.list.length)), end: c.n, list: orderly(c.list), before: c.before });
   kept.past.forEach((p, i) => { if (!sameCourse(p, c)) add({ key: `past${i}`, set: 'Cases', name: p.name, unit: 'logged', shape: 'diamond', ground: 'helped', steps: Object.keys(p.dates).map(Number), end: p.end, list: [], before: p.total, dates: p.dates }); });
   if (!c || kept.steps.all) add({ key: 'all', set: 'Cases', name: 'All cases', unit: 'logged', shape: 'diamond', ground: 'helped', steps: c ? [] : [10, 25, 50, 100, 250, 500, 1000, 2000], list: orderly(cases) });
   add({ key: 'clerked', set: 'Cases', name: 'Clerkships', unit: 'logged', motif: 'steth', ground: 'seen', steps: small ? [5, 10, 15, 25, 50, 100] : [10, 25, 50, 100, 250], list: orderly(cases.filter((k) => k.kind === 'clerked')) });
@@ -366,7 +368,7 @@ const badgeEntry = () => { const ts = tracks(), all = earned(ts), seen = new Set
 function badgeRow() {
   if (!cases.length) return '';
   const ts = tracks(), b = earned(ts)[0], t = ahead(ts)[0], n = t && nextIn(t);
-  return `<button class="angle-row badge-row" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span class="mute">${b ? 'Newest badge' : 'First badge'}</span><span class="says"><b>${esc((b?.t || t).name)}</b></span><span class="mute">${b ? words(b.t, b.n) : `${n - t.total} to go`}</span>${b && t ? `<span class="mute">${n - t.total} more to your ${n} badge</span>` : ''}</span></button>`;
+  return `<button class="angle-row badge-row" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span class="mute">${b ? 'Newest badge' : 'First badge'}</span><span class="says"><b>${esc((b?.t || t).name)}</b></span><span class="mute">${b ? words(b.t, b.n) : `${n - t.total} to go`}</span></span></button>`;
 }
 
 /* ---------- the picture ---------- */

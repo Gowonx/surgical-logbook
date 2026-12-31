@@ -311,7 +311,7 @@ html:has(body.ob){background:var(--teal)}
 
 /* Badges */
 .sewnbadge{display:block;height:auto;overflow:visible;stroke-linejoin:round}.unsewn{opacity:.38;filter:grayscale(.75)}
-.weave .stop{fill:none;stroke:#fff9;stroke-width:1.1}.weave .stop.on{fill:#fff;stroke:#fff}
+
 .badge-row{grid-template-columns:64px minmax(0,1fr);margin:-6px 0 6px}.badge-row .sewnbadge{width:64px}
 .shelf{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px;width:100%;border:0;border-radius:0;background:none;padding:4px 0 26px;text-align:left}.shelf .line{margin:0}.shelf .line span{color:var(--act)}.three{display:flex;gap:6px}.three .sewnbadge{width:52px}
 .lead{padding-top:2px}.newest{display:grid;grid-template-columns:116px minmax(0,1fr);align-items:center;gap:20px;width:100%;border:0;border-radius:0;background:none;color:#fff;padding:0 0 8px;text-align:left;font-weight:450}.newest .sewnbadge{width:116px}.newest b{display:block;font-size:20px;line-height:1.25;font-weight:700}.newest .pace{display:block;margin:2px 0}
@@ -341,3 +341,9 @@ html:has(body.ob){background:var(--teal)}
 .inline{display:inline;border:0;padding:0;min-height:0;background:none;color:var(--act);font-weight:650;text-decoration:underline;text-underline-offset:3px}
 .export .sum{margin:14px 0 14px}.export #dates .card{margin:6px 0 14px}.aim .own,.goals .own{margin-top:6px}.back+.head{margin-top:4px}
 @media(max-width:359px){.tagged .three .sewnbadge{width:42px}.tagged .shelf{gap:12px}#who{gap:2px}}
+/* The picture being sewn on the Progress overview, and the picture of each badge */
+.sewing{display:grid;grid-template-columns:minmax(0,auto) minmax(104px,1fr);gap:22px;align-items:center;min-height:182px;max-width:460px}.sewing p{margin:0;line-height:1.35}.sewing p b{display:block;font-size:17px;font-weight:700}.sewing p span{display:block;font-size:15px;color:#cfe5e5;margin-top:2px}
+.sewpic{display:block;max-width:100%;height:auto;overflow:visible}.sewpic path{fill:none;stroke-width:.2;stroke-linecap:round}.sewpic .ta{stroke:var(--amber)}.sewpic .to{stroke:#fff}.sewpic .th{stroke:#5fb0b5}.vis.cloth .sewpic circle{fill:#8fcdd0;stroke:none;opacity:.75}
+.sewpic.mini path{stroke-width:.34}.sewpic.mini .hole{stroke:#5fb0b5;opacity:.42}
+.pics{display:flex;justify-content:space-between;gap:2px;max-width:460px;margin:16px 0 6px;overflow-x:auto;scrollbar-width:none}.pics::-webkit-scrollbar{display:none}.pics button{flex:1 0 34px;min-height:62px;padding:4px 0;border:0;border-radius:0;background:none;color:#cfe5e5;font-size:14px;font-weight:450;line-height:1.2}.pics i{display:grid;place-items:center;height:34px;margin-bottom:4px}.pics [aria-pressed=true]{color:#ffd27d;font-weight:750}
+.pics button:focus-visible{outline:2px solid #fff;outline-offset:-2px}

@@ -172,22 +172,20 @@ const PIC = {
   patients() { const n = AGES.map((a) => cases.filter((c) => c.age === a).length), top = Math.max(1, ...n); return mini(n.map((v, i) => { const x = 8 + i * 12, q = v ? Math.max(1, Math.round(v / top * 3)) : 0; return q ? [...Array(q)].map((_, j) => cross(x, 30 - j * 11, 'op', 3.8)).join('') : `<circle cx="${x}" cy="30" r="1.8"/>`; }).join('')); },
 };
 
-function smallCloth() {
-  const c = course(), done = (c?.before || 0) + (c ? c.list.length : cases.length), n = c ? Math.max(c.n, done) : Math.max(100, Math.ceil(done / 100) * 100), across = n > 200 ? 40 : n > 60 ? 25 : 15, rows = Math.ceil(n / across), S = 358 / across, tile = across === 40 ? 10 : 5, mid = (tile - 1) / 2, R = Math.floor(tile / 2);
-  const shade = (i, j) => { const d = Math.floor(Math.abs(i % tile - mid) + Math.abs((rows - 1 - j) % tile - mid)); return d === R || d === R - 1 ? 'w' : d < R ? 'a' : 'd'; };
-  const line = tracks()[0], stops = new Set(line?.shape === 'diamond' ? line.steps : []), gem = (x, y, on) => `<path class="stop ${on ? 'on' : ''}" d="M${x} ${(y - S * .5).toFixed(1)}l${(S * .5).toFixed(1)} ${(S * .5).toFixed(1)}l${(-S * .5).toFixed(1)} ${(S * .5).toFixed(1)}l${(-S * .5).toFixed(1)} ${(-S * .5).toFixed(1)}z"/>`; // milestones that have a badge
-  const svg = `<svg class="weave small" viewBox="0 0 358 ${(rows * S).toFixed(1)}" style="--w:${(S * .16).toFixed(2)}" aria-hidden="true">${[...Array(n)].map((_, k) => { const i = k % across, j = rows - 1 - Math.floor(k / across), x = +((i + .5) * S).toFixed(1), y = +((j + .5) * S).toFixed(1); return stops.has(k + 1) ? gem(x, y, k < done) : k < done ? cross(x, y, shade(i, j), +(S * .32).toFixed(1)) : `<circle cx="${x}" cy="${y}" r="${Math.min(1.3, S * .11).toFixed(1)}"/>`; }).join('')}</svg>`;
-  return { svg, sum: c ? `<b>${done}</b> of ${c.n} cases ${c.unit === 'month' ? 'for your exam' : 'this rotation'}` : `<b>${done}</b> ${done === 1 ? 'case' : 'cases'} so far` };
+function madeSoFar() {
+  const c = course(), done = (c?.before || 0) + (c ? c.list.length : cases.length);
+  return c ? `<b>${done}</b> of ${c.n} cases ${c.unit === 'month' ? 'for your exam' : 'this rotation'}` : `<b>${done}</b> ${done === 1 ? 'case' : 'cases'} so far`;
 }
 
 /* ---------- the screen ---------- */
 const strip = () => `<div class="angles" id="angles" role="group" aria-label="Look at your progress by">${[['', 'Overview'], ...Object.entries(ANGLES).map(([k, a]) => [k, a[0]])].map(([k, t]) => `<button data-angle="${k}" aria-pressed="${k === angle}">${t}</button>`).join('')}</div>`;
 function overview() {
-  const c = smallCloth(), rows = Object.entries(ANGLES).map(([k, [name, view]]) => { const p = parts(view()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.textContent || ''; return `<button class="angle-row" data-angle="${k}"><span><span class="mute">${k === 'month' ? FULL[new Date().getMonth()] : name}</span><span class="says">${sum}</span>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${PIC[k]()}</button>`; }).join('');
-  return `<section class="cloth vis">${strip()}<p class="sum">${c.sum}</p>${c.svg}<p class="each">One stitch is one case.${cases.length ? ' Each diamond is a badge.' : ''}</p></section>${cases.length ? badgeRow() : firstCase}<div class="looks">${rows}</div>`;
+  const rows = Object.entries(ANGLES).map(([k, [name, view]]) => { const p = parts(view()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.textContent || ''; return `<button class="angle-row" data-angle="${k}"><span><span class="mute">${k === 'month' ? FULL[new Date().getMonth()] : name}</span><span class="says">${sum}</span>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${PIC[k]()}</button>`; }).join('');
+  return `<section class="cloth vis">${strip()}<p class="sum">${madeSoFar()}</p>${pictureNow()}</section>${cases.length ? badgeRow() : firstCase}<div class="looks">${rows}</div>`;
 }
 function progressView() {
   if (!angle) { monthBack = 0; single = false; return overview(); }
+  sewAt = null;
   return ANGLES[angle][1]().replace(/<section class="cloth vis"[^>]*>/, (m) => m + strip());
 }
 // After drawing: the chosen angle's name is in sight, and a long row of cases starts at the latest one.
