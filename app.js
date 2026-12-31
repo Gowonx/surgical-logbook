@@ -322,6 +322,7 @@ function show(focus = true) {
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
   const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'reports', 'account', 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge'].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
+  if (!first) keepBadges();
   if (v === 'log' && !form) form = blank();
   if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#progress'); return show(focus); }
   if (v !== 'volumes') volForm = null; else if (!volForm) { history.replaceState(null, '', '#progress'); return show(focus); }
@@ -562,7 +563,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, cases };
+    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -587,7 +588,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -597,7 +598,7 @@ async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.test && !tester) throw new Error('Not a backup of a real logbook');
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes) };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges) };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
@@ -608,6 +609,7 @@ async function addBackup(d) {
   if (more.length) { goals = goals.concat(more).slice(0, 30); await Store.set('goals', goals); }
   if (d.target && (!target || target.auto)) { target = d.target; await Store.set('target', target); }
   if (Object.keys(d.volumes).some((k) => !Object.hasOwn(volumes, k))) { volumes = { ...d.volumes, ...volumes }; await Store.set('volumes', volumes); }
+  kept = mergeKept(kept, d.badges); await Store.set('badges', kept);
   if (!me && d.profile) {
     me = d.profile;
     if (Array.isArray(d.posts) && !posts.length) { posts = d.posts.slice(0, 50).map((p) => ({ ...tidyPost(p), end: tidyPost({ start: p.end }).start })); await Store.set('posts', posts); }
@@ -732,9 +734,9 @@ addEventListener('resize', drawBar);
   try {
     await Store.open();
     if (tester) await fillTester();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
-    posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last'].includes(calendar) ? calendar : ''; target = cleanTarget(target); volumes = cleanVolumes(volumes);
+    posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last'].includes(calendar) ? calendar : ''; target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
     cases = cases.map(renamed); form = renamed(form);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me ? tidyPost(me) : null; posts = posts.map((p) => ({ ...tidyPost(p), end: p.end })); form = form || null;

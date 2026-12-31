@@ -267,14 +267,51 @@ function patch(b) {
 }
 const patchSvg = (b, cls = '') => { const p = patch(b); return `<svg class="sewnbadge ${cls}" viewBox="-8 -8 ${p.w + 16} ${p.h + 16}" aria-hidden="true"><path d="${p.outline}" fill="${p.cloth}" stroke="${p.cloth}" stroke-width="6"/>${p.threads.map(([c, d]) => `<path d="${d}" stroke="${c}" stroke-width="3.1"/>`).join('')}</svg>`; };
 
+/* ---------- what stays earned ---------- */
+// Badges follow the cases, but the milestones follow the person's target, rotation and cadre. So each step reached is
+// written down: { steps: { line: [numbers] }, past: [{ kind, from, by, name, end, total, dates: { number: date } }] }.
+// A step still needs its cases, so deleting them takes the badge away. "past" also holds the present target or rotation.
+let kept = { steps: {}, past: [] };
+function cleanKept(k) {
+  const whole = (v) => Number.isInteger(+v) && +v > 0 && +v <= 5000, out = { steps: {}, past: [] };
+  if (!k || typeof k !== 'object') return out;
+  Object.entries(k.steps && typeof k.steps === 'object' ? k.steps : {}).slice(0, 3000).forEach(([key, l]) => { if (key !== '__proto__' && Array.isArray(l)) out.steps[key.slice(0, 400)] = [...new Set(l.filter(whole).map(Number))].slice(0, 40); });
+  (Array.isArray(k.past) ? k.past : []).slice(0, 60).forEach((p) => {
+    if (!p || !isDate(p.from) || !isDate(p.by) || !whole(p.total) || !p.dates || typeof p.dates !== 'object') return;
+    const dates = Object.fromEntries(Object.entries(p.dates).filter(([n, d]) => whole(n) && +n <= +p.total && (d === '' || isDate(d))));
+    if (Object.keys(dates).length) out.past.push({ kind: String(p.kind).slice(0, 80), from: p.from, by: p.by, name: String(p.name).slice(0, 120), end: whole(p.end) ? +p.end : 0, total: +p.total, dates });
+  });
+  return out;
+}
+const courseKind = (c) => (c.unit === 'month' ? `exam ${target.scope}` : `rotation ${department().firms.join()}`);
+// The same target or rotation with its dates corrected, not another one.
+const sameCourse = (p, c) => !!c && p.kind === courseKind(c) && p.from <= c.by && c.from <= p.by;
+function mergeKept(a, b) {
+  const steps = { ...a.steps };
+  Object.entries(b.steps).forEach(([k, l]) => { steps[k] = [...new Set([...(steps[k] || []), ...l])]; });
+  return { steps, past: a.past.concat(b.past.filter((p) => !a.past.some((q) => q.kind === p.kind && q.from <= p.by && p.from <= q.by))) };
+}
+function keepBadges() {
+  if (!me) return;
+  const c = course(), next = { steps: { ...kept.steps }, past: kept.past.filter((p) => !sameCourse(p, c)) };
+  tracks().forEach((t) => {
+    const won = wonIn(t); if (!won.length || t.dates) return;
+    if (t.key === 'course') next.past.push({ kind: courseKind(c), from: c.from, by: c.by, name: t.name, end: t.end, total: t.total, dates: Object.fromEntries(won.map((n) => [n, caseOf(t, n)?.date || ''])) });
+    else next.steps[t.key] = [...new Set([...(next.steps[t.key] || []), ...won])].sort((a, b) => a - b);
+  });
+  if (JSON.stringify(next) === JSON.stringify(kept)) return;
+  kept = next; Store.set('badges', kept).catch((e) => console.error(e));
+}
+
 /* ---------- the milestones ---------- */
 const PARTDONE = { seen: ['observed', (c) => c.role === 1], helped: ['assisted', (c) => c.role === 2], did: ['performed', (c) => c.role >= 3] };
 // A line of badges: { key, set, name, unit, shape, motif, ground, steps, list, before }. "list" holds the cases that count, oldest first.
 function tracks() {
-  const small = ['student', 'intern'].includes(me.level), ops = orderly(opsNow()), out = [], add = (t) => { t.before = t.before || 0; t.total = t.before + t.list.length; t.steps = [...new Set(t.steps)].sort((a, b) => a - b); if (t.total) out.push(t); };
+  const small = ['student', 'intern'].includes(me.level), ops = orderly(opsNow()), out = [], add = (t) => { t.before = t.before || 0; t.total = t.before + t.list.length; t.steps = [...new Set([...t.steps, ...(kept.steps[t.key] || []).filter((n) => n <= t.total)])].sort((a, b) => a - b); if (t.total) out.push(t); };
   const c = course(), up = (n) => [...[5, 10, 25, 50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000].filter((x) => x < n && (n < 100 || x > 5) && !(n < 60 && x === 25)), ...(n < 60 ? [20, 30].filter((x) => x < n) : []), n];
-  if (c) add({ key: 'course', set: 'Cases', name: c.unit === 'month' ? (target.scope === 'neuro' ? 'Neurosurgery cases' : 'Cases assisted or performed') : 'Rotation cases', unit: 'logged', shape: 'diamond', ground: 'helped', steps: up(c.n), end: c.n, list: orderly(c.list), before: c.before });
-  else add({ key: 'all', set: 'Cases', name: 'All cases', unit: 'logged', shape: 'diamond', ground: 'helped', steps: [10, 25, 50, 100, 250, 500, 1000, 2000], list: orderly(cases) });
+  if (c) add({ key: 'course', set: 'Cases', name: c.unit === 'month' ? (target.scope === 'neuro' ? 'Neurosurgery cases' : 'Cases assisted or performed') : `${department().name} rotation`, unit: 'logged', shape: 'diamond', ground: 'helped', steps: up(c.n).concat(kept.past.filter((p) => sameCourse(p, c)).flatMap((p) => Object.keys(p.dates).map(Number)).filter((n) => n <= c.before + c.list.length)), end: c.n, list: orderly(c.list), before: c.before });
+  kept.past.forEach((p, i) => { if (!sameCourse(p, c)) add({ key: `past${i}`, set: 'Cases', name: p.name, unit: 'logged', shape: 'diamond', ground: 'helped', steps: Object.keys(p.dates).map(Number), end: p.end, list: [], before: p.total, dates: p.dates }); });
+  if (!c || kept.steps.all) add({ key: 'all', set: 'Cases', name: 'All cases', unit: 'logged', shape: 'diamond', ground: 'helped', steps: c ? [] : [10, 25, 50, 100, 250, 500, 1000, 2000], list: orderly(cases) });
   add({ key: 'clerked', set: 'Cases', name: 'Clerkships', unit: 'logged', motif: 'steth', ground: 'seen', steps: small ? [5, 10, 15, 25, 50, 100] : [10, 25, 50, 100, 250], list: orderly(cases.filter((k) => k.kind === 'clerked')) });
   Object.entries(PARTDONE).forEach(([g, [w, f]]) => add({ key: `part-${g}`, set: 'Cases', name: 'All procedures', unit: w, motif: { seen: 'eye', helped: 'hand', did: 'needle' }[g], ground: g, steps: small ? [5, 10, 25, 50, 100, 250] : [10, 25, 50, 100, 250, 500], list: ops.filter(f) }));
   const kinds = new Set(), firsts = ops.filter((k) => !kinds.has(k.proc) && kinds.add(k.proc));
@@ -292,7 +329,7 @@ const levelOf = (t, n) => Math.min(3, t.steps.indexOf(n) + 1);
 const face = (t, n) => ({ n, level: levelOf(t, n), shape: t.shape, motif: t.motif, ground: t.shape === 'diamond' && n === t.end ? 'did' : t.ground });
 const wonIn = (t) => t.steps.filter((n) => n <= t.total);
 const nextIn = (t) => t.steps.find((n) => n > t.total);
-const caseOf = (t, n) => t.list[n - 1 - t.before];
+const caseOf = (t, n) => (t.dates ? t.dates[n] && { date: t.dates[n], made: 0 } : t.list[n - 1 - t.before]);
 const words = (t, n) => (n === t.end ? `All ${n}` : n === t.steps[0] ? `First ${n}` : `${n}`) + (t.unit ? ` ${t.unit}` : '');
 const earned = (ts = tracks()) => ts.flatMap((t) => wonIn(t).map((n) => ({ t, n, id: `${t.key}#${n}`, c: caseOf(t, n) }))).sort((a, b) => (b.c?.date || '').localeCompare(a.c?.date || '') || (b.c?.made || 0) - (a.c?.made || 0) || b.n - a.n);
 function ahead(ts) {
