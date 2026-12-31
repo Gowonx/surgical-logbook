@@ -8,11 +8,12 @@ cat > "$O/config.js" <<'JS'
 // Test server. Made-up cases only. This key is meant to be public; the server decides what each person may do.
 window.SERVER = { url: 'https://sqcxrcohxfzdtfalfwdd.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNxY3hyY29oeGZ6ZHRmYWxmd2RkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzODI1MDgsImV4cCI6MjExMzk1ODUwOH0.ruiB9XOsDUP4J04uX3C4MpDcGfP0FSviuKfE9YxFpvw' };
 JS
-sed -i "s/indexedDB.open('surgical-logbook'/indexedDB.open('surgical-logbook-test'/" "$O/store.js"
+sed -i "s/name: 'surgical-logbook'/name: 'surgical-logbook-test'/" "$O/store.js"
+sed -i "s/HELD = 'logbook-accounts'/HELD = 'testlog-accounts'/" "$O/accounts.js"
 sed -i "s/logbook-/testlog-/g" "$O/sw.js"
 sed -i "s/'logbook-theme'/'testlog-theme'/g" "$O/app.js" "$O/index.html"
 sed -i "s/<title>STITCH/<title>STITCH TEST/; s/<header><div>/<header><div><span>TEST COPY, made-up cases only<\/span>/; s/<meta name=\"viewport\"/<meta name=\"robots\" content=\"noindex\">\n&/" "$O/index.html"
 sed -i 's/"name": *"[^"]*"/"name": "STITCH TEST"/; s/"short_name": *"[^"]*"/"short_name": "STITCH TEST"/' "$O/manifest.webmanifest"
 sed -i "s/^const TESTING = ''/const TESTING = 'Test copy. Use made-up cases only.'/" "$O/onboard.js"
 sed -i "s/T('Medical logbook')/T('TEST medical logbook')/; s/say('Medical logbook', 24/say('TEST medical logbook, not a real record', 24/" "$O/report.js"
-grep -q "surgical-logbook-test" "$O/store.js" && grep -q "testlog-" "$O/sw.js" && ! grep -q "'logbook-" "$O/sw.js" && grep -q "Test copy" "$O/onboard.js" && grep -q "TEST medical logbook" "$O/report.js" && grep -q "STITCH TEST" "$O/index.html" && grep -q "<span>TEST COPY" "$O/index.html"
+grep -q "surgical-logbook-test" "$O/store.js" && grep -q "testlog-accounts" "$O/accounts.js" && ! grep -q "'logbook-theme'" "$O"/*.js "$O/index.html" && grep -q "testlog-" "$O/sw.js" && ! grep -q "'logbook-" "$O/sw.js" && grep -q "Test copy" "$O/onboard.js" && grep -q "TEST medical logbook" "$O/report.js" && grep -q "STITCH TEST" "$O/index.html" && grep -q "<span>TEST COPY" "$O/index.html"

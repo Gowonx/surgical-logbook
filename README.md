@@ -10,7 +10,8 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `onboard.js`: the STITCH setup steps (one question to a screen) and the sign-in screens. The hospital and firm lists are in `lists.js`
 - `sign.js`: supervisor sign-off. Signatures are pen strokes kept inside each case, and go when the signed details change
 - `institution.js`: joining an institution, verified sign-off by QR code, the coordinator's page. Off unless `config.js` names a server
-- `server/`: the database and the account function (Supabase). `server/build-test.sh` makes the test copy in `test/`
+- `sync.js`: private accounts, and the same logbook on every device. The rules that keep cases safe are at the top of the file. Off unless `config.js` names a server
+- `server/`: the database (`schema.sql`, then `sync.sql`) and the account functions `join` and `signup` (Supabase). `server/build-test.sh` makes the test copy in `test/`
 - `store.js`: on-device storage (IndexedDB)
 - `cloth.svg`, `stitch.svg`: the kanga-inspired cloth pattern and stitched border. Cases are drawn as cross-stitches (`yearCloth` and `seam` in `app.js`)
 - `sw.js`: offline copy. Raise `VERSION` with every release, or phones keep the old one.

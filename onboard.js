@@ -14,10 +14,11 @@ const swap = (at) => { history.replaceState(null, '', `#${at}`); show(); return 
 // Returns the screen to draw, '' when the rest of the app should answer, or null after sending the person elsewhere.
 function onboarding(at) {
   // In the test copy, #again shows the first run again. Saved cases stay, and nothing changes until the setup is finished.
-  if (TESTING && at === 'again') { me = session = null; places = []; ob = {}; return swap('home'); }
+  if (TESTING && at === 'again') { syncPaused = true; me = session = null; places = []; ob = {}; return swap('home'); }
   if (at === 'restore') return me ? swap('profile') : backup ? 'found' : 'restore';
-  if (SRV && !session && ['hub', 'signin', 'forgot'].includes(at)) return at !== 'hub' ? at : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
-  if (at === 'signin' || at === 'forgot') return swap('hub');
+  if (SRV && ['mix', 'bring'].includes(at)) return session && (at === 'mix' ? mix : sync.on) ? at : swap('home');
+  if (SRV && !session && ['hub', 'signin', 'signup', 'forgot'].includes(at)) return at !== 'hub' ? at : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
+  if (['signin', 'signup', 'forgot'].includes(at)) return swap(places.length ? 'hub' : 'home');
   if (me) return at.startsWith('setup-') || at === 'start' ? swap('home') : '';
   if (at === 'start') {
     const p = places[0];
@@ -26,6 +27,7 @@ function onboarding(at) {
   }
   if (at === 'setup-install') return 'install';
   const s = at.startsWith('setup-') ? at.slice(6) : '';
+  if (!s && SRV && session && !places.length && at !== 'hub') return sync.on && !sync.last ? swap('bring') : 'welcome';
   if (!s) return session || (SRV && ['inbox', 'people', 'verify'].includes(at)) ? '' : 'welcome';
   if (!STEPS.includes(s) || STEPS.indexOf(s) > STEPS.indexOf(nextStep())) return swap(`setup-${nextStep()}`);
   if (s === 'year' && ob.level !== 'resident') return swap('setup-cadre');
@@ -98,7 +100,7 @@ const screens = {
     return `<section class="hello"><div class="brand">${LOGO}<h1>STITCH</h1><p>Medical logbook</p>${TESTING ? `<p class="testing">${TESTING}</p>` : ''}</div>
       <div class="acts"><button class="amber wide" data-ob="go" data-v="start">${begun ? 'Carry on setting up' : 'Start my logbook'}</button>
       ${SRV ? '<button class="wide" data-ob="go" data-v="hub">I have a code from my institution</button>' : ''}
-      <div class="pair">${SRV ? '<button class="link" data-ob="go" data-v="signin">Sign in</button>' : ''}<button class="link" data-ob="go" data-v="restore">Restore a backup</button></div></div></section>`;
+      <div class="pair">${SRV && !session ? '<button class="link" data-ob="go" data-v="signin">Sign in</button>' : ''}<button class="link" data-ob="go" data-v="restore">Restore a backup</button></div></div></section>`;
   },
   install() {
     const li = (pic, t) => `<li>${pic}<span>${t}</span></li>`, own = LOGO.replace('role="img" aria-label="STITCH"', 'aria-hidden="true"');
@@ -121,17 +123,17 @@ const screens = {
     return `<section class="step">${rail('ready')}<h1>One stitch left: your first case</h1><p class="mute">Tap any line on the cover to change it.</p>
       <div class="plate cover-plate"><p>This logbook belongs to</p>${line('name', 'Name', ob.name)}${line('cadre', 'Cadre', LEVELS[ob.level] + (ob.level === 'resident' ? `, year ${ob.year}` : ''))}${line('field', FIELDED.includes(ob.level) ? 'Specialty' : 'Firm', ob.rotation)}${line('hospital', 'Hospital', ob.hospital)}${line('since', 'Start date', ob.start ? `Since ${nice(ob.start)}` : 'No start date')}</div>
       <button class="amber wide" data-ob="open" data-v="log">Log my first case</button><button class="link wide" data-ob="open" data-v="home">Look around first</button>
-      <p class="mute small">Your cases are kept on this phone only${places.length ? ', except the ones you send for sign-off' : ''}. Save a backup file now and then, in case you lose it.</p></section>`;
+      <p class="mute small">${syncing() ? 'Your cases are kept on this device and in your account.' : `Your cases are kept on this phone only${places.length ? ', except the ones you send for sign-off' : ''}. Save a backup file now and then, in case you lose it.`}</p></section>`;
   },
   // Joining with a code
   code: () => signStep('Enter your code', 'Your program coordinator gives you a personal code of 10 letters and numbers.', `<form id="codeform" novalidate><div class="plate" data-f="jcode"><label for="jcode">Personal code</label><div class="cells">${cells(hub.code)}<input id="jcode" name="jcode" data-cells="1" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(hub.code)}"></div></div><button class="amber wide">Continue</button></form>
     <div class="pair"><button class="link" data-ob="to" data-v="signin">I have an account</button>${me ? '' : '<button class="link" data-ob="go" data-v="start">I have no code</button>'}</div>`),
   confirm() { const i = hub.info; return signStep('Is this you?', '', `<div class="plate cover-plate badge"><p>${esc(i.institution)}</p><b>${esc(i.name)}</b><span>${GRADES[i.grade]}${i.coordinator ? ', program coordinator' : ''}</span></div><button class="amber wide" data-ob="sure">Yes, that is me</button><button class="link wide" data-ob="uncode">No, try another code</button>`, 'uncode'); },
   account: () => signStep('Create your account', `For ${esc(hub.info.name)} at ${esc(hub.info.institution)}.`, `<form id="joinform" novalidate><div class="plate lines">${EMAIL()}${secret('new-password', 'At least 8 characters')}</div><button class="amber wide">Create account</button></form><p class="mute small">Your institution sees only the cases you send for sign-off, without your notes.</p>`, 'unsure'),
-  signin: () => signStep('Welcome back', 'Sign in to your institution account.', `<form id="signinform" novalidate><div class="plate lines">${EMAIL()}${secret('current-password', '')}</div><button class="amber wide">Sign in</button></form>
-    <div class="pair"><button class="link" data-ob="to" data-v="forgot">Forgot password?</button><button class="link" data-ob="to" data-v="hub">I have a code</button></div>${me ? '' : '<p class="mute small">Your cases are kept on your phone, not in your account. On a new phone, <button class="inline" data-ob="go" data-v="restore">restore your backup</button> first.</p>'}`),
+  signin: () => signStep('Welcome back', 'Use the email and password of your STITCH account.', `<form id="signinform" novalidate><div class="plate lines">${EMAIL()}${secret('current-password', '')}</div><button class="amber wide">Sign in</button></form>
+    <div class="pair"><button class="link" data-ob="to" data-v="forgot">Forgot password?</button><button class="link" data-ob="to" data-v="${me ? 'signup' : 'hub'}">${me ? 'Create an account' : 'I have a code'}</button></div>${me ? '' : '<p class="mute small">If your account has a logbook in it, your cases open here too. If you only use it for your institution, <button class="inline" data-ob="go" data-v="restore">restore your backup</button> first.</p>'}`),
   // The institution vouches for people, so a new code from the coordinator is the way back in. No email is sent.
-  forgot: () => signStep('Forgot your password?', 'Your coordinator can let you back in.', `<ol class="how nums"><li><i>1</i><span><b>Ask for a new code</b>They make one from your page in the app.</span></li><li><i>2</i><span><b>Enter the code</b>It replaces your old sign-in.</span></li><li><i>3</i><span><b>Choose a new password</b>You can use the same email. Your cases and sign-offs stay.</span></li></ol><button class="amber wide" data-ob="to" data-v="hub">Enter my new code</button>`),
+  forgot: () => signStep('Forgot your password?', 'On a device where you are still signed in, open Profile, then Account and sync, and choose a new password. If you joined with a code, your coordinator can also let you back in.', `<ol class="how nums"><li><i>1</i><span><b>Ask for a new code</b>They make one from your page in the app.</span></li><li><i>2</i><span><b>Enter the code</b>It replaces your old sign-in.</span></li><li><i>3</i><span><b>Choose a new password</b>Your cases and sign-offs stay.</span></li></ol><button class="amber wide" data-ob="to" data-v="hub">Enter my new code</button>`),
   // Bringing back a backup file
   restore: () => signStep('Bring back your logbook', 'Choose the backup file you saved from your Profile page.', `<div data-f="restore"><div class="plate filed">${FILE}<span>The name starts with<b>logbook-backup</b></span></div><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><button class="amber wide" data-ob="file">Choose file</button><button class="link wide" data-ob="go" data-v="start">I have no backup file</button>
     <p class="mute small">Look in ${ios ? 'Files' : 'your downloads'}, or in the email or chat where you kept it.</p>`),
@@ -192,8 +194,9 @@ function obClick(k, v, b) {
     back() {
       const at = location.hash.slice(1), i = STEPS.indexOf(at.slice(6));
       if (at === 'forgot') return go('signin');
+      if (at === 'mix') return syncActions.unmix();
       if (at === 'restore' && backup) { backup = null; return show(); }
-      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'profile' : 'home');
+      if (['hub', 'signin', 'signup', 'restore'].includes(at)) return go(!me ? 'home' : at.startsWith('sign') ? 'sync' : 'profile');
       if (i < 1) return go(places.length ? 'hub' : 'home');
       go(`setup-${STEPS.slice(0, i).filter((s) => ob.level === 'resident' || s !== 'year').pop()}`);
     },

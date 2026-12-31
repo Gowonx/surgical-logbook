@@ -13,24 +13,31 @@ const spaced = (code) => `${code.slice(0, 5)} ${code.slice(5)}`;
 const bare = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /* ---------- talking to the server ---------- */
-async function send(path, body, token) {
+async function send(path, body, token, method = 'POST') {
   let r;
-  try { r = await fetch(SRV.url + path, { method: 'POST', headers: { apikey: SRV.key, Authorization: `Bearer ${token || SRV.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); } catch (e) { throw Object.assign(new Error('No connection. Check your internet and try again.'), { offline: true }); }
+  try { r = await fetch(SRV.url + path, { method, headers: { apikey: SRV.key, Authorization: `Bearer ${token || SRV.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); } catch (e) { throw Object.assign(new Error('No connection. Check your internet and try again.'), { offline: true }); }
   const d = await r.json().catch(() => null);
   if (!r.ok) throw Object.assign(new Error(r.status >= 500 ? 'The server had a problem. Please try again.' : d?.message || d?.msg || d?.error_description || 'That did not work. Please try again.'), { status: r.status, code: d?.error_code || d?.code });
   return d;
 }
-const keepSession = (d) => { session = { token: d.access_token, refresh: d.refresh_token, until: Date.now() + d.expires_in * 1000, email: d.user?.email || session?.email || '' }; return Store.set('session', session); };
+const keepSession = (d) => { session = { token: d.access_token, refresh: d.refresh_token, until: Date.now() + d.expires_in * 1000, email: d.user?.email || session?.email || '', id: d.user?.id || session?.id || '' }; return Store.set('session', session); };
 let renewing = null;
+// Runs one at a time, also across windows of the same browser.
+const oneAtATime = (what, fn) => (navigator.locks ? navigator.locks.request(`${Store.name}-${what}`, fn) : fn());
 async function token() {
   if (!session) throw new Error('Sign in first.');
   if (session.until - Date.now() > 60000) return session.token;
-  renewing = renewing || send('/auth/v1/token?grant_type=refresh_token', { refresh_token: session.refresh }).then(keepSession)
-    .catch(async (e) => { if (e.status >= 400 && e.status < 500) { await forget(); throw new Error('You were signed out. Please sign in again.'); } throw e; }).finally(() => { renewing = null; });
+  // Another window may have renewed the sign-in already. A used one must not be sent again, or the server ends them all.
+  renewing = renewing || oneAtATime('signin', async () => {
+    const now = await Store.get('session');
+    if (now && now.id === session?.id) session = now;
+    if (session.until - Date.now() <= 60000) await keepSession(await send('/auth/v1/token?grant_type=refresh_token', { refresh_token: session.refresh }));
+  })
+    .catch(async (e) => { if ([400, 401, 403].includes(e.status) && e.code) { await forget(); throw new Error('You were signed out. Please sign in again.'); } throw e; }).finally(() => { renewing = null; });
   await renewing;
   return session.token;
 }
-const rpc = async (name, args = {}) => send(`/rest/v1/rpc/${name}`, args, await token());
+const rpc = async (name, args = {}) => { try { return await send(`/rest/v1/rpc/${name}`, args, await token()); } catch (e) { if (e.code === '28000') await forget(); throw e; } }; // 28000: the account is gone
 const ask = (name, args) => send(`/rest/v1/rpc/${name}`, args);
 const problem = (e) => { console.warn(e.message); toast(e.message); };
 async function forget() { session = null; places = []; inbox = staff = review = openPerson = null; await Store.set('session', null); await Store.set('places', []); }
@@ -97,7 +104,7 @@ const iViews = {
     return `${back}${places.map((p) => `<section class="place"><h2>${esc(p.institution)}</h2>${card(fact('Name', esc(p.name)) + fact('Cadre', GRADES[p.grade]) + (p.no ? fact('Supervisor ID', `<b class="code">${esc(p.no)}</b>`) : '') + (p.signs.length ? fact('Signs for', esc(p.rotations.filter((r) => p.signs.includes(r.id)).map((r) => r.name).join(', '))) : ''))}</section>`).join('') || '<h2>No institution yet</h2>'}
       ${canSign() || runs() ? `<div class="stack gapless">${canSign() ? `<button class="amber wide" data-go="inbox">Cases to sign off${inbox?.waiting.length ? ` (${inbox.waiting.length})` : ''}</button>` : ''}${runs() ? '<button class="main wide" data-go="people">People and progress</button>' : ''}</div>` : ''}
       ${me ? '' : '<button class="wide" data-go="start">Start my own logbook</button>'}
-      <details class="card gap"><summary>Join another institution</summary><div class="in">${codeForm('')}</div></details>
+      <details class="card gap"><summary>Join ${places.length ? 'another' : 'an'} institution</summary><div class="in">${codeForm('')}</div></details>
       <p class="under gap">Signed in as ${esc(session.email)}</p><button class="link" data-do="signout">Sign out</button>`;
   },
 
@@ -262,7 +269,7 @@ const iForms = {
     const email = val(f, 'email').toLowerCase(), password = f.querySelector('[name=password]').value;
     if (!mark(f, { ...(email ? {} : { email: 'Enter your email address.' }), ...(password ? {} : { password: 'Enter your password.' }) })) return;
     let d; try { d = await send('/auth/v1/token?grant_type=password', { email, password }); } catch (e) { if (e.status === 400) return mark(f, { password: 'The email or password is wrong.' }); throw e; }
-    await keepSession(d); await entered();
+    await keepSession(d); await loadPlaces(); if (!(await arrived())) await entered();
   },
   async sendform(f) {
     const at = f.querySelector('[name=rot]:checked')?.value;
@@ -303,7 +310,7 @@ async function reloadStaff(id) { staff = await rpc('institution_page', { person:
 const iActions = {
   hubback() { hub.info = null; show(); },
   async redeem(b) { b.disabled = true; try { await rpc('redeem', { code: hub.code }); await entered(); toast('You have joined'); } catch (e) { b.disabled = false; problem(e); } },
-  async signout() { await forget(); show(); toast('Signed out. Your cases are still on this device.'); },
+  async signout() { await leaveAccount(); show(); toast('Signed out. Your cases are still on this device.'); },
   scan: openScanner, closescan: closeScanner,
   reviewback() { review = null; show(); }, personback() { openPerson = null; show(); },
   async unsend() { const c = cases.find((x) => x.id === sending); try { await rpc('withdraw_case', { id: c.sub.id }); } catch (e) { return problem(e); } const n = { ...c }; delete n.sub; await Store.put(n); cases = cases.map((x) => (x.id === n.id ? n : x)); openCase = n.id; go('cases'); toast('Cancelled'); },

@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 31; // the number in sw.js, shown at the foot of Profile
+const APP_VERSION = 32; // the number in sw.js, shown at the foot of Profile
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -167,7 +167,7 @@ async function fillTester() {
   await Store.set('goals', t.goals.map(([what, n, when]) => cleanGoal({ what, n, when, from: ago(75), by: ago(-30) })));
   await Store.set('me', who); await Store.set('filled', 2);
 }
-const dropTesters = () => Promise.all(Object.keys(TESTERS).map((k) => new Promise((ok) => { const r = indexedDB.deleteDatabase(`surgical-logbook-test-${k}`); r.onsuccess = r.onerror = r.onblocked = ok; })));
+const dropTesters = () => Promise.all(Object.keys(TESTERS).flatMap((k) => [`${Store.name}-test-${k}`, ...(SRV ? [`${Store.name}-test-${k}-sync`] : [])]).map((n) => new Promise((ok) => { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = ok; })));
 
 /* ---------- on screen ---------- */
 function openSwitch() {
@@ -197,7 +197,7 @@ async function accClick(b) {
   $('switch').close();
   if (what === 'to' && k !== tester) return openAccount(k);
   if (what === 'settings') { openCase = null; return go('profile'); }
-  if (what === 'again') { clearTimeout(draftTimer); try { await Store.wipe(); } catch (e) { return failed(e); } history.replaceState(null, '', '#home'); location.reload(); }
+  if (what === 'again') { clearTimeout(draftTimer); try { if (SRV) await syncForget(); await Store.wipe(); } catch (e) { return failed(e); } history.replaceState(null, '', '#home'); location.reload(); }
   if (what === 'off') { clearTimeout(draftTimer); if (form && me) await Store.set('draft', form).catch(() => {}); localStorage.removeItem(HELD); history.replaceState(null, '', '#home'); location.reload(); }
 }
 async function unlock() {

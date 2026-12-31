@@ -166,7 +166,7 @@ const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) 
 const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry ${c.kind === 'procedure' ? '' : 'cl'}">${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (!tester && cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
-const backupNote = () => (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
+const backupNote = () => syncNote() + (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
 
 // Which specialty a case belongs to: from its procedure list, or else from the rotation it was logged under.
 function specialty(c) {
@@ -297,7 +297,7 @@ function caseList() {
     return `<div class="gh"><h2 class="cap">${esc(g.name)}</h2><span>${g.list.length}<span class="sr"> ${g.list.length === 1 ? 'case' : 'cases'}</span></span></div>${caseRows(some, groupBy !== 'month')}`;
   }).join('') + (hit.length > shown ? '<button class="wide" data-do="more">Show more</button>' : '');
 }
-const backupDue = () => { const real = cases.filter((c) => !c.example); return real.length >= 5 && real.some((c) => c.made > (lastBackup || 0)) && Date.now() - (lastBackup || 0) > 7 * 864e5; };
+const backupDue = () => { if (syncing() && Date.now() - sync.last < 7 * 864e5) return false; const real = cases.filter((c) => !c.example); return real.length >= 5 && real.some((c) => c.made > (lastBackup || 0)) && Date.now() - (lastBackup || 0) > 7 * 864e5; };
 
 let openCase = null;
 function show(focus = true) {
@@ -575,9 +575,9 @@ const actions = {
   async unsignsave() { $('unsign').close(); await saveCase(true); },
   noproc() { filter.proc = ''; show(false); },
   closepick() { $('picker').close(); },
-  async wipe() {
-    if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+  async wipe(said) {
+    if (said !== 'signed out' && $('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
+    try { clearTimeout(draftTimer); if (SRV) await syncForget(); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast(said === 'signed out' ? 'Signed out, and this device is empty' : 'Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -663,7 +663,7 @@ document.addEventListener('click', async (e) => {
     if (pending(c)) { withdraw(c); delete c.sub; }
     cases = cases.filter((x) => x !== c); openCase = null; show();
     toast('Case deleted', 'Undo', async () => { try { await Store.put(c); cases.push(c); show(); } catch (x) { failed(x); } });
-  } else if (d.do) (actions[d.do] || iActions[d.do])(b);
+  } else if (d.do) (actions[d.do] || iActions[d.do] || syncActions[d.do])(b);
 });
 // Opening a folded part of the form lets its text box take its full height.
 document.addEventListener('toggle', (e) => { if (e.target.open && e.target.closest('#case')) grow(); }, true);
@@ -725,6 +725,7 @@ addEventListener('resize', drawBar);
 (async () => {
   try {
     await Store.open();
+    if (SRV) await openSync();
     if (tester) await fillTester();
     [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
@@ -736,7 +737,7 @@ addEventListener('resize', drawBar);
     me = me ? tidyPost(me) : null; posts = posts.map((p) => ({ ...tidyPost(p), end: p.end })); form = form || null;
     await syncTarget().catch((e) => console.error(e));
     if (form && !form.id && !form.dateSet) form.date = day();
-    show(false); loadFor((location.hash.slice(1) || 'home'));
+    show(false); loadFor((location.hash.slice(1) || 'home')); if (SRV) syncNow();
   } catch (e) {
     console.error(e);
     $('main').innerHTML = '<h2>This browser cannot keep a logbook</h2><p>The app needs to store entries on your device, and this browser is blocking that. Turn off private browsing, or open the app in another browser.</p>';
