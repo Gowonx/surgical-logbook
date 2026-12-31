@@ -86,7 +86,7 @@ async function saveTarget() {
   if (!isDate(f.from)) e.from = 'Enter a date.';
   if (!isDate(f.by)) e.by = 'Enter the exam date.'; else if (!e.from && f.by <= f.from) e.by = 'The exam has to be after the start.';
   if (!mark($('targetform'), e)) return;
-  if (await keepTarget({ ...f, auto: false })) { targetForm = null; go('home'); toast('Exam target saved'); }
+  if (await keepTarget({ ...f, auto: false })) { targetForm = null; go(cameFrom); toast('Exam target saved'); }
 }
 async function keepTarget(t) {
   const next = cleanTarget(t);
@@ -95,7 +95,7 @@ async function keepTarget(t) {
 }
 async function dropTarget() {
   const was = target;
-  if (await keepTarget({ off: true })) { targetForm = null; go('progress'); toast('Exam target removed', 'Undo', async () => { if (await keepTarget(was)) show(false); }); }
+  if (await keepTarget({ off: true })) { targetForm = null; go(cameFrom); toast('Exam target removed', 'Undo', async () => { if (await keepTarget(was)) show(false); }); }
 }
 
 /* ---------- a student's rotation ---------- */

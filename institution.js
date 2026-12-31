@@ -86,7 +86,7 @@ const homeNote = () => { const n = inbox?.waiting.length || 0; return n ? `<div 
 const codeForm = (title) => `<form id="codeform" novalidate>${card(field('jcode', 'Your code', hub.code, 'maxlength="14" autocapitalize="characters" spellcheck="false" placeholder="10 letters and numbers"'), title)}<button class="main wide">Continue</button></form>`;
 const iViews = {
   hub() {
-    const back = me ? `<button class="link back" data-go="account">${icon('back')}Account</button>` : '';
+    const back = me ? `<button class="link back" data-go="profile">${icon('back')}Profile</button>` : '';
     if (hub.info) {
       const i = hub.info;
       return `<button class="link back" data-do="hubback">${icon('back')}Back</button><h2>${esc(i.institution)}</h2>${card(fact('Name', esc(i.name)) + fact('Cadre', GRADES[i.grade]) + (i.coordinator ? fact('Role', 'Program coordinator') : ''))}

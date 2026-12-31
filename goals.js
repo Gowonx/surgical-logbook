@@ -72,7 +72,7 @@ function sew(done, n, cl, min = n) {
 }
 // Personal goals open to be changed. Department goals do not.
 function goalRow(g, week) {
-  const full = g.done >= g.n, line = longSew(g), small = [week && (g.week ? `${g.week} this week` : 'None this week'), g.note, volNote(g), line.each > 1 && `One stitch is ${line.each} cases`].filter(Boolean).join(' · ');
+  const full = g.done >= g.n, line = longSew(g), small = [week && (g.week ? `${g.week} this week` : 'None this week'), g.note, volNote(g), line.each > 1 && `One stitch is ${line.each} cases`].filter(Boolean).join(' · ').replace(/^[a-z]/, (l) => l.toUpperCase());
   const body = `<span class="line"><b>${esc(g.name)}</b><span class="${full ? 'full' : ''}">${full ? 'Done ✓' : `${g.done} of ${g.n}`}</span></span>${line.svg}${small ? `<span class="mute">${small}</span>` : ''}`;
   return g.id && !week ? `<button class="goal" data-goal="${esc(g.id)}">${body}</button>` : `<div class="goal">${body}</div>`;
 }
@@ -85,7 +85,7 @@ function homeGoals() {
   // A goal someone set for themselves always gets a place beside the required ones.
   const near = (list) => [...list].sort((a, b) => full(a) - full(b) || !!b.week - !!a.week || !!b.here - !!a.here || b.done / b.n - a.done / a.n), set = near([...dept, ...must]), own = near(mine), keep = set.length ? own.slice(0, 1) : own.slice(0, 3);
   const top = [...set.slice(0, 3 - keep.length), ...keep];
-  return `<div class="head"><h2>${keep.length || !set.length ? 'Your goals' : dept.length ? deptTitle(department()) : 'Required cases'}</h2><button class="link" data-go="progress">${all.length > top.length ? `See all ${all.length}` : 'Open'}</button></div>${top.map((g) => goalRow(g, true)).join('')}`;
+  return `<div class="head"><h2>${keep.length || !set.length ? 'Your goals' : dept.length ? deptTitle(department()) : 'Required cases'}</h2><button class="link" data-go="profile">${all.length > top.length ? `See all ${all.length}` : 'Open'}</button></div>${top.map((g) => goalRow(g, true)).join('')}`;
 }
 // On Progress: the department's goals in full, then the person's own.
 const deptTitle = (d) => (d.usual || d.by ? 'Rotation goals' : 'Department goals');
@@ -127,11 +127,11 @@ async function saveGoal() {
   if (!f.id && goals.length >= 30) e.what = 'You have 30 goals. Remove one first.';
   if (!mark($('goalform'), e)) return;
   const g = cleanGoal({ ...f, id: f.id || uid(), from: f.from || day() });
-  if (await keepGoals(f.id ? goals.map((x) => (x.id === f.id ? g : x)) : goals.concat(g))) { goalForm = null; go('progress'); toast('Goal saved'); }
+  if (await keepGoals(f.id ? goals.map((x) => (x.id === f.id ? g : x)) : goals.concat(g))) { goalForm = null; go(cameFrom); toast('Goal saved'); }
 }
 async function dropGoal() {
   const was = goals;
-  if (await keepGoals(goals.filter((g) => g.id !== goalForm.id))) { goalForm = null; go('progress'); toast('Goal removed', 'Undo', async () => { if (await keepGoals(was)) show(false); }); }
+  if (await keepGoals(goals.filter((g) => g.id !== goalForm.id))) { goalForm = null; go(cameFrom); toast('Goal removed', 'Undo', async () => { if (await keepGoals(was)) show(false); }); }
 }
 function goalInput(t) {
   goalForm[t.name] = t.name === 'n' ? +t.value : t.value;

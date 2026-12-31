@@ -15,7 +15,7 @@ const swap = (at) => { history.replaceState(null, '', `#${at}`); show(); return 
 function onboarding(at) {
   // In the test copy, #again shows the first run again. Saved cases stay, and nothing changes until the setup is finished.
   if (TESTING && at === 'again') { me = session = null; places = []; ob = {}; return swap('home'); }
-  if (at === 'restore') return me ? swap('account') : backup ? 'found' : 'restore';
+  if (at === 'restore') return me ? swap('profile') : backup ? 'found' : 'restore';
   if (SRV && !session && ['hub', 'signin', 'forgot'].includes(at)) return at !== 'hub' ? at : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
   if (at === 'signin' || at === 'forgot') return swap('hub');
   if (me) return at.startsWith('setup-') || at === 'start' ? swap('home') : '';
@@ -133,7 +133,7 @@ const screens = {
   // The institution vouches for people, so a new code from the coordinator is the way back in. No email is sent.
   forgot: () => signStep('Forgot your password?', 'Your coordinator can let you back in.', `<ol class="how nums"><li><i>1</i><span><b>Ask for a new code</b>They make one from your page in the app.</span></li><li><i>2</i><span><b>Enter the code</b>It replaces your old sign-in.</span></li><li><i>3</i><span><b>Choose a new password</b>You can use the same email. Your cases and sign-offs stay.</span></li></ol><button class="amber wide" data-ob="to" data-v="hub">Enter my new code</button>`),
   // Bringing back a backup file
-  restore: () => signStep('Bring back your logbook', 'Choose the backup file you saved from your Account page.', `<div data-f="restore"><div class="plate filed">${FILE}<span>The name starts with<b>logbook-backup</b></span></div><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><button class="amber wide" data-ob="file">Choose file</button><button class="link wide" data-ob="go" data-v="start">I have no backup file</button>
+  restore: () => signStep('Bring back your logbook', 'Choose the backup file you saved from your Profile page.', `<div data-f="restore"><div class="plate filed">${FILE}<span>The name starts with<b>logbook-backup</b></span></div><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><button class="amber wide" data-ob="file">Choose file</button><button class="link wide" data-ob="go" data-v="start">I have no backup file</button>
     <p class="mute small">Look in ${ios ? 'Files' : 'your downloads'}, or in the email or chat where you kept it.</p>`),
   found() {
     const p = backup.profile, dates = backup.cases.map((c) => c.date).filter(Boolean).sort(), n = dates.length, first = nice(dates[0] || day()), last = nice(dates[n - 1] || day()), saved = Date.parse(backup.saved);
@@ -193,7 +193,7 @@ function obClick(k, v, b) {
       const at = location.hash.slice(1), i = STEPS.indexOf(at.slice(6));
       if (at === 'forgot') return go('signin');
       if (at === 'restore' && backup) { backup = null; return show(); }
-      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'account' : 'home');
+      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'profile' : 'home');
       if (i < 1) return go(places.length ? 'hub' : 'home');
       go(`setup-${STEPS.slice(0, i).filter((s) => ob.level === 'resident' || s !== 'year').pop()}`);
     },

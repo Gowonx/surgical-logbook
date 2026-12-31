@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 30; // the number in sw.js, shown at the foot of Account
+const APP_VERSION = 31; // the number in sw.js, shown at the foot of Profile
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -125,7 +125,7 @@ function testCases(t, who) {
   for (let i = 0; i < t.n; i++) {
     // The last nine cases fall in the last week, so that the first page is never empty.
     const old = t.n - 9, back = i < old ? Math.min(t.span, Math.floor(t.span * (1 - (i + rnd()) / old) ** 1.15)) : Math.floor(rnd() * 7), date = ago(back), post = posts0.find((p) => date < p.end) || who, sup = rnd() < .93 ? pickOne(STAFF)[0] : '';
-    const base = { id: uid(), made: Date.now() - back * 864e5 + i, date, hospital: post.hospital, rotation: post.rotation, sup, notes: '', example: true };
+    const base = { id: uid(), made: Date.now() - back * 864e5 - t.n + i, date, hospital: post.hospital, rotation: post.rotation, sup, notes: '', example: true };
     if (rnd() < t.clerk) { out.push({ ...base, kind: 'clerked', dx: pickOne(CLERK[t.mix]), age: pickOne(AGES.slice(1)), sex: pickOne(['Male', 'Female']), setting: pickOne(['EMD', 'EMD', 'Ward', 'Ward', 'Outpatient clinic']) }); continue; }
     const [, hard, proc, dx, ind, ages, urgent, sex] = line(), p = at.get(proc), role = Math.round(t.up[0] + (t.up[1] - t.up[0]) * (i / t.n) - hard * .8 + (rnd() - .5) * 1.5);
     out.push({ ...base, kind: 'procedure', proc, ...p, dx: some(dx), ind: some(ind), age: AGES[+pickOne([...ages])], sex: sex ? (sex === 'f' ? 'Female' : 'Male') : rnd() < .6 ? 'Male' : 'Female', urgency: (rnd() < .88) === (urgent === 'E') ? 'Emergency' : 'Elective', setting: p.size === 'Major' ? 'Theatre' : pickOne(['Theatre', 'EMD', 'Ward']), role: Math.min(5, Math.max(1, role)), notes: rnd() < .12 ? pickOne(['Good teaching on positioning.', 'Bleeding controlled early. Watch the next one again.', 'Ask to do the closure next time.', 'Read about complications.']) : '' });
@@ -174,7 +174,7 @@ function openSwitch() {
   const row = (k, name, sub) => `<button class="acc" data-acc="to|${k}" ${k === tester ? 'aria-current="true"' : ''}><span><b>${esc(name)}</b>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${k === tester ? icon('tick') : ''}</button>`;
   $('switch').innerHTML = `<div class="head"><h2 id="switchTitle">Switch account</h2><button class="link" data-acc="close">Close</button></div>
     ${row('', 'My logbook', tester ? 'Your real cases' : me?.name || '')}<h3 class="cap">Test accounts</h3>${Object.entries(TESTERS).map(([k, t]) => row(k, t.name, t.sub)).join('')}
-    <div class="accmore">${me ? '<button class="link" data-acc="settings">Account settings</button>' : ''}${tester ? '<button class="link" data-acc="again">Fill this test account afresh</button>' : ''}<button class="link" data-acc="off">Hide test accounts</button></div>`;
+    <div class="accmore">${me ? '<button class="link" data-acc="settings">Profile and settings</button>' : ''}${tester ? '<button class="link" data-acc="again">Fill this test account afresh</button>' : ''}<button class="link" data-acc="off">Hide test accounts</button></div>`;
   if (!$('switch').open) $('switch').showModal();
   $('switch').scrollTop = 0;
 }
@@ -196,7 +196,7 @@ async function accClick(b) {
   if (what === 'again' && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase its cases and refill it'; return; }
   $('switch').close();
   if (what === 'to' && k !== tester) return openAccount(k);
-  if (what === 'settings') { openCase = null; return go('account'); }
+  if (what === 'settings') { openCase = null; return go('profile'); }
   if (what === 'again') { clearTimeout(draftTimer); try { await Store.wipe(); } catch (e) { return failed(e); } history.replaceState(null, '', '#home'); location.reload(); }
   if (what === 'off') { clearTimeout(draftTimer); if (form && me) await Store.set('draft', form).catch(() => {}); localStorage.removeItem(HELD); history.replaceState(null, '', '#home'); location.reload(); }
 }
