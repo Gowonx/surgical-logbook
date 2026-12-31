@@ -325,6 +325,7 @@ function show(focus = true) {
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
   $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  placeStitch();
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
@@ -727,6 +728,12 @@ document.addEventListener('input', (e) => {
 $('nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { openCase = null; filter.proc = ''; angle = ''; if (a.hash === location.hash) show(); } });
 addEventListener('hashchange', () => { show(); });
 addEventListener('scroll', drawBar, { passive: true });
+// The thread along the menu has one stitch, at the page that is open: across on a phone, down in a wide window.
+function placeStitch() {
+  const wide = document.documentElement.classList, a = document.querySelector(`#nav [aria-current]${wide.contains('narrow') ? ':not(.plus)' : ''}`), r = a?.getBoundingClientRect(); if (r && !r.width) return;
+  $('nav').style.setProperty('--at', !r ? '-40px' : `${wide.contains('desk') ? r.top + r.height / 2 : r.left + r.width / 2}px`);
+}
+if (window.ResizeObserver) new ResizeObserver(placeStitch).observe($('nav'));
 addEventListener('resize', drawBar);
 
 (async () => {

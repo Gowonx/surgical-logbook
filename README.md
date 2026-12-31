@@ -13,7 +13,7 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `institution.js`: joining an institution, verified sign-off by QR code, the coordinator's page. Off unless `config.js` names a server
 - `server/`: the database and the account function (Supabase). `server/build-test.sh` makes the test copy in `test/`
 - `store.js`: on-device storage (IndexedDB)
-- `cloth.svg`, `stitch.svg`: the kanga-inspired cloth pattern and stitched border. Cases are drawn as cross-stitches (`yearCloth` and `seam` in `app.js`)
+- `cloth.svg`: the kanga-inspired cloth pattern. The only border is one thread along the menu, with a stitch at the open page (`placeStitch` in `app.js`). Cases are drawn as cross-stitches (`yearCloth` and `seam` in `app.js`)
 - `sw.js`: offline copy. Raise `VERSION` with every release, or phones keep the old one.
 - `vendor/`: jsPDF 4.2.1 and jsPDF-AutoTable 5.0.9 (MIT), Figtree (SIL OFL)
 
