@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>STITCH</title>
-<meta name="claude:search" content="STITCH, a phone-friendly medical logbook app for medical students, interns, residents and specialists in every specialty. People log clerkships and procedures, see progress charts, and collect supervisor signatures on the phone, and export a signed PDF. Entries stay on the device. Deep teal with an amber accent and a cloth pattern inspired by kanga, a needle-and-thread S as the logo, step-by-step setup, cases shown as cross-stitches, ruled logbook pages, and light and dark colours.">
-<meta name="description" content="STITCH, a medical logbook. Log your cases, see your progress and export a PDF. Entries stay on your phone.">
+<meta name="claude:search" content="STITCH, a medical logbook app for phones, tablets and computers, for medical students, interns, residents and specialists in every specialty. People log clerkships and procedures, see progress charts, and collect supervisor signatures on the screen, and export a signed PDF. Entries stay on the device. Deep teal with an amber accent and a cloth pattern inspired by kanga, a needle-and-thread S as the logo, step-by-step setup, cases shown as cross-stitches, ruled logbook pages, and light and dark colours.">
+<meta name="description" content="STITCH, a medical logbook. Log your cases, see your progress and export a PDF. Entries stay on your device.">
 <meta name="theme-color" content="#0b5058">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
-<script>try{const t=localStorage.getItem('logbook-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="desk.css" id="deskcss" media="(min-width:760px) and (min-device-width:600px) and (min-device-height:600px)">
+<script>try{const t=localStorage.getItem('logbook-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+// A wide window gets the desktop layout (desk.css and desk.js). A phone on its side does not.
+function fitWindow(){const c=document.documentElement.classList,on=matchMedia(document.getElementById('deskcss').media).matches;c.toggle('desk',on);c.toggle('narrow',on&&matchMedia('(max-width:1399px)').matches)}fitWindow()</script>
 </head>
 <body>
 <div id="testbar" hidden><span id="testname"></span><button data-acc="open">Switch</button></div>
@@ -20,7 +23,7 @@
 <nav id="nav" hidden aria-label="Main">
   <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
   <a href="#cases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM9 4v16M12.5 9H17M12.5 13H17"/></svg>Cases</a>
-  <a href="#log" class="plus" aria-label="Log a case"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></a>
+  <a href="#log" class="plus" aria-label="Log a case"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="word">Log a case</span></a>
   <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l5 5m0-5l-5 5M4 6l5 5m0-5l-5 5M15 15l5 5m0-5l-5 5M15 6h.01M20 11h.01M15 11h.01M20 6h.01"/></svg>Progress</a>
   <a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg>Profile</a>
 </nav>
@@ -49,6 +52,7 @@
 <script src="accounts.js"></script>
 <script src="notices.js"></script>
 <script src="profile.js"></script>
+<script src="desk.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

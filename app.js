@@ -278,11 +278,15 @@ function plainCloth(weekly, kind) {
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-function caseList() {
+// The cases that fit the search and the filters.
+function caseHits() {
   // A department's name finds all of its cases, and not everything logged at a hospital with that word in its name.
   const q = search.trim().toLowerCase(), dept = q.length < 4 ? '' : FIELDS.find((f) => [f.name, ...f.also.split(', ')].some((n) => n.toLowerCase().startsWith(q)))?.key || '';
-  const hit = sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc)
+  return sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc)
     && (!q || (dept ? specialty(c) === dept : c.hospital.toLowerCase().includes(q)) || [c.proc, c.dx, c.sup, c.group, c.rotation, c.notes, c.setting, c.setting === 'EMD' ? 'casualty' : '', nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
+}
+function caseList() {
+  const hit = caseHits();
   if (!hit.length) return '<p class="mute">No cases match.</p>';
   const groups = new Map();
   hit.forEach((c) => {
@@ -325,9 +329,10 @@ function show(focus = true) {
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
-  $('main').innerHTML = first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
+  $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
-  if (focus) { loadFor(v); scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
+  if (wide()) deskDrawn(v, first);
+  if (focus) { loadFor(v); if (!wide() || !deskStays(v)) scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
 
@@ -383,6 +388,7 @@ function problems(f) {
 }
 function countLeft() {
   if (!$('togo')) return;
+  if (wide()) return deskCount();
   // One stitch for each field, in the order they appear, so a gap in the line points to the field that is missing.
   // The date, place and notes start out fine, so they only take a spot when they need fixing.
   const left = problems(form), n = Object.keys(left).length;
@@ -415,7 +421,7 @@ async function saveCase(sure) {
   await dropDraft();
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = ''; heatKind = c.kind;
-  go(old ? 'cases' : 'home');
+  go(wide() ? deskSaved(old, c) : old ? 'cases' : 'home');
   if (old || !tellBadge(had)) toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
 }
 
@@ -468,8 +474,8 @@ function openPicker() {
   drawPicker();
   d.showModal();
 }
-function drawPicker() {
-  const typed = $('psearch').value.trim(), words = plain(typed).split(' ').filter(Boolean), { parts, seen, rest } = pickerParts();
+function drawPicker(typed = $('psearch').value.trim()) {
+  const words = plain(typed).split(' ').filter(Boolean), { parts, seen, rest } = pickerParts();
   const own = [...new Set(cases.filter((c) => c.group === 'Other').map((c) => c.proc))];
   const count = new Map(me.level === 'intern' ? needs(cases).map((n) => [`${n.group}|${n.name}`, `${Math.min(n.done, n.need)} of ${n.need}`]) : []);
   const row = (attr, name, sub = '', side = '') => `<button class="r" ${attr}><span class="lab">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side ? `<span class="done">${side}</span>` : ''}${form.proc === name && !side ? icon('tick') : ''}</button>`;
@@ -546,6 +552,7 @@ const actions = {
       const blob = await makePdf(list, me, range.from, range.to);
       // Phones only open the share sheet straight after a tap, so saving is a second tap.
       b.blob = blob; b.file = `logbook-${day()}.pdf`; b.textContent = 'Save or share PDF';
+      if (wide() && !phone) { b.disabled = false; b.textContent = 'Save PDF'; return actions.pdf(b); } // a computer needs no share sheet
       toast('Your PDF is ready to save or share.');
     } catch (e) { console.error(e); b.textContent = 'Create PDF'; toast('The PDF could not be created. Please try again.'); }
     b.disabled = false;

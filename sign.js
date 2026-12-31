@@ -67,6 +67,7 @@ function tickCount() {
   if (!b) return;
   const n = signing.ids.size;
   b.disabled = !n; b.textContent = n ? `Continue with ${count(n)}` : 'Tick at least one case';
+  if ($('tkn')) $('tkn').textContent = n ? `${count(n)} ticked` : 'Nothing ticked yet';
   document.querySelectorAll('[data-tickall]').forEach((x) => { x.textContent = [...document.querySelectorAll(`[data-g="${x.dataset.tickall}"]`)].every((t) => t.checked) ? 'Untick all' : 'Tick all'; });
 }
 function padView() {

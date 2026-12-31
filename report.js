@@ -84,7 +84,7 @@ async function makePdf(cases, profile, from, to) {
     y = say('Signatures', room(y + 10, 45), 13, 'bold');
     y = table({ startY: y, didDrawCell, head: [['Signed on', 'Name', 'Position', 'Entries', 'Signature']], columnStyles: { 0: { cellWidth: 25 }, 3: { cellWidth: 18 }, 4: { cellWidth: 29 } },
       body: [...signs.values()].sort((a, b) => a.s.at - b.s.at).map(({ s, n }) => [signedOn(s), T(s.name), T(s.post), String(n), { content: '', ink: s.ink, styles: { minCellHeight: 11.5 } }]) });
-    y = say('Signatures were drawn on the phone of the logbook owner. The app does not check who signed. A case that was changed after signing loses its signature.', y + 5, 8.5);
+    y = say('Signatures were drawn on the device of the logbook owner. The app does not check who signed. A case that was changed after signing loses its signature.', y + 5, 8.5);
   }
   y = say("Supervisor's review", room(y + 12, 72), 13, 'bold');
   doc.setDrawColor(150).setLineWidth(0.2);

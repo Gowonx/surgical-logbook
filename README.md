@@ -6,6 +6,7 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `lists.js`: orthopaedic, neurosurgical and intern lists, required numbers, role levels, cadres and hospitals
 - `specialties.js`: every other specialty and its procedures, and the general procedures
 - `app.js`: screens, case form, progress, backup and restore
+- `desk.js`, `desk.css`: the layout for laptops, desktops and tablets, used in windows at least 760 px wide. A phone does not load `desk.css`. The data, the rules and most of the wording stay in the other files, so a change there reaches both
 - `report.js`: the PDF
 - `onboard.js`: the STITCH setup steps (one question to a screen) and the sign-in screens. The hospital and firm lists are in `lists.js`
 - `sign.js`: supervisor sign-off. Signatures are pen strokes kept inside each case, and go when the signed details change
