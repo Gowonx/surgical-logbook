@@ -125,7 +125,7 @@ function testCases(t, who) {
   for (let i = 0; i < t.n; i++) {
     // The last nine cases fall in the last week, so that the first page is never empty.
     const old = t.n - 9, back = i < old ? Math.min(t.span, Math.floor(t.span * (1 - (i + rnd()) / old) ** 1.15)) : Math.floor(rnd() * 7), date = ago(back), post = posts0.find((p) => date < p.end) || who, sup = rnd() < .93 ? pickOne(STAFF)[0] : '';
-    const base = { id: uid(), made: Date.now() - back * 864e5 + i, date, hospital: post.hospital, rotation: post.rotation, sup, notes: '', example: true };
+    const base = { id: uid(), made: Date.now() - back * 864e5 - t.n + i, date, hospital: post.hospital, rotation: post.rotation, sup, notes: '', example: true };
     if (rnd() < t.clerk) { out.push({ ...base, kind: 'clerked', dx: pickOne(CLERK[t.mix]), age: pickOne(AGES.slice(1)), sex: pickOne(['Male', 'Female']), setting: pickOne(['EMD', 'EMD', 'Ward', 'Ward', 'Outpatient clinic']) }); continue; }
     const [, hard, proc, dx, ind, ages, urgent, sex] = line(), p = at.get(proc), role = Math.round(t.up[0] + (t.up[1] - t.up[0]) * (i / t.n) - hard * .8 + (rnd() - .5) * 1.5);
     out.push({ ...base, kind: 'procedure', proc, ...p, dx: some(dx), ind: some(ind), age: AGES[+pickOne([...ages])], sex: sex ? (sex === 'f' ? 'Female' : 'Male') : rnd() < .6 ? 'Male' : 'Female', urgency: (rnd() < .88) === (urgent === 'E') ? 'Emergency' : 'Elective', setting: p.size === 'Major' ? 'Theatre' : pickOne(['Theatre', 'EMD', 'Ward']), role: Math.min(5, Math.max(1, role)), notes: rnd() < .12 ? pickOne(['Good teaching on positioning.', 'Bleeding controlled early. Watch the next one again.', 'Ask to do the closure next time.', 'Read about complications.']) : '' });

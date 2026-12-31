@@ -72,7 +72,7 @@ function sew(done, n, cl, min = n) {
 }
 // Personal goals open to be changed. Department goals do not.
 function goalRow(g, week) {
-  const full = g.done >= g.n, line = longSew(g), small = [week && (g.week ? `${g.week} this week` : 'None this week'), g.note, volNote(g), line.each > 1 && `One stitch is ${line.each} cases`].filter(Boolean).join(' · ');
+  const full = g.done >= g.n, line = longSew(g), small = [week && (g.week ? `${g.week} this week` : 'None this week'), g.note, volNote(g), line.each > 1 && `One stitch is ${line.each} cases`].filter(Boolean).join(' · ').replace(/^[a-z]/, (l) => l.toUpperCase());
   const body = `<span class="line"><b>${esc(g.name)}</b><span class="${full ? 'full' : ''}">${full ? 'Done ✓' : `${g.done} of ${g.n}`}</span></span>${line.svg}${small ? `<span class="mute">${small}</span>` : ''}`;
   return g.id && !week ? `<button class="goal" data-goal="${esc(g.id)}">${body}</button>` : `<div class="goal">${body}</div>`;
 }
