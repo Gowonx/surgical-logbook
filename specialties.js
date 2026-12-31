@@ -240,3 +240,9 @@ window.CORE = ['General surgery', 'Orthopaedics and trauma', 'Internal medicine'
 const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 const FIELD_NAMES = window.FIELDS.flatMap((f) => [f.name, ...f.also.split(',')].map(plain).filter(Boolean).map((n) => [n, f.key])).sort((a, b) => b[0].length - a[0].length);
 window.specOf = (text) => { const t = ` ${plain(text)} `; return (FIELD_NAMES.find(([n]) => t === ` ${n} `) || FIELD_NAMES.find(([n]) => t.includes(` ${n} `)) || ['', ''])[1]; };
+// The tissue printed in the teal on a phone: files in tissue/, each for these specialties. Everyone else sees cells.
+const TISSUES = Object.fromEntries(Object.entries({
+  brain: 'neuro neurology psychiatry', bone: 'ortho maxfac dental rheumatology rehab radiology', gut: 'gensurg paedsurg surggastro gastro', skin: 'plastic dermatology', eye: 'eye', ear: 'ent',
+  vessels: 'vascular interventional', heart: 'cardiothoracic cardiology', lung: 'respiratory anaesthesia critical', kidney: 'urology urogynae nephrology', womb: 'obgyn matfetal neonatal', blood: 'medicine haematology infectious emergency',
+}).flatMap(([t, keys]) => keys.split(' ').map((k) => [k, t])));
+window.tissueOf = (p) => TISSUES[specOf(p?.field) || specOf(p?.rotation)] || 'cells';
