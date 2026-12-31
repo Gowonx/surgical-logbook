@@ -1,7 +1,7 @@
 // Badges: sewn patches for milestones, worked out from the saved cases, and a picture of one to share.
 // A badge says how many, never how good: a number of cases is a fact, and a grade is for a supervisor to give.
 // A shared picture never holds a patient, a diagnosis, a hospital or a date.
-let badgeKey = '', badgeStep = 0, post = { name: true, dare: true, tall: false }, postFile = null;
+let badgeKey = '', badgeStep = 0, post = { name: true, dare: true, tall: false, ground: 'cloth' }, postFile = null;
 const APP_LINK = 'https://gowonx.github.io/surgical-logbook/';
 
 /* ---------- the drawings, one letter for each stitch: # main thread, o second thread ---------- */
@@ -346,7 +346,7 @@ function badgesView() {
   const top = newest ? `<section class="cloth vis lead"><p class="sum"><b>${all.length}</b> ${all.length === 1 ? 'badge' : 'badges'} earned</p><button class="newest" data-badge="${esc(newest.id)}">${patchSvg(face(newest.t, newest.n))}<span><span class="pace">Newest</span><b>${esc(newest.t.name)}</b><span class="pace">${words(newest.t, newest.n)}${newest.c ? `, ${nice(newest.c.date)}` : ''}</span></span></button></section>`
     : `<section class="cloth vis lead"><p class="sum">Your first badge is close</p><p class="pace">Badges are sewn as you log cases.</p></section>`;
   const cs = some('Cases', () => 0), ps = some('Procedures', (a, b) => wonIn(b).pop() - wonIn(a).pop() || b.total - a.total);
-  return top + (next.length ? `<div class="head"><h2>Next to earn</h2></div>${next.map(nextRow).join('')}` : firstCase)
+  return top + (cases.length ? '<button class="wide" data-go="recap">Share a shift, week or month</button>' : '') + (next.length ? `<div class="head"><h2>Next to earn</h2></div>${next.map(nextRow).join('')}` : firstCase)
     + (cs.length ? `<div class="head"><h2>Cases</h2></div><div class="wall">${cs.map(tile).join('')}</div>` : '')
     + (ps.length ? `<div class="head"><h2>Procedures</h2></div><p class="mute small keyline"><i style="--c:#c3dad9"></i>Observed <i style="--c:#0d5a63"></i>Assisted <i style="--c:#f2a81d"></i>Performed</p><div class="wall">${ps.map(tile).join('')}</div>` : '');
 }
@@ -357,11 +357,9 @@ function badgeView() {
   badgeStep = n;
   const line = row.length > 1 ? `<div class="steprow" role="group" aria-label="Badges in this line">${row.map((x) => `<button data-badge="${esc(t.key)}#${x}" aria-pressed="${x === n}" aria-label="${x}${x > t.total ? ', not earned yet' : ''}">${patchSvg(face(t, x), x > t.total ? 'unsewn' : '')}</button>`).join('')}</div>` : '', back = `<button class="link back" data-go="badges">${icon('back')}Badges</button>`;
   if (!has) return `${back}<div class="onebadge">${patchSvg(face(t, n), 'unsewn')}<h2>${esc(t.name)}</h2><p class="mute">${n - t.total} more to reach ${words(t, n).toLowerCase()}.</p></div>${line}<button class="main wide" data-go="log">Log a case</button>`;
-  const tick = (k, label) => `<label class="onoff"><span>${label}</span><input type="checkbox" data-post="${k}" id="post-${k}" ${post[k] ? 'checked' : ''}><i></i></label>`;
   return `${back}<div class="onebadge"><canvas id="postpic" role="img" aria-label="${esc(`Picture to share: ${t.name}, ${words(t, n)}`)}"></canvas><p class="mute">${c ? `Earned on ${nice(c.date)}` : 'Earned before you used this app'}</p></div>${line}
-    <div class="seg" role="group" aria-label="Shape of the picture"><button data-tall="" aria-pressed="${!post.tall}">Post</button><button data-tall="1" aria-pressed="${post.tall}">Story or status</button></div>
-    ${tick('name', 'Show my name')}${tick('dare', 'Challenge others')}
-    <button class="amber wide" data-sharebadge="1">Share picture</button><p class="under gaps">The picture never shows a patient, a diagnosis, a hospital or a date.</p>`;
+    ${groundPick()}${tickRow('name', 'Show my name')}${tickRow('dare', 'Challenge others')}
+    <button class="amber wide" data-sharebadge="1">Share picture</button><p class="under gaps">The app adds no patient details, hospital or date.</p>`;
 }
 const badgeEntry = () => { const ts = tracks(), all = earned(ts), seen = new Set(), last = all.filter((b) => !seen.has(b.t.key) && seen.add(b.t.key)).slice(0, 3); return `<h3 class="cap">Badges</h3><button class="shelf" data-go="badges"><span class="three">${last.map((b) => patchSvg(face(b.t, b.n))).join('') || patchSvg({ n: 10, level: 1, shape: 'diamond', ground: 'helped' }, 'unsewn')}</span><span class="line"><b>${all.length ? `${all.length} earned` : 'None yet'}</b><span>See all</span></span></button>`; };
 // On the Progress overview: the newest badge and the next one.
@@ -374,22 +372,15 @@ function badgeRow() {
 /* ---------- the picture ---------- */
 const LINES = { S: 'M146 226C158 264 206 266 256 272C322 280 368 300 368 346C368 390 318 414 256 414C196 414 150 392 134 346', N: 'M400 226C396 136 332 78 252 78C172 78 116 128 116 196C116 214 120 230 128 242L163 226C158 216 156 207 156 196C156 150 196 118 252 118C318 118 370 150 400 226Z' };
 async function drawPost(cv, t, n) {
-  const W = 1080, H = post.tall ? 1920 : 1350, x = cv.getContext('2d'), p = patch(face(t, n)), mid = W / 2, font = (w, s) => { x.font = `${w} ${s}px Figtree, system-ui, sans-serif`; };
-  await Promise.all([400, 600, 800].map((w) => document.fonts.load(`${w} 40px Figtree`))).catch(() => {});
-  if (!cv.isConnected) return;
-  cv.width = W; cv.height = H; x.lineCap = x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.fillStyle = '#0b5058'; x.fillRect(0, 0, W, H);
-  // Cloth: faint stitches all over, and the kanga hem at the top and bottom.
-  const faint = new Path2D(); for (let j = 0; j * 36 < H; j++) for (let i = 0; i * 36 < W; i++) { const a = i * 36 + 12, b = j * 36 + 12; faint.moveTo(a, b); faint.lineTo(a + 12, b + 12); faint.moveTo(a + 12, b); faint.lineTo(a, b + 12); }
-  x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 3; x.stroke(faint);
-  [0, H - 40].forEach((y) => { x.fillStyle = '#f2a81d'; x.fillRect(0, y, W, 40); x.strokeStyle = x.fillStyle = '#0b5058'; x.lineWidth = 5; for (let i = 0; i < W; i += 80) { x.beginPath(); x.moveTo(i + 13, y + 9); x.lineTo(i + 33, y + 31); x.moveTo(i + 33, y + 9); x.lineTo(i + 13, y + 31); x.stroke(); x.beginPath(); x.moveTo(i + 62, y + 7); x.lineTo(i + 75, y + 20); x.lineTo(i + 62, y + 33); x.lineTo(i + 49, y + 20); x.fill(); } });
-  const wrap = (s, w) => s.split(' ').reduce((a, k) => { const l = a[a.length - 1]; if (l && x.measureText(`${l} ${k}`).width > w) a.push(k); else a[a.length - 1] = l ? `${l} ${k}` : k; return a; }, ['']);
-  let size = 76, title; do { font(800, size); title = wrap(t.name, 920); size -= 4; } while (title.length > 2 && size > 48); size += 4;
+  const x = await startPost(cv); if (!x) return;
+  if (post.ground !== 'cloth') { paintBadgeOver(cv, x, t, n); return endPost(cv); }
+  const W = cv.width, H = cv.height, p = patch(face(t, n)), mid = W / 2, font = inFont(x);
+  paintCloth(x, W, H); x.textAlign = 'center';
+  let size = 76, title; do { font(800, size); title = wrapText(x, t.name, 920); size -= 4; } while (title.length > 2 && size > 48); size += 4;
   const who = post.name && me.name, dare = post.dare && nextIn(t) ? `My next stop is ${nextIn(t)}. Sew along with me.` : post.dare ? 'Your turn. Sew along with me.' : '';
   const text = title.length * size * 1.1 + 74 + (who ? 104 : 0), foot = dare ? 250 : 170, room = H - 80 - foot - text - 150, k = Math.min(post.tall ? 1.95 : 1.85, room / p.h, 820 / p.w), ph = p.h * k;
   let y = 40 + Math.max(56, (H - 80 - foot - ph - 60 - text) / 2);
-  // The patch, with a soft shadow so that it sits on the cloth.
-  x.save(); x.translate(mid - p.w * k / 2, y); x.scale(k, k); const out = new Path2D(p.outline); x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 44; x.shadowOffsetY = 16; x.fillStyle = p.cloth; x.fill(out); x.restore(); x.strokeStyle = p.cloth; x.lineWidth = 6; x.stroke(out); x.lineWidth = 3.1; p.threads.forEach(([c, d]) => { x.strokeStyle = c; x.stroke(new Path2D(d)); }); x.restore();
+  paintPatch(x, p, mid - p.w * k / 2, y, k);
   y += ph + 60 + size * .8; x.fillStyle = '#fff'; font(800, size); title.forEach((l) => { x.fillText(l, mid, y); y += size * 1.1; });
   font(600, 52); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), mid, y += 8);
   if (who) { font(600, 38); x.fillStyle = '#fff'; x.fillText(me.name.length > 44 ? `${me.name.slice(0, 43)}…` : me.name, mid, y += 74); font(400, 32); x.fillStyle = '#cfe5e5'; x.fillText(levelText(me), mid, y += 44); }
@@ -398,16 +389,14 @@ async function drawPost(cv, t, n) {
   font(800, 34); const word = 'S T I T C H', ww = x.measureText(word).width, left = mid - (ww + 62) / 2, by = H - 124; x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(word, left + 62, by);
   x.save(); x.translate(left - 14, by - 46); x.scale(.135, .135); x.strokeStyle = '#f2a81d'; x.lineWidth = 36; x.stroke(new Path2D(LINES.S)); x.fill(new Path2D(LINES.N)); x.restore();
   x.textAlign = 'center'; font(400, 26); x.fillStyle = '#cfe5e5'; x.fillText(`${APP_LINK.replace(/^https:\/\/|\/$/g, '')}${cases.some((c) => c.example) ? '  ·  example data' : ''}`, mid, H - 68);
-  // Made ready now, because phones only open the share sheet straight after a tap.
-  postFile = null; cv.toBlob((f) => { if (cv.isConnected) postFile = f; }, 'image/png');
+  endPost(cv);
 }
 function badgeDrawn() { const cv = $('postpic'), t = cv && tracks().find((x) => x.key === badgeKey); if (t) drawPost(cv, t, badgeStep).catch((e) => console.error(e)); }
 async function shareBadge() {
   const t = tracks().find((x) => x.key === badgeKey);
   if (!t || !postFile) return toast('The picture is still being made. Please try again.');
-  const name = `stitch-badge-${badgeStep}.png`, file = new File([postFile], name, { type: 'image/png' }), next = nextIn(t), text = `${t.name}: ${words(t, badgeStep).toLowerCase()}.${post.dare ? ` ${next ? `Next stop, ${next}.` : 'Your turn.'} Keep your own logbook and sew along: ${APP_LINK}` : ''}`;
-  if (!inClaude && phone && navigator.canShare?.({ files: [file], text })) { try { await navigator.share({ files: [file], text }); } catch (e) { if (e.name !== 'AbortError') toast('The picture could not be shared.'); } return; }
-  try { if (await deliver(postFile, name)) toast('Picture saved'); } catch (e) { console.error(e); toast('The picture was not saved.'); }
+  const next = nextIn(t), text = `${t.name}: ${words(t, badgeStep).toLowerCase()}.${post.dare ? ` ${next ? `Next stop, ${next}.` : 'Your turn.'} Keep your own logbook and sew along: ${APP_LINK}` : ''}`;
+  return sendPost(`stitch-badge-${badgeStep}`, text);
 }
 // Said once, straight after the case that earned it.
 function tellBadge(before) {
@@ -422,4 +411,4 @@ document.addEventListener('click', (e) => {
   else if ('tall' in d) { post.tall = !!d.tall; inPlace('[data-tall][aria-pressed=true]'); }
   else if (d.sharebadge) shareBadge();
 });
-document.addEventListener('change', (e) => { const k = e.target.dataset?.post; if (k) { post[k] = e.target.checked; badgeDrawn(); } });
+document.addEventListener('change', (e) => { const k = e.target.dataset?.post; if (k) { post[k] = e.target.checked; redrawPost(); } });
