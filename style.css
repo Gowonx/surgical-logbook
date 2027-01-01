@@ -134,7 +134,7 @@ textarea{min-height:92px;resize:vertical;display:block}
 
 /* Tab bar, with a round button for logging, sewn onto the thread. A diamond always means a badge. One thread runs along it, and its only stitch marks the page that is open.
    --at is where that page's button is (app.js), so the stitch slides there. */
-@property --at{syntax:"<length>";inherits:true;initial-value:-40px}
+@property --at{syntax:"<length>";inherits:true;initial-value:-40px}@property --round{syntax:"<angle>";inherits:true;initial-value:360deg}
 nav{position:fixed;inset:auto 0 0;z-index:5;display:flex;justify-content:center;padding:16px 4px calc(2px + env(safe-area-inset-bottom,0px))}
 /* There is no bar: what scrolls down fades out behind the menu, and the page with its print goes on. So this is a second copy of the page, print in the same place, that shows more and more towards the bottom. */
 .navfade,.navfade::before{position:fixed;inset:0;pointer-events:none}.navfade{--h:calc(72px + env(safe-area-inset-bottom,0px));z-index:-1;background:var(--bg);-webkit-mask:var(--fade);mask:var(--fade);--fade:linear-gradient(to top,#000 var(--h),#000000f4 calc(var(--h) + 6px),#000000d7 calc(var(--h) + 12px),#000000ae calc(var(--h) + 18px),#00000080 calc(var(--h) + 24px),#00000051 calc(var(--h) + 30px),#00000028 calc(var(--h) + 36px),#0000000b calc(var(--h) + 42px),#0000 calc(var(--h) + 48px))}
@@ -296,7 +296,7 @@ html:has(body.ob){background:var(--teal)}
 
 /* Motion. Things are sewn: an x is made one arm after the other, and the stitches of the charts travel (flow.js). The rest is short and only says where something came from.
    --sew is the time for one x. Anything that moves can be interrupted, and with motion turned off in the phone's settings only soft changes of light are left. */
-#air{position:fixed;inset:0;z-index:4;pointer-events:none}.entry.away:is(.entry)::before,.entry.away::after{opacity:0}
+.onebadge{position:relative}.onebadge .cover{position:absolute;background:none;margin:0;max-height:none;aspect-ratio:auto}.carried{position:fixed;z-index:6;pointer-events:none;transform-origin:0 0;max-width:none!important}.opening{position:fixed!important;z-index:20;box-shadow:0 12px 34px #00282d4d;margin:0!important;transform-origin:-7px 50%;backface-visibility:hidden;pointer-events:none}::view-transition-group(root){animation-duration:.22s}#air{position:fixed;inset:0;z-index:4;pointer-events:none}.entry.away:is(.entry)::before,.entry.away::after{opacity:0}
 button,.btn,summary::after{transition:background-color .14s,color .14s,border-color .14s,box-shadow .14s,transform .14s ease-out}nav a{transition:color .18s}
 #toast{opacity:0;transition:opacity .16s ease-in,transform .16s ease-in,display .16s allow-discrete}#toast.on{opacity:1;transition:opacity .2s ease-out,transform .26s cubic-bezier(.2,.8,.2,1)}
 dialog{opacity:0;transition:opacity .15s ease-in,transform .15s ease-in,overlay .15s allow-discrete,display .15s allow-discrete}dialog::backdrop{opacity:0;transition:opacity .15s ease-in,overlay .15s allow-discrete,display .15s allow-discrete}
@@ -315,11 +315,17 @@ i.sewing{--o:2.5px}.tk i.sewing{--l:12px;--o:1px}.marks i.sewing{--l:14px;--o:3.
 #toast{transform:translateY(14px)}#toast.on{transform:none}dialog{transform:translateY(20px)}dialog.ask{transform:scale(.97)}dialog[open]{transform:none}
 @starting-style{#toast.on{transform:translateY(14px)}dialog[open]{transform:translateY(28px)}dialog.ask[open]{transform:scale(.96)}}
 details{interpolate-size:allow-keywords}details::details-content{block-size:0;overflow-y:clip;transition:block-size .24s cubic-bezier(.2,.8,.2,1),content-visibility .24s allow-discrete,overflow .24s allow-discrete}details[open]::details-content{block-size:auto;overflow-y:visible}
-.step>*:not(.rail){animation:in .38s cubic-bezier(.2,.7,.3,1) both}.step>h1{animation-delay:.04s}@keyframes in{from{opacity:0;transform:translateX(26px)}}
+.isback .rail :is(.new,.run){animation:none!important}.step>*:not(.rail){animation:in .38s cubic-bezier(.2,.7,.3,1) both}.isback .step>*:not(.rail){animation-name:back}@keyframes back{from{opacity:0;transform:translateX(-26px)}}.step>h1{animation-delay:.04s}@keyframes in{from{opacity:0;transform:translateX(26px)}}
 .rail .new,.hello .thread,.rail .run{stroke-dasharray:1;animation:sew .5s .1s ease-out both}.hello .thread{animation-duration:.9s;animation-delay:.15s}@keyframes sew{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .hello .needle,.hello .eye{animation:needle .6s ease-out both}@keyframes needle{from{opacity:0;transform:translate(26px,18px)}}
 .brand h1,.brand p,.acts{animation:rise .4s .2s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
-.ob-ready .rail .now{animation:beat 1.4s ease-in-out infinite}@keyframes beat{50%{r:9px}}
+.ob-ready .rail .now{animation:beat 1.4s ease-in-out 3}@keyframes beat{50%{r:9px}}
+/* The edge of the cover is sewn round it when the logbook is ready */
+.ob-ready .cover-plate::after{-webkit-mask:conic-gradient(#000 var(--round),#0000 0);mask:conic-gradient(#000 var(--round),#0000 0);animation:round .9s .3s cubic-bezier(.4,0,.3,1) both}@keyframes round{from{--round:var(--r0,0deg)}to{--round:var(--r1,360deg)}}
+/* A goal gets the stitch of the case that was just saved, once that stitch has landed on the chart */
+.fresh{stroke-dasharray:1;animation:sew .32s .98s ease-out both}.join.fresh{animation-duration:.2s;animation-delay:.84s}
+.err{animation:hint .2s ease-out}@keyframes hint{from{opacity:0;transform:translateY(-5px)}}
+.rings svg{transform-origin:50% 12%;animation:ring .9s .35s ease-in-out}@keyframes ring{20%{transform:rotate(14deg)}40%{transform:rotate(-11deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
 .picked{animation:tug .3s ease-out}@keyframes tug{40%{transform:scale(.98)}}
 }
 /* The numbers for a rotation */

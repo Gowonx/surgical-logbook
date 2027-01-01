@@ -44,7 +44,9 @@ const setTotal = (rows) => once(rows).reduce((a, r) => a + r.n, 0);
 // Holes up to the minimum, then dots up to the most that count. A long line uses one stitch for a few cases.
 function longSew(g) {
   const top = Math.max(g.n, g.max || 0), each = Math.max(1, Math.ceil(top / 60)), n = Math.ceil(g.n / each), all = Math.ceil(top / each), sewn = g.done >= top ? all : g.done >= g.n ? Math.max(n, Math.floor(g.done / each)) : Math.floor(g.done / each);
-  return { svg: sew(sewn, all, g.cl, n), each };
+  // With a few cases to a stitch, a new case only now and then makes a new one.
+  const less = g.done - 1, was = less >= top ? all : less >= g.n ? Math.max(n, Math.floor(less / each)) : Math.floor(less / each);
+  return { svg: sew(sewn, all, g.cl, n, g.fresh && was < sewn), each };
 }
 const volNote = (g) => (!g.max ? '' : g.done > g.max ? `${g.max} count, ${g.done - g.max} extra` : g.done === g.max ? 'The most that count' : `Up to ${g.max} count`);
 

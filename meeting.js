@@ -69,7 +69,7 @@ function summaryPage() {
   const row = (r, i) => { const y = RH * (i + .5), l = r.l.filter((_, j) => j % each === 0); return `<text x="0" y="${y + 4.5}">${MON[r.k.slice(5) - 1]} ${r.k.slice(0, 4)}</text>${l.map((c, j) => cross(+(L + GAP * (j + .5)).toFixed(1), y, c.kind === 'procedure' ? 'op' : 'cl', r0)).join('')}${l.length ? `<text class="strong" x="${(L + GAP * l.length + 8).toFixed(1)}" y="${y + 4.5}">${r.l.length}</text>` : `<circle cx="${L + GAP / 2}" cy="${y}" r="1.6"/>`}`; };
   const sub = !m.n ? 'Nothing was logged in this time.' : `${[m.ops && `${pl(m.ops, 'procedure')}, ${m.own} done yourself`, rest && pl(rest, 'clerkship')].filter(Boolean).join(', and ')}. ${!asks('sup') ? '' : m.signed === m.n ? 'All are signed.' : `${m.signed || 'None'} ${m.signed === 1 ? 'is' : 'are'} signed.`}`;
   const agreed = s.last?.lines.length ? ['Agreed last time', linesNow(s.last.lines)] : null, goalsNow = !agreed && [...deptGoals(), ...ownGoals().filter((g) => !g.over)].slice(0, 6);
-  return [`<b>${m.n}</b> ${m.n === 1 ? 'case' : 'cases'} ${s.t}`, sub, `<svg class="steps" viewBox="0 0 ${W} ${RH * rows.length}" role="img" aria-label="Cases in each month">${rows.map(row).join('')}</svg>${legend2(m.ops, rest, each)}${agreed ? `<h3>${agreed[0]}</h3>${agreed[1]}` : goalsNow.length ? `<h3>Your goals now</h3><ul class="mtnow">${goalsNow.map((g) => `<li><span><b>${esc(g.name)}</b><i class="${g.done >= g.n ? 'full' : ''}">${g.done >= g.n ? 'Done ✓' : `${g.done} of ${g.n}`}</i></span>${longSew(g).svg}</li>`).join('')}</ul>` : ''}`];
+  return [`<b>${m.n}</b> ${m.n === 1 ? 'case' : 'cases'} ${s.t}`, sub, `<svg class="steps"${stands('month', rows.flatMap((r) => shared(r.l, each, Math.ceil(r.l.length / each))))} viewBox="0 0 ${W} ${RH * rows.length}" role="img" aria-label="Cases in each month">${rows.map(row).join('')}</svg>${legend2(m.ops, rest, each)}${agreed ? `<h3>${agreed[0]}</h3>${agreed[1]}` : goalsNow.length ? `<h3>Your goals now</h3><ul class="mtnow">${goalsNow.map((g) => `<li><span><b>${esc(g.name)}</b><i class="${g.done >= g.n ? 'full' : ''}">${g.done >= g.n ? 'Done ✓' : `${g.done} of ${g.n}`}</i></span>${longSew(g).svg}</li>`).join('')}</ul>` : ''}`];
 }
 const legend2 = (ops, rest, each) => `<div class="legend">${ops ? `<span><svg viewBox="0 0 12 12">${cross(6, 6, 'op')}</svg>Procedure</span>` : ''}${rest ? `<span><svg viewBox="0 0 12 12">${cross(6, 6, 'cl')}</svg>Clerkship</span>` : ''}${each > 1 ? `<span>One stitch is ${each} cases</span>` : ''}</div>`;
 // What is still missing: an intern's required procedures, a student's rotation goals, or else the operations of the specialty never assisted or done.
@@ -83,14 +83,16 @@ const agreedOn = (what) => meet.lines.some((l) => l.what === what);
 function gapsPage() {
   const l = gapList(), seen = l.filter((x) => x.half).length, own = me.level !== 'intern' && !department(), tail = 'Click one to agree on it.';
   const sum = !l.length ? (own ? 'You have assisted or done every procedure on the list' : 'Everything you need here is done') : own ? `<b>${l.length}</b> ${l.length === 1 ? 'procedure' : 'procedures'} you have not assisted or done` : me.level === 'intern' ? `<b>${l.length}</b> required ${l.length === 1 ? 'procedure' : 'procedures'} to finish` : `<b>${l.length}</b> rotation ${l.length === 1 ? 'goal' : 'goals'} to finish`;
-  return [sum, !l.length ? '' : own && seen ? `You have observed ${seen} of them. ${tail}` : tail, `<div class="mtgaps">${[...new Set(l.map((x) => x.g))].map((g) => `<section><h3>${esc(g)}</h3>${l.map((x, i) => (x.g === g ? `<button data-mt="gap" data-i="${i}" aria-pressed="${agreedOn(x.what)}"><svg viewBox="0 0 16 16" aria-hidden="true">${gapMark(x)}</svg><span>${esc(x.name)}</span>${x.sub ? `<i>${x.sub}</i>` : ''}</button>` : '')).join('')}</section>`).join('')}</div>`];
+  return [sum, !l.length ? '' : own && seen ? `You have observed ${seen} of them. ${tail}` : tail, `<div class="mtgaps">${[...new Set(l.map((x) => x.g))].map((g) => `<section><h3>${esc(g)}</h3>${l.map((x, i) => (x.g === g ? `<button data-mt="gap" data-i="${i}" aria-pressed="${agreedOn(x.what)}"><svg${agreedOn(x.what) ? stands('gap', agreedNo(x.what)) : ''} viewBox="0 0 16 16" aria-hidden="true">${gapMark(x)}</svg><span>${esc(x.name)}</span>${x.sub ? `<i>${x.sub}</i>` : ''}</button>` : '')).join('')}</section>`).join('')}</div>`];
 }
+// What is agreed on a page and in the list beside it is the same thing, so its stitch goes from one to the other (flow.js).
+const agreedNo = (what) => [[{ id: `agreed:${what}` }]];
 const gapMark = (x) => (agreedOn(x.what) ? cross(8, 8, 'op', 5) : x.half && !x.sub ? '<path class="op" d="M4 12l8 -8"/>' : '<circle cx="8" cy="8" r="2.2"/>');
 const noTitle = (s) => plain(s).replace(/^(dr|prof|professor|mr|mrs|ms|miss|sr) /, '');
 function signPage() {
   if (!asks('sup')) return ['Your logbook has no signatures', 'Supervisors are switched off in your logbook format.', ''];
   const list = unsigned(), rows = bySupervisor(list), mine = rows.findIndex(([, g]) => g[0].sup.trim() && noTitle(g[0].sup) === noTitle(meet.who)), n = mine < 0 ? 0 : rows[mine][1].length, top = mine > 0 ? [rows[mine], ...rows.filter((_, i) => i !== mine)] : rows, W = Math.min(26, Math.floor((CHART.w - 330) / 19));
-  const row = ([, g], i) => { const s = g[0].sup.trim(), one = i === 0 && n; return `<div class="${one ? 'one' : ''}"><span>${s ? esc(s) : 'No supervisor named'}</span><svg viewBox="0 0 ${Math.min(W, g.length) * 19} 18" width="${Math.min(W, g.length) * 19}" height="18" aria-hidden="true">${g.slice(0, W).map((c, j) => cross(9.5 + j * 19, 9, c.kind === 'procedure' ? 'op' : 'cl', 5.4)).join('')}</svg><b>${g.length}</b></div>`; };
+  const row = ([, g], i) => { const s = g[0].sup.trim(), one = i === 0 && n; return `<div class="${one ? 'one' : ''}"><span>${s ? esc(s) : 'No supervisor named'}</span><svg${stands('wait', g.slice(0, W).map((c) => [c]))} viewBox="0 0 ${Math.min(W, g.length) * 19} 18" width="${Math.min(W, g.length) * 19}" height="18" aria-hidden="true">${g.slice(0, W).map((c, j) => cross(9.5 + j * 19, 9, c.kind === 'procedure' ? 'op' : 'cl', 5.4)).join('')}</svg><b>${g.length}</b></div>`; };
   return [list.length ? `<b>${list.length}</b> ${list.length === 1 ? 'case waits' : 'cases wait'} for a signature` : 'Every case is signed', !list.length ? '' : n ? `${n === list.length ? (n === 1 ? 'It is' : 'All of them are') : `${n} of them ${n === 1 ? 'is' : 'are'}`} with ${esc(meet.who)}.` : `None of them name ${esc(meet.who)}.`,
     list.length ? `<div class="mtwho">${top.slice(0, 7).map(row).join('')}</div>${top.length > 7 ? `<p class="more">${top.length - 7} more</p>` : ''}<p class="mtdo">${n ? `<button class="amber" data-mt="signhis">Sign ${count(n)} now</button>` : ''}<button class="ghost" data-mt="signsome">Choose cases to sign</button></p>` : ''];
 }
@@ -108,10 +110,15 @@ function bigHtml() {
     <div class="mtroad" role="navigation" aria-label="Pages of the review">${STOPS.map((s, i) => `<button data-mt="to" data-i="${i}" ${i === meet.at ? 'aria-current="step"' : ''}><svg viewBox="0 0 20 20" aria-hidden="true">${i === meet.at ? cross(10, 10, 'op', 6) : '<circle cx="10" cy="10" r="3"/>'}</svg>${s}</button>`).join('')}</div>`;
 }
 function drawBig(dir) {
-  const b = $('mtbig'); b.classList.remove('long'); b.innerHTML = bigHtml(); b.scrollTop = 0; b.classList.toggle('long', b.scrollHeight > b.clientHeight + 2); fullWord(); hideTip();
-  if (dir && b.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) b.querySelectorAll('h2,.mtlead,.mtvis').forEach((x, i) => x.animate([{ opacity: 0, transform: `translateX(${dir * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 35, easing: 'ease-out', fill: 'backwards' }));
+  const b = $('mtbig'), here = dir && b.querySelector('.mtroad [aria-current] svg')?.getBoundingClientRect().left; b.classList.remove('long'); b.innerHTML = bigHtml(); b.scrollTop = 0; b.classList.toggle('long', b.scrollHeight > b.clientHeight + 2); fullWord(); hideTip();
+  if (dir && b.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    // The words come from the side of the next page. A drawing whose stitches travel stays in its place, or they would miss it. The x on the road moves one stop on.
+    const flies = b.querySelector('.mtvis [data-sewn]');
+    b.querySelectorAll('h2,.mtlead,.mtvis').forEach((x, i) => x.animate(x.matches('.mtvis') && flies ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${dir * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 35, easing: 'ease-out', fill: 'backwards' }));
+    const x = b.querySelector('.mtroad [aria-current] svg'), by = here === undefined ? 0 : here - x.getBoundingClientRect().left; if (by) { x.parentElement.style.zIndex = 1; x.animate([{ transform: `translateX(${by}px) rotate(${-dir * 90}deg)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.3,0,.1,1)' }); }
+  }
 }
-function toPage(i) { i = Math.min(STOPS.length - 1, Math.max(0, i)); if (i === meet.at) return; const dir = i > meet.at ? 1 : -1, here = document.activeElement?.closest?.('.mtroad'); meet.at = i; keepMeet(); drawBig(dir); if (here) document.querySelector('.mtroad [aria-current]').focus({ preventScroll: true }); }
+function toPage(i) { i = Math.min(STOPS.length - 1, Math.max(0, i)); if (i === meet.at) return; const dir = i > meet.at ? 1 : -1, here = document.activeElement?.closest?.('.mtroad'); meet.at = i; keepMeet(); travel(() => drawBig(dir)); if (here) document.querySelector('.mtroad [aria-current]').focus({ preventScroll: true }); }
 const fullWord = () => { if ($('mtfull')) $('mtfull').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; };
 document.addEventListener('fullscreenchange', fullWord);
 const noFull = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
@@ -127,14 +134,18 @@ function sideHtml() {
 }
 function lineHtml(l, i) {
   const gone = `<button class="gone1" data-mt="cut" data-i="${i}" aria-label="Remove ${esc(l.text || goalName(l.what))}">×</button>`;
-  return l.text ? `<li data-l="${i}">${x12('procedure')}<span><b>${esc(l.text)}</b></span>${gone}</li>` : `<li data-l="${i}">${x12(isClerking(l.what) ? 'clerked' : 'procedure')}<span><b>${esc(goalName(l.what))}</b><span class="mute"><input type="number" data-lk="n" min="1" max="${GOAL_MAX}" value="${l.n}" aria-label="How many"> by <input type="date" data-lk="by" min="${day()}" value="${l.by}" aria-label="By when"></span></span>${gone}</li>`;
+  const x = (kind) => x12(kind).replace('<svg', `<svg${stands('agreed', agreedNo(l.text || l.what))}`);
+  return l.text ? `<li data-l="${i}">${x('procedure')}<span><b>${esc(l.text)}</b></span>${gone}</li>` : `<li data-l="${i}">${x(isClerking(l.what) ? 'clerked' : 'procedure')}<span><b>${esc(goalName(l.what))}</b><span class="mute"><input type="number" data-lk="n" min="1" max="${GOAL_MAX}" value="${l.n}" aria-label="How many"> by <input type="date" data-lk="by" min="${day()}" value="${l.by}" aria-label="By when"></span></span>${gone}</li>`;
 }
 function drawSide() { $('mtside').innerHTML = sideHtml(); drawSug(); dateWords(); }
 function drawLines() { $('mtl').innerHTML = meet.lines.map(lineHtml).join(''); $('mttext').placeholder = nextHint(); keepMeet(); dateWords(); if (meet.at === 4) { const y = $('mtbig').scrollTop; drawBig(); $('mtbig').scrollTop = y; } }
+// The lines of the list and what is under them make room, or close up.
+const moveLines = (draw) => shuffle('#mtl li,.mtadd,.mtend', (x) => x.className || x.querySelector('b').textContent, draw);
 function addLine(l) {
   const at = l.what ? meet.lines.findIndex((x) => x.what === l.what) : -1;
   if (at >= 0) { if (l.n) meet.lines[at].n = l.n; } else if (meet.lines.length >= MOST_LINES) return toast(`A review holds ${MOST_LINES} points.`); else meet.lines.push(l.what ? { what: l.what, n: l.n || 3, by: usualBy(), from: day() } : { text: l.text });
-  mtText = ''; $('mttext').value = ''; drawSug(); drawLines(); $('mtl').lastElementChild.scrollIntoView({ block: 'nearest' });
+  mtText = ''; $('mttext').value = ''; drawSug(); const gap = meet.at === 4 && l.what && at < 0; travel(() => moveLines(() => { drawLines(); $('mtl').lastElementChild.scrollIntoView({ block: 'nearest' }); }));
+  if (at < 0 && !gap) sewDown($('mtl').lastElementChild.querySelectorAll('.x path'), 60);
 }
 // What is typed is looked for among the counts and the procedures. A number in front says how many. Anything else is kept as words.
 function findWhat(typed) {
@@ -172,7 +183,7 @@ async function signLate() {
   if (!signFits(e, name, post, $('lateform'))) return;
   const was = reviews, put = async (l) => { try { await Store.set('reviews', l); reviews = l; } catch (x) { failed(x); return false; } return true; };
   if (!(await put(reviews.map((r) => (r.id === id ? { ...r, sign: { id: uid(), name, post, at: Date.now(), ink: signing.ink } } : r))))) return;
-  signing = null; show(); toast('Review signed', 'Undo', async () => { if (await put(was) && location.hash === '#meeting') show(false); });
+  signing = null; soon(carryInk('.mtrev[open] .mtsig .ink')); show(); toast('Review signed', 'Undo', async () => { if (await put(was) && location.hash === '#meeting') show(false); });
 }
 // What a signature needs: another person's name, their position, and something drawn.
 function signFits(e, name, post, form) {
@@ -188,7 +199,7 @@ async function finishReview(signed) {
   try { await Store.set('reviews', all); } catch (x) { return failed(x); } reviews = all;
   const fresh = lines.filter((l) => l.what && !goals.some((g) => g.when === 'date' && g.what === l.what && g.by === l.by && g.n >= l.n)).map((l) => cleanGoal({ id: uid(), what: l.what, n: l.n, when: 'date', by: l.by, from: today })), room = Math.max(0, 30 - goals.length), took = fresh.slice(0, room);
   if (took.length) await keepGoals(goals.concat(took));
-  clearTimeout(meetTimer); meet = null; signing = null; asking = false; mtText = ''; await Store.set('meeting', null).catch(() => {}); noFull(); show();
+  clearTimeout(meetTimer); meet = null; signing = null; asking = false; mtText = ''; await Store.set('meeting', null).catch(() => {}); noFull(); if (signed) soon(carryInk('.mtrev[open] .mtsig .ink')); show();
   toast(`${signed ? 'Review signed' : 'Review saved'}${took.length ? `. ${took.length === 1 ? 'One new goal is' : `${took.length} new goals are`} on Home` : ''}${fresh.length > room ? '. You already have 30 goals, so the rest were not added' : ''}`);
 }
 
@@ -206,8 +217,8 @@ const MEET = {
   resume() { meet.on = true; keepMeet(); show(); }, leave() { meet.on = false; asking = false; signing = null; keepMeet(); noFull(); show(); },
   drop() { const was = meet; meet = null; keepMeet(); show(false); toast('Review discarded', 'Undo', () => { if (meet) return; meet = was; keepMeet(); if (location.hash === '#meeting') show(false); }); },
   to(b) { toPage(+b.dataset.i); }, full() { if (document.fullscreenElement) noFull(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
-  gap(b) { const x = gapList()[b.dataset.i], i = +b.dataset.i; if (asking) { asking = false; signing = null; drawSide(); } if (agreedOn(x.what)) { meet.lines = meet.lines.filter((l) => l.what !== x.what); drawLines(); } else addLine({ what: x.what, n: x.n }); document.querySelector(`[data-mt=gap][data-i="${i}"]`)?.focus({ preventScroll: true }); },
-  hit(b) { takeHit(+b.dataset.i); }, cut(b) { meet.lines.splice(+b.dataset.i, 1); drawLines(); $('mttext').focus({ preventScroll: true }); },
+  gap(b) { const x = gapList()[b.dataset.i], i = +b.dataset.i; if (asking) { asking = false; signing = null; drawSide(); } if (agreedOn(x.what)) { meet.lines = meet.lines.filter((l) => l.what !== x.what); moveLines(drawLines); } else { const m = b.querySelector('svg'); m.innerHTML = cross(8, 8, 'op', 5); Object.assign(m.dataset, { chart: 'gap', sewn: caseNo(agreedNo(x.what)[0][0]) }); addLine({ what: x.what, n: x.n }); } document.querySelector(`[data-mt=gap][data-i="${i}"]`)?.focus({ preventScroll: true }); },
+  hit(b) { takeHit(+b.dataset.i); }, cut(b) { meet.lines.splice(+b.dataset.i, 1); moveLines(drawLines); $('mttext').focus({ preventScroll: true }); },
   ask() { if (mtText.trim()) { takeHit(mtOn); if (mtText.trim()) return; } asking = true; signing = { step: 0, ids: new Set(), name: meet.who, post: meet.post, ink: '' }; drawSide(); $('mtside').scrollTop = 0; }, unask() { asking = false; signing = null; drawSide(); }, nosign() { finishReview(false); },
   signhis() { const ids = unsigned().filter((c) => c.sup.trim() && noTitle(c.sup) === noTitle(meet.who)).map((c) => c.id); asking = false; signFor(ids); Object.assign(signing, { back: 'meeting', name: signing.name || meet.who, post: signing.post || meet.post }); show(); },
   signsome() { asking = false; signing = { step: 1, ids: new Set(), back: 'meeting', by: [meet.who, meet.post] }; go('sign'); },

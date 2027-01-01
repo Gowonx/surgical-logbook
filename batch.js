@@ -74,8 +74,9 @@ function fitCells(one) { if (GROWS) return; (one ? [one] : document.querySelecto
 const firstGap = () => document.querySelector('.grid td.miss :is(textarea,select,input)') || [...document.querySelectorAll('.grid tbody tr')].find((tr) => !begun(batch.rows[batch.kind][tr.dataset.r]))?.querySelector('textarea,select,input');
 // After a change: the mark in front of the row, the cells still missing, the count below, and always three empty rows at the end.
 function rowChanged(tr) {
-  const i = +tr.dataset.r, l = batch.rows[batch.kind], r = l[i], gaps = gapsOf(r), here = tr.contains(document.activeElement);
+  const i = +tr.dataset.r, l = batch.rows[batch.kind], r = l[i], gaps = gapsOf(r), here = tr.contains(document.activeElement), sewnYet = !!tr.querySelector('.sewnx');
   tr.querySelector('.no').innerHTML = `${rowHead(r, i)}${begun(r) ? `<button data-batch="drop" tabindex="-1" aria-label="Remove row ${i + 1}" data-tip="Remove this row">×</button>` : ''}`;
+  if (!sewnYet) sewDown(tr.querySelectorAll('.sewnx path'));
   tr.querySelectorAll('[data-c]').forEach((td) => td.classList.toggle('miss', gaps.has(td.dataset.c)));
   tr.classList.toggle('now', here);
   const last = l.reduce((a, x, n) => (begun(x) ? n : a), -1), had = l.length; while (l.length < last + 4 && l.length < MOST_ROWS) l.push({ ...ROW });
@@ -212,7 +213,7 @@ function addPasted() {
     r.size = saySize(v('size')) || r.size; return r;
   }).filter(begun), fresh = made.filter((r) => !twin(r)), old = made.length - fresh.length;
   // The window is closed first, because closing it puts the cursor back in a row that may be gone afterwards.
-  pasted = null; $('match').close(); $('match').innerHTML = ''; batch.rows[batch.kind] = l.filter(begun).concat(fresh).slice(0, MOST_ROWS); keepBatch(); show(false); firstGap()?.focus({ preventScroll: true });
+  pasted = null; $('match').close(); $('match').innerHTML = ''; batch.rows[batch.kind] = l.filter(begun).concat(fresh).slice(0, MOST_ROWS); keepBatch(); soon(() => comeIn([...document.querySelectorAll('#rows tr')].slice(before.filter(begun).length).slice(0, fresh.length))); show(false); firstGap()?.focus({ preventScroll: true });
   const n = (x) => `${x} ${x === 1 ? 'row' : 'rows'}`; toast(`${fresh.length ? `${n(fresh.length)} added` : 'Nothing new'}${old ? `. ${n(old)} ${old === 1 ? 'is' : 'are'} already in your logbook` : ''}`, fresh.length ? 'Undo' : '', () => { batch.rows[batch.kind] = before; keepBatch(); show(false); });
 }
 
@@ -226,19 +227,23 @@ function notReady(all) {
   document.querySelector('.grid').classList.add('told'); firstGap()?.focus(); shutSug();
   toast(`Row ${i + 1} still needs: ${some.join(', ')}${need.length > some.length ? ` and ${need.length - some.length} more` : ''}.`);
 }
+// Which row a row was before those in gone were taken out.
+const rowPast = (gone) => (x, after) => { let r = +x.dataset.r; if (after) [...gone].sort((a, b) => a - b).forEach((g) => { if (g <= r) r++; }); return r; };
 async function saveList() {
   const k = batch.kind, all = batch.rows[k], go1 = all.filter(ready), now = Date.now(); if (!go1.length || Object.keys(sharedLeft()).length) return notReady(all);
   let made; try { made = go1.map((r, i) => { const c = rowCase(r); ['dx', 'ind', 'sup', 'hospital', 'rotation'].forEach((x) => { c[x] = String(c[x]).replace(/\s+/g, ' ').trim(); }); return clean({ ...c, id: uid(), made: now + i, sign: null, sub: null }); }); } catch (x) { return failed(x); }
   const had = new Set(earned().map((x) => x.id)); try { await Store.put(made); } catch (x) { return failed(x); }
+  // Each row that is saved has an x in front of it. That is the stitch that goes to the chart.
+  const rows = batch.rows[k]; go1.forEach((r, i) => { const x = document.querySelector(`#rows tr[data-r="${rows.indexOf(r)}"] .sewnx`); if (x) { x.dataset.chart = 'sown'; x.dataset.sewn = caseNo(made[i]); } });
   cases = cases.concat(made); batch.rows[k] = all.filter((r) => begun(r) && !ready(r)); const left = batch.rows[k].length; clearTimeout(batchTimer); await Store.set('batch', { ...batch, ok: false }).catch(() => {});
   navigator.storage?.persist?.().catch(() => {}); heatKind = k;
-  if (left) show(false); else go('home');
+  if (left) shuffle('#rows tr', rowPast(go1.map((r) => rows.indexOf(r))), () => show(false)); else go('home');
   const undo = async () => { try { await Store.del(made.map((c) => c.id)); } catch (x) { return failed(x); } const ids = new Set(made.map((c) => c.id)); cases = cases.filter((c) => !ids.has(c.id)); batch.rows[k] = go1.concat(batch.rows[k].filter(begun)); keepBatch(); if (location.hash === '#theatre') show(false); else go('theatre'); };
   const say = () => toast(`${count(made.length)} saved${left ? `. ${left} still to finish` : ''}`, 'Undo', undo); say(); if (!left && earned().some((x) => !had.has(x.id))) setTimeout(() => tellBadge(had), 9200);
 }
 const BATCH = {
   save: saveList, addrows: addPasted, nomatch() { $('match').close(); $('match').innerHTML = ''; pasted = null; },
-  drop(b) { const [, i] = rowAt(b), l = batch.rows[batch.kind], was = l[i]; l.splice(i, 1); keepBatch(); show(false); toast('Row removed', 'Undo', () => { batch.rows[batch.kind].splice(i, 0, was); keepBatch(); show(false); }); },
+  drop(b) { const [, i] = rowAt(b), l = batch.rows[batch.kind], was = l[i]; l.splice(i, 1); keepBatch(); shuffle('#rows tr', rowPast([i]), () => show(false)); toast('Row removed', 'Undo', () => { batch.rows[batch.kind].splice(i, 0, was); keepBatch(); shuffle('#rows tr', (x, after) => +x.dataset.r - (after && +x.dataset.r > i ? 1 : after && +x.dataset.r === i ? .5 : 0), () => show(false)); }); },
   empty() { const k = batch.kind, was = batch.rows[k]; batch.rows[k] = []; keepBatch(); show(false); firstGap()?.focus({ preventScroll: true }); toast('List cleared', 'Undo', () => { batch.rows[k] = was; keepBatch(); show(false); }); },
   async paste() { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { return toast(hovers.matches ? `Copy the rows, click in the table and press ${CMD}V.` : 'Copy the rows, then tap a cell in the table, hold and choose Paste.'); } if (t.trim()) startPaste(t); else toast('Copy the rows first, then press Paste rows.'); },
 };

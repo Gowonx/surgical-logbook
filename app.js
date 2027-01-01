@@ -397,8 +397,8 @@ function show(focus = true) {
   document.querySelectorAll('#nav .signs').forEach((a) => { a.hidden = !menu[a.hash]; }); document.querySelector('.navn').textContent = inbox?.waiting.length || '';
   $('nav').hidden = (!me && !signs) || !!first;
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  if (v !== 'home') zoom = '';
-  document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
+  if (v !== 'home') zoom = ''; if (v !== 'recap') recapSewn = '';
+  document.body.className = first ? `ob ob-${first}${cameBack(first) ? ' isback' : ''}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
   $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
@@ -411,7 +411,7 @@ function show(focus = true) {
   countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
   if (wide()) deskDrawn(v, first);
   if (focus) { loadFor(v); if (!wide() || !deskStays(v)) scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
-  land(first ? '' : [v, v === 'progress' && angle + single, openCase, form?.kind].join());
+  land(first ? '' : [v, v === 'progress' && angle + single, openCase, form?.kind].join()); drawnNow();
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
 
@@ -475,7 +475,7 @@ function mark(root, errors) {
     first = first || box;
     const d = box.closest('details'); if (d) d.open = true;
   });
-  if (first) { first.scrollIntoView({ block: 'center' }); first.querySelector('input,button,textarea')?.focus({ preventScroll: true }); }
+  if (first) { first.scrollIntoView({ block: 'center' }); first.querySelector('input,button,textarea')?.focus({ preventScroll: true }); if (root.id === 'case') askHoles(); }
   return !first;
 }
 
@@ -781,7 +781,7 @@ document.addEventListener('click', async (e) => {
   else if (d.go) { openCase = null; go(d.go); }
   else if (d.open) { openCase = d.open; go('cases'); }
   else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); nextField(); }
-  else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
+  else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); shuffle('#list>*', (x) => x.dataset.open || x.textContent, () => { $('list').innerHTML = caseList(); }); }
   else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
   else if (d.zoom !== undefined) zoomTo(d.zoom);
   else if (d.month) toast(d.month);
@@ -797,10 +797,10 @@ document.addEventListener('click', async (e) => {
   else if (d.by) { groupBy = d.by; Store.set('groupBy', groupBy).catch(() => {}); show(false); document.querySelector('[data-by]').focus({ preventScroll: true }); }
   else if (d.sign) startSign([d.sign]);
   else if (d.unsign) removeSign(d.unsign);
-  else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); const y = scrollY, at = signing, ink = at.ink; show(false); scrollTo(0, y); document.querySelector('.sigline summary')?.focus({ preventScroll: true });
+  else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); const y = scrollY, at = signing, ink = at.ink, again = () => shuffle('.check,.sigline,#signform', (x) => x.id || x.querySelector('[data-leave]')?.dataset.leave, () => { show(false); scrollTo(0, y); }); again(); document.querySelector('.sigline summary')?.focus({ preventScroll: true });
     // Once it is back, a signature drawn without it no longer stands.
-    toast('Left out. It stays unsigned.', 'Undo', () => { if (signing !== at || !$('signform')) return; at.name = $('sname').value; at.post = $('spost').value; if (at.ink !== ink) at.ink = ''; at.ids.add(d.leave); show(false); scrollTo(0, y); }); }
-  else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); }
+    toast('Left out. It stays unsigned.', 'Undo', () => { if (signing !== at || !$('signform')) return; at.name = $('sname').value; at.post = $('spost').value; if (at.ink !== ink) at.ink = ''; at.ids.add(d.leave); again(); }); }
+  else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked), was = t.filter((x) => !x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); if (on) sewDown(was.map((x) => x.nextElementSibling)); }
   else if (d.edit) editCase(d.edit);
   else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }
   else if (d.del) {
@@ -842,7 +842,7 @@ document.addEventListener('input', (e) => {
   if (t.name === 'every' || t.name === 'time' || t.name.startsWith?.('alert-')) return alertInput(t);
   if (t.name === 'part') return pickRange(t.value);
   if (t.name === 'letters') { letters = t.value !== 'off'; Store.set('letters', letters ? '' : 'off').catch(failed); return; }
-  if (t.name === 'theme') { theme = t.value; applyTheme(); Store.set('theme', theme).catch(failed); try { localStorage.setItem('logbook-theme', theme); } catch (x) { /* the saved copy above is enough */ } return; }
+  if (t.name === 'theme') { theme = t.value; dyed(applyTheme); Store.set('theme', theme).catch(failed); try { localStorage.setItem('logbook-theme', theme); } catch (x) { /* the saved copy above is enough */ } return; }
   if (t.dataset.tick) { signing.ids[t.checked ? 'add' : 'delete'](t.dataset.tick); return tickCount(); }
   if (t.closest('#goalform')) return goalInput(t);
   if (t.closest('#targetform')) return targetInput(t);

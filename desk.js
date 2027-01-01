@@ -176,7 +176,7 @@ function deskCalendar() {
 }
 // The three goals nearest to done, from the ones this person has to reach.
 const closest = (list, n) => [...list].sort((a, b) => (a.done >= a.n) - (b.done >= b.n) || !!b.here - !!a.here || !!b.week - !!a.week || b.done / b.n - a.done / a.n).slice(0, n);
-const mustList = () => needs(cases).map((n) => ({ name: n.name, n: n.need, done: n.done, note: '', here: n.group === FIELDS.find((f) => f.key === specOf(me.rotation))?.name, week: cases.filter((c) => c.list === 'intern' && c.group === n.group && c.proc === n.name && c.role >= n.from && c.date >= daysAgo(6)).length }));
+const mustList = () => needs(cases).map((n) => ({ name: n.name, n: n.need, done: n.done, note: '', fresh: !!sewnNow && mustHit(n)(sewnNow), here: n.group === FIELDS.find((f) => f.key === specOf(me.rotation))?.name, week: cases.filter((c) => mustHit(n)(c) && c.date >= daysAgo(6)).length }));
 const ownRow = (g) => goalRow(g, true).replace('<div class="goal">', `<button class="goal" data-goal="${esc(g.id)}">`).replace(/<\/div>$/, '</button>');
 const headLine = (title, link = '') => `<div class="head"><h2>${title}</h2>${link}</div>`;
 function deskHome() {
@@ -279,6 +279,9 @@ function redrawCases(focus) {
   if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
   const top = document.querySelector('.sheet.book').getBoundingClientRect().top; if (top < 0) scrollBy(0, top);
 }
+// The same, with every row that stays gliding to its new place. Not while typing in the search: there the list has to keep up with the fingers.
+const rowsGlide = (draw) => shuffle('table.log tbody tr', (x) => x.dataset.row || x.textContent, draw);
+const reorderCases = (focus) => rowsGlide(() => redrawCases(focus));
 function casesDrawn(fresh) {
   if (!$('leaf')) return;
   ticked = new Set([...ticked].filter((id) => cases.some((c) => c.id === id)));
@@ -317,8 +320,8 @@ async function deleteTicked() {
   const gone = cases.filter((c) => ticked.has(c.id));
   try { await Store.del(gone.map((c) => c.id)); } catch (x) { return failed(x); }
   gone.forEach((c) => { if (pending(c)) { withdraw(c); delete c.sub; } });
-  cases = cases.filter((c) => !gone.includes(c)); openCase = null; ticked.clear(); show(false);
-  toast(`${count(gone.length)} deleted`, 'Undo', async () => { try { await Store.put(gone); cases = cases.concat(gone); show(false); } catch (x) { failed(x); } }, 20000);
+  cases = cases.filter((c) => !gone.includes(c)); openCase = null; ticked.clear(); rowsGlide(() => show(false));
+  toast(`${count(gone.length)} deleted`, 'Undo', async () => { try { await Store.put(gone); cases = cases.concat(gone); rowsGlide(() => show(false)); } catch (x) { failed(x); } }, 20000);
 }
 async function pdfOf(list) {
   try { toast('Creating PDF…'); if (await deliver(await makePdf(list, me, '', ''), `logbook-${day()}.pdf`)) toast('PDF saved'); } catch (e) { console.error(e); toast('The PDF was not saved.'); }
@@ -555,7 +558,7 @@ function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Key
 /* ---------- what the pointer and the keys do ---------- */
 const DO = {
   keys() { openKeys(); }, shut() { $('keys').close(); }, file() { $('restore').click(); },
-  noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
+  noproc() { filter.proc = ''; reorderCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; reorderCases('#sieve select'); },
   closeleaf() { leafOpen = false; document.querySelector('.sheet.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
   tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { askDelete(); }, delno() { $('askdel').close(); }, delyes() { $('askdel').close(); deleteTicked(); }, async delbackup(b) { const was = lastBackup; await actions.backup(); if (lastBackup !== was) { b.textContent = 'Backup saved'; b.disabled = true; } }, tknone() { ticked.clear(); drawTicks(); },
   unsigned() { search = ''; filter = { kind: '', proc: '' }; only = { ...NOF, sign: 'no' }; openCase = null; go('cases'); },
@@ -579,7 +582,7 @@ document.addEventListener('click', (e) => {
   else if (d.from) { stop(); search = ''; filter = { kind: d.kind, proc: '' }; only = { ...NOF, when: 'own', from: d.from, to: d.to, label: d.label }; openCase = null; go('cases'); }
   else if (d.logday) { stop(); logProc(null, null, d.logday); }
   else if (d.leaf) { stop(); readCase(d.leaf); if (!e.detail && e.isTrusted) $('leaf').focus({ preventScroll: true }); } // Enter goes into the case, Escape comes back to the list
-  else if (d.sort) { stop(); hideTip(); sortBy = { k: d.sort, up: sortUp(d.sort) }; redrawCases(`[data-sort="${d.sort}"]`); }
+  else if (d.sort) { stop(); hideTip(); sortBy = { k: d.sort, up: sortUp(d.sort) }; reorderCases(`[data-sort="${d.sort}"]`); }
   else if (d.signfor) { stop(); signFor(bySupervisor(unsigned())[d.signfor][1].map((c) => c.id)); }
   else if (d.del && $('leaf')) { const h = deskHits(), i = h.findIndex((c) => c.id === d.del); leafAfter = (h[i + 1] || h[i - 1] || {}).id || ''; }
   else if ((d.say || d.month) && hovers.matches) stop(); // the words are already beside the pointer
@@ -604,11 +607,11 @@ document.addEventListener('input', (e) => {
   else if (t.id === 'ftext') { e.stopImmediatePropagation(); drawFinds(); }
   else if (t.id === 'search') { e.stopImmediatePropagation(); search = t.value; redrawCases(); }
   else if (t.dataset.tk) { e.stopImmediatePropagation(); ticked[t.checked ? 'add' : 'delete'](t.dataset.tk); drawTicks(); }
-  else if (t.id === 'tkall') { e.stopImmediatePropagation(); const on = t.checked; deskHits().forEach((c) => ticked[on ? 'add' : 'delete'](c.id)); drawTicks(); }
+  else if (t.id === 'tkall') { e.stopImmediatePropagation(); const on = t.checked, was = [...document.querySelectorAll('[data-tk]')].filter((x) => !x.checked); deskHits().forEach((c) => ticked[on ? 'add' : 'delete'](c.id)); drawTicks(); if (on) sewDown(was.map((x) => x.nextElementSibling)); }
   else if (t.dataset.only) {
     e.stopImmediatePropagation(); const k = t.dataset.only, v = t.value;
     if (k === 'kind') filter.kind = v; else if (k === 'arrange') { sortBy = { k: 'month', up: false }; arrange = ['month', 'rotation'].includes(v) ? '' : v; if (!arrange) { groupBy = v; Store.set('groupBy', groupBy).catch(() => {}); } } else only[k] = v;
-    redrawCases(`[data-only="${k}"]`);
+    reorderCases(`[data-only="${k}"]`);
   } else if (['part', 'from', 'to'].includes(t.name) && $('paper')) setTimeout(() => paperDrawn());
   else if (t.id === 'name' && $('platename')) { $('platename').textContent = t.value.trim() || 'Name'; $('platename').classList.toggle('blank', !t.value.trim()); }
 }, true);

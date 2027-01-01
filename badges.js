@@ -248,21 +248,22 @@ const patches = new Map();
 function patch(b) {
   const key = [b.ground, b.motif, b.n, b.level, b.shape].join();
   if (patches.has(key)) return patches.get(key);
-  const dia = b.shape === 'diamond', W = dia ? 41 : 31, H = dia ? 41 : 35, mx = (W - 1) / 2, my = (H - 1) / 2, cut = 6, g = GROUND[b.ground], at = {}, put = (rows, x0, y0, tone) => rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') at[`${x0 + i},${y0 + j}`] = ch === 'o' ? g.second : tone; }));
+  const dia = b.shape === 'diamond', W = dia ? 41 : 31, H = dia ? 41 : 35, mx = (W - 1) / 2, my = (H - 1) / 2, cut = 6, g = GROUND[b.ground], at = {}, late = {}, put = (rows, x0, y0, tone, no = 1) => rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') { at[`${x0 + i},${y0 + j}`] = ch === 'o' ? g.second : tone; late[`${x0 + i},${y0 + j}`] = no; } }));
   // How many stitches in from the edge, negative outside.
   const deep = (x, y) => (dia ? Math.floor(mx - Math.abs(x - mx) - Math.abs(y - my)) : Math.min(x, y, W - 1 - x, H - 1 - y, Math.min(x, W - 1 - x) + Math.min(y, H - 1 - y) - cut));
   const digits = [...String(b.n)], num = DIGIT[0].split('|').map((_, r) => digits.map((k) => DIGIT[k].split('|')[r]).join('.')), nw = num[0].length, tone = dia ? g.second : g.main, pic = b.motif ? MOTIF[b.motif].split('\n') : [];
-  if (dia) { put(num, Math.round(mx - (nw - 1) / 2), my - 4, tone); [[mx, my - 12], [mx, my + 12]].forEach(([x, y]) => put(['..#..', '.#.#.', '#.#.#', '.#.#.', '..#..'], x - 2, y - 2, g.main)); if (nw < 18) [[mx - 13, my], [mx + 13, my]].forEach(([x, y]) => put(['.#.', '#.#', '.#.'], x - 1, y - 1, g.main)); }
-  else { put(pic, Math.round(mx - (Math.max(...pic.map((r) => r.length)) - 1) / 2), 4 + Math.round((14 - pic.length) / 2), g.main); put(num, Math.round(mx - (nw - 1) / 2), 21, b.ground === 'helped' ? g.second : g.main); }
-  const thread = {};
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  if (dia) { put(num, Math.round(mx - (nw - 1) / 2), my - 4, tone, 2); [[mx, my - 12], [mx, my + 12]].forEach(([x, y]) => put(['..#..', '.#.#.', '#.#.#', '.#.#.', '..#..'], x - 2, y - 2, g.main)); if (nw < 18) [[mx - 13, my], [mx + 13, my]].forEach(([x, y]) => put(['.#.', '#.#', '.#.'], x - 1, y - 1, g.main)); }
+  else { put(pic, Math.round(mx - (Math.max(...pic.map((r) => r.length)) - 1) / 2), 4 + Math.round((14 - pic.length) / 2), g.main); put(num, Math.round(mx - (nw - 1) / 2), 21, b.ground === 'helped' ? g.second : g.main, 2); }
+  const thread = {}, all = (f) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const d = deep(x, y); if (d < 0) continue;
     // Each level adds stitching inside the edge: none, a broken line, then a whole one.
-    const c = d === 0 ? g.edge : at[`${x},${y}`] || (d === 2 && (b.level > 2 || (b.level > 1 && (x + y) % (dia ? 4 : 2) === 0 && (!dia || x % 2 === 0))) ? g.edge : g.weave);
-    (thread[c] = thread[c] || []).push(`M${x * 10 + 1.6} ${y * 10 + 1.6}l6.8 6.8m0-6.8l-6.8 6.8`);
-  }
+    f(x, y, d === 0 ? g.edge : at[`${x},${y}`] || (d === 2 && (b.level > 2 || (b.level > 1 && (x + y) % (dia ? 4 : 2) === 0 && (!dia || x % 2 === 0))) ? g.edge : g.weave), d);
+  } };
+  all((x, y, c) => { (thread[c] = thread[c] || []).push(`M${x * 10 + 1.6} ${y * 10 + 1.6}l6.8 6.8m0-6.8l-6.8 6.8`); });
   const w = W * 10, h = H * 10, k = cut * 10, outline = dia ? `M${w / 2} -6L${w + 6} ${h / 2}L${w / 2} ${h + 6}L-6 ${h / 2}Z` : `M${k} -3H${w - k}L${w + 3} ${k}V${h - k}L${w - k} ${h + 3}H${k}L-3 ${h - k}V${k}Z`;
-  const out = { w, h, cloth: g.cloth, outline, threads: [[g.weave, thread[g.weave]], ...Object.entries(thread).filter(([c]) => c !== g.weave)].map(([c, p]) => [c, p.join('')]) };
+  const out = { w, h, cloth: g.cloth, outline, threads: [[g.weave, thread[g.weave]], ...Object.entries(thread).filter(([c]) => c !== g.weave)].map(([c, p]) => [c, p.join('')]),
+    // The same stitches one by one, for moments.js: where, in which colour, and whether it is ground, picture, number or edge.
+    cells: () => { const l = []; all((x, y, c, d) => l.push([x, y, c, d === 0 ? 3 : late[`${x},${y}`] || (c === g.edge ? 3 : 0), d === 0])); return l; } };
   patches.set(key, out); return out;
 }
 const patchSvg = (b, cls = '') => { const p = patch(b); return `<svg class="sewnbadge ${cls}" viewBox="-8 -8 ${p.w + 16} ${p.h + 16}" aria-hidden="true"><path d="${p.outline}" fill="${p.cloth}" stroke="${p.cloth}" stroke-width="6"/>${p.threads.map(([c, d]) => `<path d="${d}" stroke="${c}" stroke-width="3.1"/>`).join('')}</svg>`; };
@@ -371,16 +372,17 @@ function badgeRow() {
 
 /* ---------- the picture ---------- */
 const LINES = { S: 'M146 226C158 264 206 266 256 272C322 280 368 300 368 346C368 390 318 414 256 414C196 414 150 392 134 346', N: 'M400 226C396 136 332 78 252 78C172 78 116 128 116 196C116 214 120 230 128 242L163 226C158 216 156 207 156 196C156 150 196 118 252 118C318 118 370 150 400 226Z' };
-async function drawPost(cv, t, n) {
+async function drawPost(cv, t, n, first) {
   const x = await startPost(cv); if (!x) return;
-  if (post.ground !== 'cloth') { paintBadgeOver(cv, x, t, n); return endPost(cv); }
+  const done = (p, left, top, k) => { const [a, b] = endPost(cv); if (first) sewPatch(cv, p, left - a, top - b, k); };
+  if (post.ground !== 'cloth') return done(...paintBadgeOver(cv, x, t, n));
   const W = cv.width, H = cv.height, p = patch(face(t, n)), mid = W / 2, font = inFont(x);
   paintCloth(x, W, H); x.textAlign = 'center';
   let size = 60, title; do { font(800, size); title = wrapText(x, t.name, 860); size -= 4; } while (title.length > 2 && size > 40); size += 4;
   const who = post.name && me.name, dare = post.dare && nextIn(t) ? `My next stop is ${nextIn(t)}. Sew along with me.` : post.dare ? 'Your turn. Sew along with me.' : '';
   const text = title.length * size * 1.1 + 58 + (who ? 86 : 0), foot = dare ? 232 : 170, room = H - 80 - foot - text - 150, k = Math.min(post.tall ? 1.95 : 1.85, room / p.h, 820 / p.w), ph = p.h * k;
-  let y = 40 + Math.max(56, (H - 80 - foot - ph - 60 - text) / 2);
-  paintPatch(x, p, mid - p.w * k / 2, y, k);
+  let y = 40 + Math.max(56, (H - 80 - foot - ph - 60 - text) / 2); const sewn = [p, mid - p.w * k / 2, y, k];
+  paintPatch(x, ...sewn);
   y += ph + 60 + size * .8; x.fillStyle = '#fff'; font(800, size); title.forEach((l) => { x.fillText(l, mid, y); y += size * 1.1; });
   font(600, 40); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), mid, y += 4);
   if (who) { font(600, 31); x.fillStyle = '#fff'; x.fillText(me.name.length > 44 ? `${me.name.slice(0, 43)}…` : me.name, mid, y += 62); font(400, 27); x.fillStyle = '#cfe5e5'; x.fillText(levelText(me), mid, y += 38); }
@@ -389,9 +391,14 @@ async function drawPost(cv, t, n) {
   font(800, 30); const word = 'S T I T C H', ww = x.measureText(word).width, left = mid - (ww + 56) / 2, by = H - 120; x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(word, left + 56, by);
   x.save(); x.translate(left - 12, by - 41); x.scale(.12, .12); x.strokeStyle = '#f2a81d'; x.lineWidth = 36; x.stroke(new Path2D(LINES.S)); x.fill(new Path2D(LINES.N)); x.restore();
   x.textAlign = 'center'; font(400, 24); x.fillStyle = '#cfe5e5'; x.fillText(`${APP_LINK.replace(/^https:\/\/|\/$/g, '')}${cases.some((c) => c.example) ? '  ·  example data' : ''}`, mid, H - 68);
-  endPost(cv);
+  done(...sewn);
 }
-function badgeDrawn() { const cv = $('postpic'), t = cv && tracks().find((x) => x.key === badgeKey); if (t) drawPost(cv, t, badgeStep).catch((e) => console.error(e)); }
+// A badge is sewn in front of the person once: the first time it is opened on this device.
+async function unopened(id) { const l = (await Store.get('opened')) || []; if (l.includes(id)) return false; await Store.set('opened', l.concat(id).slice(-3000)); return true; }
+async function badgeDrawn() {
+  const cv = $('postpic'), t = cv && tracks().find((x) => x.key === badgeKey), n = badgeStep; if (!t) return;
+  try { const first = await unopened(`${t.key}#${n}`).catch(() => false); if (cv.isConnected) await drawPost(cv, t, n, first); } catch (e) { console.error(e); }
+}
 async function shareBadge() {
   const t = tracks().find((x) => x.key === badgeKey);
   if (!t || !postFile) return toast('The picture is still being made. Please try again.');

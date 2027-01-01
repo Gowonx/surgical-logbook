@@ -346,6 +346,10 @@ kbd{font:600 13px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px
 #case.book{grid-template-columns:minmax(0,1fr)}#case .gutter{display:none}#case .leaf{padding-bottom:0}.duo.pdf,.shareit,.leads{grid-template-columns:minmax(0,1fr)}.fold{grid-template-columns:minmax(260px,38%) minmax(0,1fr)}.desk .top.due{flex-wrap:wrap}.whos{order:3;flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){.desk *{transition:none!important}}
+/* On a computer the cover is beside every question of the first run, and each answer sews a part of its edge */
+@media(prefers-reduced-motion:no-preference){.desk .fold .cover-plate::after{-webkit-mask:conic-gradient(#000 var(--round),#0000 0);mask:conic-gradient(#000 var(--round),#0000 0);animation:round .6s .2s cubic-bezier(.4,0,.3,1) both}
+.ob-name{--r0:0deg;--r1:0deg}.ob-cadre{--r0:0deg;--r1:72deg}.ob-year{--r0:72deg;--r1:72deg}.ob-field{--r0:72deg;--r1:144deg}.ob-hospital{--r0:144deg;--r1:216deg}.ob-since{--r0:216deg;--r1:288deg}.desk .ob-ready{--r0:288deg;--r1:360deg}
+.ob-cadre.isback{--r0:144deg}.ob-field.isback{--r0:216deg}.ob-hospital.isback{--r0:288deg}.ob-since.isback{--r0:360deg}}
 /* A touch screen: what is small for a pointer gets 44 px for a finger. Only the area grows, the drawing stays */
 @media(hover:none),(pointer:coarse){.wd{min-height:44px;padding-block:0;box-sizing:border-box}.gone{min-height:44px!important}.log thead button,.leaf .link,.desk .sheet .link:not(.back){min-height:44px}.desk .chips.words label,.desk .chips.words span{min-height:44px;min-width:44px}
 .log .tk{width:44px}.log tbody .tk{padding:0}.tk label{width:44px;height:44px}.log thead .tk label{margin:-6px 0}.log thead .tk{padding-right:0}.tk i{left:3px;top:11px}.log thead .tk i{top:13px}.gr span{padding-left:44px}.gr span::before{left:32px}

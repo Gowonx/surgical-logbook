@@ -47,7 +47,9 @@ function notices() {
   if (due && last < (lastDue(1) || due - 864e5)) out.push({ k: 'log', pic: 'clock', at: due, title: 'Anything to log?', sub: last ? `Your last case was logged on ${nice(day(new Date(last)))}` : 'You have not logged a case yet', go: 'data-go="log"' });
   return out.filter((n) => !alerts.off.includes(n.k) && n.at <= now && n.at > now - 30 * 864e5).sort((a, b) => b.at - a.at).slice(0, 40);
 }
-const bell = () => { const n = notices().filter((x) => x.at > alerts.seen).length; return `<button class="bell" data-go="notices" aria-label="Notifications${n ? `, ${n} new` : ''}">${icon('bell')}${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}</button>`; };
+// It swings once when there is more under it than the last time it was drawn.
+let bellWas = 0;
+const bell = () => { const n = notices().filter((x) => x.at > alerts.seen).length, more = n > bellWas; bellWas = n; return `<button class="bell ${more ? 'rings' : ''}" data-go="notices" aria-label="Notifications${n ? `, ${n} new` : ''}">${icon('bell')}${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}</button>`; };
 function noticesView() {
   const list = notices(), t0 = at8(day()) - 8 * 36e5, when = (t) => (t >= t0 ? 'Today' : t >= t0 - 864e5 ? 'Yesterday' : t >= t0 - 6 * 864e5 ? 'This week' : 'Earlier'), clock = (t) => (t >= t0 - 864e5 ? new Date(t).toTimeString().slice(0, 5) : nice(day(new Date(t))).slice(0, -5));
   if (location.hash === '#notices' && Date.now() - looked > 1000) { noticesView.from = alerts.seen; keepAlerts({ seen: Date.now() }); }

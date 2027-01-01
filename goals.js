@@ -53,7 +53,8 @@ const cleanGoals = (list) => (Array.isArray(list) ? list.slice(0, 30).map(cleanG
 
 const daysAgo = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 const monday = () => daysAgo((new Date().getDay() + 6) % 7);
-const tally = (g, list) => ({ ...g, name: goalName(g.what), cl: isClerking(g.what), done: list.length, week: list.filter((c) => c.date >= daysAgo(6)).length });
+// fresh: the case that was just saved counts for it, so its stitch is sewn while you watch.
+const tally = (g, list) => ({ ...g, fresh: !!sewnNow && list.includes(sewnNow), name: goalName(g.what), cl: isClerking(g.what), done: list.length, week: list.filter((c) => c.date >= daysAgo(6)).length });
 function deptGoals() {
   const d = department(), mine = d ? rotationCases() : [];
   return d ? d.goals.map(([set, what, n, max]) => tally({ set, what, n, max: max || 0, note: '' }, mine.filter(goalHit(what)))) : [];
@@ -65,11 +66,11 @@ const ownGoals = () => goals.map((g) => {
 
 /* ---------- drawing ---------- */
 // Long goals run on to more rows, 15 stitches to a row. Past the minimum, "min", the holes are dots.
-function sew(done, n, cl, min = n) {
+function sew(done, n, cl, min = n, fresh = false) {
   // Up to 20 lie on one line, a little closer from 16. More than that is shared out over lines of the same length, so that none is left over.
   const one = n > 15 && n <= 20, rows = n <= 20 ? 1 : Math.ceil(n / 15), PER = Math.ceil(n / rows), S = one ? 17.8 : 22, sewn = Math.min(done, n), cols = Math.min(n, PER), w = +(cols * S).toFixed(1), h = rows * 22 - 4, at = (i) => [+(9 + (i % PER) * S).toFixed(1), 9 + Math.floor(i / PER) * 22];
-  const thread = [...Array(rows)].map((_, r) => { const a = r * PER, b = Math.min(sewn, a + PER) - 1; return b > a ? `<path class="join" d="M${at(a).join(' ')}H${at(b)[0]}"/>` : ''; }).join('');
-  return `<svg class="sew ${cl ? 'cl' : 'op'}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${thread}${[...Array(n)].map((_, i) => { const [x, y] = at(i); return i < sewn ? cross(x, y, '', one ? 4.8 : 5.2) : `<circle cx="${x}" cy="${y}" r="${i < min ? 2.2 : 1}"/>`; }).join('')}</svg>`;
+  const last = fresh ? sewn - 1 : -1, thread = [...Array(rows)].map((_, r) => { const a = r * PER, b = Math.min(sewn, a + PER) - 1, e = b === last ? b - 1 : b; return (e > a ? `<path class="join" d="M${at(a).join(' ')}H${at(e)[0]}"/>` : '') + (e < b && b > a ? `<path class="join fresh" pathLength="1" d="M${at(e).join(' ')}H${at(b)[0]}"/>` : ''); }).join('');
+  return `<svg class="sew ${cl ? 'cl' : 'op'}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${thread}${[...Array(n)].map((_, i) => { const [x, y] = at(i); return i < sewn ? (i === last ? cross(x, y, 'fresh', one ? 4.8 : 5.2).replace('<path', '<path pathLength="1"') : cross(x, y, '', one ? 4.8 : 5.2)) : `<circle cx="${x}" cy="${y}" r="${i < min ? 2.2 : 1}"/>`; }).join('')}</svg>`;
 }
 // Personal goals open to be changed. Department goals do not.
 function goalRow(g, week) {
@@ -77,9 +78,10 @@ function goalRow(g, week) {
   const body = `<span class="line"><b>${esc(g.name)}</b><span class="${full ? 'full' : ''}">${full ? 'Done ✓' : `${g.done} of ${g.n}`}</span></span>${line.svg}${small ? `<span class="mute">${small}</span>` : ''}`;
   return g.id && !week ? `<button class="goal" data-goal="${esc(g.id)}">${body}</button>` : `<div class="goal">${body}</div>`;
 }
+const mustHit = (n) => (c) => c.list === 'intern' && c.group === n.group && c.proc === n.name && c.role >= n.from;
 // On Home: the three goals nearest to done. Interns also have the procedures every intern must complete.
 function homeGoals() {
-  const dept = deptGoals(), mine = ownGoals().filter((g) => !g.over), must = me.level === 'intern' ? needs(cases).map((n) => ({ name: n.name, n: n.need, done: n.done, note: '', here: n.group === FIELDS.find((f) => f.key === specOf(me.rotation))?.name, week: cases.filter((c) => c.list === 'intern' && c.group === n.group && c.proc === n.name && c.role >= n.from && c.date >= daysAgo(6)).length })) : [];
+  const dept = deptGoals(), mine = ownGoals().filter((g) => !g.over), must = me.level === 'intern' ? needs(cases).map((n) => ({ name: n.name, n: n.need, done: n.done, note: '', fresh: !!sewnNow && mustHit(n)(sewnNow), here: n.group === FIELDS.find((f) => f.key === specOf(me.rotation))?.name, week: cases.filter((c) => mustHit(n)(c) && c.date >= daysAgo(6)).length })) : [];
   const all = [...dept, ...must, ...mine], full = (g) => g.done >= g.n;
   if (!all.length && hasTarget()) return '';
   if (!all.length) return `<div class="head"><h2>Your goals</h2></div><p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button class="wide" data-goal="new">Set a goal</button>`;

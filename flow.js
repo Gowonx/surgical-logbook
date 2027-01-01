@@ -12,7 +12,7 @@ const shared = (list, each, n) => [...Array(Math.max(0, n))].map((_, i) => (i ==
 
 /* ---------- where the stitches are ---------- */
 let sewnNow = null; // the case that was just saved, until its stitch is on its way
-const { liftOff, land } = (() => {
+const { liftOff, land, travel, shuffle } = (() => {
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const CROSS = /^M(\S+) (\S+?)l(\S+)/; // as cross() in app.js writes it
 const SIDE = '.angle,.waiting'; // small charts beside the main one: stitches leave from them, and do not land there
@@ -39,10 +39,10 @@ function marksAt(find) {
 /* ---------- from one drawing to the next ---------- */
 const TRAVEL = 520, SPREAD = 150, LATER = 200; // how long one stitch is under way, how far apart the first and the last leave, and when the gather after saving is over
 const teal = () => document.querySelector('main>.cloth,main>.top');
-let lifted = null, frame = 0, air = null, pageWas = null, tall = 0;
+let lifted = null, frame = 0, air = null, pageWas = null, tall = 0, hush = false;
 // Just before a page is replaced: where every stitch is now, also those that are still moving.
 function lift() {
-  if (lifted || !pageWas || calm.matches || document.hidden) return;
+  if (hush || lifted || !pageWas || calm.matches || document.hidden) return;
   tall = teal()?.offsetHeight || 0;
   if (sewnNow) { const n = caseNo(sewnNow); lifted = marksAt('#seam svg').map((m) => ({ ...m, of: [n], k: 'seam' })); } else lifted = air ? air.now() : marksAt('main [data-sewn]');
 }
@@ -54,6 +54,22 @@ function land(page) {
   if (!from) return;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(safely(() => { air?.end(); fly(from, saved ? caseNo(saved) : null); if (turned) drawLines(); else stretch(); }));
+}
+// A part of a page that is drawn again by itself, such as the next page of a review: its stitches travel as they do between pages.
+function within(draw) { liftOff(); draw(); land(pageWas); }
+// A list that gets shorter, longer or another order: what stays glides to its new place, what is new comes in softly, what is gone is gone at once.
+// key(el, after) names a row before and after. The stitches in the rows go along with them, so they do not travel by themselves.
+function reorder(find, key, draw) {
+  if (calm.matches || document.hidden) return draw();
+  const H = innerHeight, near = (b) => b.height && b.bottom > -H / 2 && b.top < H * 1.5, was = new Map();
+  document.querySelectorAll(find).forEach((el) => { const b = el.getBoundingClientRect(); if (near(b)) was.set(key(el, false), b); });
+  hush = true; try { draw(); } finally { hush = false; }
+  let n = 0; for (const el of document.querySelectorAll(find)) {
+    const b = el.getBoundingClientRect(); if (b.top > H) break; if (!b.height || b.bottom < 0) continue; if (n++ > 60) break;
+    const a = was.get(key(el, true)), x = a ? a.left - b.left : 0, y = a ? a.top - b.top : 0;
+    if (!a) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    else if (Math.abs(x) + Math.abs(y) > 1) el.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
 }
 // Words come in softly. The teal, the white pages and the menu stay where they are, so nothing flashes.
 function settle() {
@@ -85,26 +101,32 @@ function fly(from, saved) {
     if (list.every((a) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.r - b.r) < .3)) return; // it is where it was
     list.forEach((a) => runs.push({ a, b }));
   });
+  // The case is saved but its chart is not here, because another one is being written: its stitch goes to Cases in the menu.
+  if (one && !runs.length) { const el = document.querySelector('#nav a[href="#cases"] svg'), r = el?.getBoundingClientRect(); if (r?.width && from.length) { const b = { el, k: 'menu', x: r.left + r.width / 2, y: r.top + r.height / 2, r: 4, w: 2, ink: [242, 168, 29], of: [saved] }; from.forEach((a) => runs.push({ a, b })); } }
   if (!runs.length || runs.length > 2500) return;
+  // A whole list that was just saved leaves row by row, so that each case can be followed.
+  const sown = runs.some((p) => p.a.k === 'sown');
+  // A month with more cases than its column can show: those that have no stitch of their own go to one of the same month.
+  if (sown) { const byNo = new Map(cases.map((c) => [caseNo(c), c])), same = (n, m) => byNo.get(n)?.date.slice(0, 7) === byNo.get(m)?.date.slice(0, 7) && byNo.get(n)?.kind === byNo.get(m)?.kind; from.forEach((a) => { if (used.has(a) || a.k !== 'sown') return; const p = runs.find((r) => r.b.of.some((n) => same(n, a.of[0]))); if (p) { used.add(a); runs.push({ a, b: p.b }); } }); }
   // A stitch whose cases are not on the new page goes out where it is.
   const gone = one ? [] : from.filter((a) => !a.side && !used.has(a));
   // They leave in the order of the cases, like a thread being pulled out of one cloth and into another.
-  const order = [...new Set(runs.map((p) => p.b))], place = new Map(order.map((b, i) => [b, order.length > 1 ? i / (order.length - 1) : 0]));
+  const order = [...new Set(runs.map((p) => p.b))], SPAN = sown ? Math.min(700, runs.length * 70) : SPREAD, rowNo = new Map(sown ? [...runs].sort((p, r) => p.a.y - r.a.y).map((p, i) => [p, i / Math.max(1, runs.length - 1)]) : []), place = new Map(order.map((b, i) => [b, order.length > 1 ? i / (order.length - 1) : 0]));
   const mid = one && { x: runs.reduce((s, p) => s + p.a.x, 0) / runs.length, y: runs.reduce((s, p) => s + p.a.y, 0) / runs.length };
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), q = Math.min(2, devicePixelRatio || 1), y0 = scrollY, W = document.documentElement.clientWidth, H = innerHeight, start = performance.now();
   canvas.id = 'air'; canvas.width = W * q; canvas.height = H * q; canvas.style.cssText = `width:${W}px;height:${H}px`; canvas.setAttribute('aria-hidden', 'true'); document.body.append(canvas);
-  const hide = (b, yes) => { if (b.k === 'list') b.el.classList.toggle('away', yes); else b.el.style.opacity = yes ? 0 : ''; };
+  const hide = (b, yes) => { if (b.k === 'list') b.el.classList.toggle('away', yes); else if (b.k !== 'menu') b.el.style.opacity = yes ? 0 : ''; };
   order.forEach((b) => hide(b, true));
   // Where a stitch is at a moment: on a shallow curve from a to b, leaning into it. A saved case first gathers its stitches into one, which turns a quarter on its way.
   const at = (p, ms) => {
-    const { a, b } = p, wait = one ? LATER : place.get(b) * SPREAD, t = Math.min(1, Math.max(0, (ms - wait) / (one ? 620 : TRAVEL))), e = one ? t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 : ease(t);
+    const { a, b } = p, wait = one ? LATER : (rowNo.get(p) ?? place.get(b)) * SPAN, t = Math.min(1, Math.max(0, (ms - wait) / (one ? 620 : TRAVEL))), e = one ? t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 : ease(t);
     const s = one ? { x: mix(a.x, mid.x, ease(Math.min(1, ms / LATER))), y: mix(a.y, mid.y, ease(Math.min(1, ms / LATER))) } : a, dx = b.x - s.x, dy = b.y - s.y, far = Math.hypot(dx, dy), bow = Math.sin(Math.PI * e) * Math.min(one ? 90 : 46, far * .12) / (far || 1) * (dx < 0 ? -1 : 1);
     return { x: s.x + dx * e + dy * bow, y: s.y + dy * e - dx * bow, r: mix(a.r, b.r, e) * (one ? 1 + Math.sin(Math.PI * t) * .9 : 1), w: mix(a.w, b.w, e), e, t, turn: one ? (1 - e) * Math.PI / 2 : Math.sin(Math.PI * e) * Math.min(.4, far / 500) * (dx < 0 ? -1 : 1) };
   };
-  const total = one ? LATER + 620 : TRAVEL + SPREAD; let id = 0, ms = 0, done = false;
+  const total = one ? LATER + 620 : TRAVEL + SPAN; let id = 0, ms = 0, done = false;
   const end = () => { if (done) return; done = true; cancelAnimationFrame(id); order.forEach((b) => hide(b, false)); canvas.remove(); if (air === me1) air = null; };
   const draw = (now) => {
-    ms = now - start; if (ms >= total || document.hidden) { end(); if (one) tug(order); return; }
+    ms = now - start; if (ms >= total || document.hidden) { end(); if (one || sown) tug(order); return; }
     g.setTransform(q, 0, 0, q, 0, (y0 - scrollY) * q); g.clearRect(0, Math.min(0, scrollY - y0) - H, W, H * 3); g.lineCap = 'round';
     const lines = new Map(), put = (x, y, r, w, ink, turn) => {
       const c = Math.cos(turn + Math.PI / 4) * r * Math.SQRT2, s = Math.sin(turn + Math.PI / 4) * r * Math.SQRT2, key = `${ink.map((v) => Math.round(v / 8) * 8)}|${Math.round(w * 5) / 5}`;
@@ -120,9 +142,10 @@ function fly(from, saved) {
   const me1 = air = { now, end };
   draw(start);
 }
-// The stitch of the case just saved pulls tight where it landed.
-function tug(marks) { marks.forEach(({ el, k }) => { if (k === 'list') return; el.style.transformBox = 'fill-box'; el.style.transformOrigin = 'center'; el.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(.9)', offset: .6 }, { transform: 'none' }], { duration: 220, easing: 'ease-out' }); }); }
+// The stitch of the case just saved pulls tight where it landed, and the number it belongs to moves with it.
+function tug(marks) { marks.forEach(({ el, k }) => { if (k === 'list') return; el.style.transformBox = 'fill-box'; el.style.transformOrigin = 'center'; el.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(.9)', offset: .6 }, { transform: 'none' }], { duration: 220, easing: 'ease-out' }); });
+  new Set(marks.map(({ el }) => el.closest('button')?.querySelector('b')).filter(Boolean)).forEach((b) => b.animate([{ transform: 'none' }, { transform: 'scale(1.22)', offset: .4 }, { transform: 'none' }], { duration: 280, easing: 'ease-out' })); }
 // The movement is an extra: if anything in it fails, the page is still there, whole, without it.
 const safely = (f) => (x) => { try { f(x); } catch { lifted = null; sewnNow = null; air?.end(); } };
-return { liftOff: safely(lift), land: safely(land) };
+return { liftOff: safely(lift), land: safely(land), travel: within, shuffle: reorder };
 })();

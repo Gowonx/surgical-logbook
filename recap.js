@@ -41,7 +41,8 @@ function threadOf(list, w, h, most = 96) {
   // A smooth line through all the points.
   let d = `M${fit[0].map((v) => v.toFixed(1)).join(' ')}`;
   for (let n = 0; n < fit.length - 1; n++) { const p = fit[n - 1] || fit[n], q = fit[n], c = fit[n + 1], e = fit[n + 2] || c; d += `C${[q[0] + (c[0] - p[0]) / 6, q[1] + (c[1] - p[1]) / 6, c[0] - (e[0] - q[0]) / 6, c[1] - (e[1] - q[1]) / 6, c[0], c[1]].map((v) => v.toFixed(1)).join(' ')}`; }
-  return { path: d, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(16, Math.max(6, k * .17)), k };
+  const run = [0]; for (let n = 1; n < fit.length; n++) run.push(run[n - 1] + Math.hypot(fit[n][0] - fit[n - 1][0], fit[n][1] - fit[n - 1][1]));
+  return { path: d, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), when: sewn.map((n) => run[n + 2] / run[run.length - 1]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(16, Math.max(6, k * .17)), k };
 }
 
 /* ---------- painting, shared with the badges ---------- */
@@ -79,10 +80,10 @@ function trimmed(cv) {
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 8) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > e) e = y; }
   if (c <= a || e <= b) return;
   a = Math.max(0, a - 20); b = Math.max(0, b - 20); c = Math.min(W, c + 22); e = Math.min(H, e + 22);
-  const t = document.createElement('canvas'); t.width = c - a; t.height = e - b; t.getContext('2d').drawImage(cv, -a, -b); cv.width = t.width; cv.height = t.height; cv.getContext('2d').drawImage(t, 0, 0);
+  const t = document.createElement('canvas'); t.width = c - a; t.height = e - b; t.getContext('2d').drawImage(cv, -a, -b); cv.width = t.width; cv.height = t.height; cv.getContext('2d').drawImage(t, 0, 0); return [a, b];
 }
 async function startPost(cv) {
-  postFile = null;
+  postFile = null; coverOff();
   await Promise.all([400, 600, 800].map((w) => document.fonts.load(`${w} 40px Figtree`))).catch(() => {});
   if (!cv.isConnected) return null;
   const x = cv.getContext('2d'); cv.width = 1080; cv.height = post.tall ? 1920 : 1350; x.lineCap = x.lineJoin = 'round'; x.textBaseline = 'alphabetic';
@@ -90,10 +91,11 @@ async function startPost(cv) {
 }
 let postTurn = 0;
 function endPost(cv) {
-  if (post.ground === 'clear') trimmed(cv);
+  const cut = (post.ground === 'clear' && trimmed(cv)) || [0, 0];
   cv.className = post.ground === 'clear' ? 'seethrough' : ''; cv.style.aspectRatio = `${cv.width}/${cv.height}`;
   // Only the latest drawing may be shared. A photo is saved as JPEG, because a PNG of one is very large.
   const turn = ++postTurn; cv.toBlob((f) => { if (cv.isConnected && turn === postTurn) postFile = f; }, post.ground === 'photo' ? 'image/jpeg' : 'image/png', .92);
+  return cut;
 }
 
 /* ---------- a badge on a photo or as a sticker ---------- */
@@ -105,11 +107,20 @@ function paintBadgeOver(cv, x, t, n) {
   let y = top + ph / 2 - (title.length * size * 1.1 + 48) / 2 + size * .8; x.fillStyle = '#fff'; title.forEach((l) => { x.fillText(l, tx, y); y += size * 1.1; });
   font(600, 34); x.fillStyle = '#ffd27d'; x.fillText(words(t, n), tx, y + 2);
   y = top + ph + 52; if (who) { let s = 27; do font(600, s--); while (x.measureText(who).width > W - 168 && s > 20); x.fillStyle = '#fff'; x.fillText(who, left, y); y += 40; } if (dare) { font(600, 27); x.fillStyle = '#ffd27d'; x.fillText(dare, left, y); }
-  paintBrand(x, left, by);
+  paintBrand(x, left, by); return [p, left, top, k];
 }
 
 /* ---------- the recap picture ---------- */
-async function drawRecap(cv) {
+// A knot, a loop for each case, and the needle still on the end of it. t is how much of it has been sewn.
+function paintThread(x, thread, left, top, cloth, t = 1) {
+  const path = new Path2D(thread.path); let end = thread.end;
+  x.save(); x.translate(left, top); shade(x); x.fillStyle = x.strokeStyle = '#f2a81d'; x.beginPath(); x.arc(...thread.start, cloth ? 14 : 11, 0, 7); x.fill();
+  x.lineWidth = cloth ? 7.5 : 6; if (t < 1) { const l = lineOf(thread), long = l.getTotalLength(), p = l.getPointAtLength(long * t); end = [p.x, p.y]; x.setLineDash([long * t, long * 2]); } x.stroke(path); x.setLineDash([]); x.shadowColor = 'transparent';
+  const q = thread.size; [['#0b3c42', q * .95], ['#fff', q * .5]].forEach(([c, w]) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); thread.sewn.forEach(([a, b], i) => { if (thread.when[i] > t) return; x.moveTo(a - q, b - q); x.lineTo(a + q, b + q); x.moveTo(a + q, b - q); x.lineTo(a - q, b + q); }); x.stroke(); });
+  shade(x); x.translate(...end); const e = Math.min(.42, Math.max(.24, thread.k * .0031)); x.scale(e, e); x.rotate(.35); x.translate(-137, -203); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
+}
+const lineOf = (thread) => { if (!thread.line) { thread.line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); thread.line.setAttribute('d', thread.path); } return thread.line; };
+async function drawRecap(cv, first) {
   const x = await startPost(cv); if (!x) return;
   const list = recapCases(), W = cv.width, H = cv.height, font = inFont(x), left = 84, wide = W - left * 2, cloth = post.ground === 'cloth', all = recapLines(list), lines = all.filter((l) => !recap.hide.has(l.name)).slice(0, post.tall ? 6 : 5), stats = recapStats(list), who = post.name && me.name ? `${me.name}, ${levelText(me)}` : '';
   const row = 54, foot = post.tall ? (cloth ? 170 : 330) : cloth ? 104 : 88, th = cloth ? (post.tall ? 640 : 390) : post.tall ? 260 : 210, thread = threadOf(list, wide - 110, th - 20, cloth ? 150 : 96), gap = 44;
@@ -128,14 +139,15 @@ async function drawRecap(cv) {
     let s = 31, name = l.name; do font(600, s--); while (x.measureText(name).width > wide - 118 && s > 26); while (x.measureText(name).width > wide - 118) name = `${name.replace(/…$/, '').slice(0, -1).trim()}…`;
     x.fillText(name, left + 118, y + row / 2 + 11); y += row;
   });
-  // The thread: a knot, a loop for each case, and the needle still on the end of it.
-  y += gap; x.save(); x.translate(left + 6, y); x.fillStyle = x.strokeStyle = '#f2a81d'; x.beginPath(); x.arc(...thread.start, cloth ? 14 : 11, 0, 7); x.fill();
-  x.lineWidth = cloth ? 7.5 : 6; x.stroke(new Path2D(thread.path)); x.shadowColor = 'transparent';
-  const q = thread.size; [['#0b3c42', q * .95], ['#fff', q * .5]].forEach(([c, w]) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); thread.sewn.forEach(([a, b]) => { x.moveTo(a - q, b - q); x.lineTo(a + q, b + q); x.moveTo(a + q, b - q); x.lineTo(a - q, b + q); }); x.stroke(); });
-  shade(x); x.translate(...thread.end); const e = Math.min(.42, Math.max(.24, thread.k * .0031)); x.scale(e, e); x.rotate(.35); x.translate(-137, -203); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
-  paintBrand(x, left, by); endPost(cv);
+  // When the recap is opened or another time is chosen, the thread is sewn over a copy of the picture as it is without it. A sticker has nothing to cover it with.
+  y += gap; paintBrand(x, left, by); const box = { x: 0, y: Math.max(0, Math.round(y - 120)), w: W }, base = first && post.ground !== 'clear' && document.createElement('canvas');
+  if (base) { box.h = Math.min(H, Math.round(y + thread.h + 130)) - box.y; base.width = W; base.height = box.h; base.getContext('2d').drawImage(cv, 0, -box.y); }
+  paintThread(x, thread, left + 6, y, cloth); endPost(cv);
+  if (base) sewThread(cv, base, box, list.length, (g, t) => paintThread(g, thread, left + 6, y, cloth, t));
 }
-function recapDrawn() { const cv = $('postpic'); if (cv) drawRecap(cv).catch((e) => console.error(e)); }
+// The thread is sewn when the page is opened and when another time is chosen, not for a change of title or background.
+let recapSewn = '';
+function recapDrawn() { const cv = $('postpic'), key = recap.span, first = key !== recapSewn; recapSewn = key; if (cv) drawRecap(cv, first).catch((e) => console.error(e)); }
 
 /* ---------- on screen ---------- */
 const tickRow = (k, label) => `<label class="onoff"><span>${label}</span><input type="checkbox" data-post="${k}" id="post-${k}" ${post[k] ? 'checked' : ''}><i></i></label>`;

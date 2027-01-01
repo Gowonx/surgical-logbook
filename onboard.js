@@ -32,6 +32,11 @@ function onboarding(at) {
   return s;
 }
 
+// A screen before the last one comes from the left, the others from the right.
+const WAY = ['home', 'welcome', 'install', ...STEPS], SIDEWAY = ['signin', 'forgot', 'code', 'confirm', 'account'];
+let screenWas = '';
+function cameBack(s) { const was = screenWas; screenWas = s; return [WAY, SIDEWAY].some((l) => l.includes(s) && l.indexOf(s) < l.indexOf(was)) || (s === 'welcome' && !!was && was !== s); }
+
 /* ---------- pieces ---------- */
 function rail(s) {
   const n = SEWN[s], at = (i) => 12 + i * 40;
@@ -206,9 +211,9 @@ function obClick(k, v, b) {
     uncode() { hub.info = null; hub.code = ''; show(); }, sure() { hub.sure = true; show(); }, unsure() { hub.sure = false; show(); },
     peek() { const i = $('password'), open = i.type === 'password'; i.type = open ? 'text' : 'password'; b.textContent = open ? 'Hide' : 'Show'; },
     async open() {
-      const p = tidyPost({ ...ob, field: ob.rotation });
+      const p = tidyPost({ ...ob, field: ob.rotation }), opening = coverOf(document.querySelector('.cover-plate'));
       try { await Store.set('me', p); await Store.set('setup', null); } catch (e) { return failed(e); }
-      me = p; ob = {}; await syncTarget().catch((e) => console.error(e)); go(v);
+      me = p; ob = {}; await syncTarget().catch((e) => console.error(e)); soon(opening); go(v);
     },
   })[k]();
 }
