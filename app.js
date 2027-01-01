@@ -354,7 +354,7 @@ function textOf(c) {
 const hasWord = (text, w) => text.includes(/^\d{1,3}$/.test(w) ? ` ${w} ` : w.length < 3 ? ` ${w}` : w);
 // The cases that fit the search and the filters. A department's name finds all of its cases, and not everything logged at a hospital with that word in its name.
 function caseHits() {
-  const all = searchFor(search), fits = (c) => { const [text, place] = textOf(c); return all.every((x) => (x.month ? +c.date.slice(5, 7) === x.month && (!x.d || +c.date.slice(8) === x.d) && (!x.y || c.date.startsWith(x.y) || (!x.d && +x.y === +c.date.slice(8))) : (x.dept ? specialty(c) === x.dept : x.say.some((w) => hasWord(place, w))) || x.say.some((w) => hasWord(text, w)))); };
+  const all = searchFor(search), q = search.trim().toLowerCase(), name = q.includes(' ') && !deptOf(q) ? spelt(q) : '', fits = (c) => { const [text, place] = textOf(c); return (name && place.includes(name)) || all.every((x) => (x.month ? +c.date.slice(5, 7) === x.month && (!x.d || +c.date.slice(8) === x.d) && (!x.y || c.date.startsWith(x.y) || (!x.d && +x.y === +c.date.slice(8))) : (x.dept ? specialty(c) === x.dept : x.say.some((w) => hasWord(place, w))) || x.say.some((w) => hasWord(text, w)))); };
   return sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc) && fits(c));
 }
 function caseList() {
@@ -677,7 +677,7 @@ const actions = {
     const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, format, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
-      lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
+      lastBackup = Date.now(); savedAs = asNow(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
     } catch (e) { console.error(e); toast('The backup was not saved.'); }
   },
   invite() { return invite(); },
