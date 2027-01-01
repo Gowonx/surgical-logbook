@@ -49,11 +49,13 @@ function examView() {
   const t = targetNow(), each = Math.max(1, Math.ceil(target.n / 20)), n = Math.ceil(target.n / each), sewn = t.done >= target.n ? n : Math.floor(t.done / each), full = t.done >= target.n;
   return `<div class="goal"><span class="line"><b>${target.scope === 'neuro' ? 'Neurosurgery cases' : 'Cases assisted or performed'}</b><span class="${full ? 'full' : ''}">${full ? `${t.done} of ${target.n} ✓` : `${t.done} of ${target.n}`}</span></span>${sew(sewn, n)}<span class="mute">${each > 1 ? `One stitch is ${each} cases` : ''}${target.before ? `${each > 1 ? ' · ' : ''}${target.before} from before` : ''}</span></div>`;
 }
+// An exam number that STITCH filled in says where it comes from.
+const ruleNote = () => (hasTarget() && target.auto ? `<p class="mute rule1">${target.n} in ${{ 2: 'two', 4: 'four' }[+target.by.slice(0, 4) - +target.from.slice(0, 4) + 1] || 'these'} years is the COSECSA number. Change it if your programme asks for another.</p>` : '');
 const homeExam = () => (hasTarget() ? `<div class="head"><h2>Towards your exam</h2><button class="link" data-do="target">Change</button></div>${examView()}${!target.before && +me.year > 1 ? '<button class="link early" data-do="target">Add cases you did before using this app</button>' : ''}` : '');
 function targetSection() {
   if (me.level !== 'resident') return '';
   if (!hasTarget()) return '<section class="own"><h2>Exam target</h2><p class="mute">The cases you need before your exam, spread over the months you have.</p><button class="wide" data-do="target">Set an exam target</button></section>';
-  return `<section class="own"><div class="head"><h2>Towards your exam</h2><button class="link" data-do="target">Change</button></div>${examView()}<p class="mute">${paceText()} Assisted and performed cases count, major or minor. Observed cases do not.</p></section>`;
+  return `<section class="own"><div class="head"><h2>Towards your exam</h2><button class="link" data-do="target">Change</button></div>${examView()}${ruleNote()}<p class="mute">${paceText()} Assisted and performed cases count, major or minor. Observed cases do not.</p></section>`;
 }
 
 /* ---------- changing it ---------- */

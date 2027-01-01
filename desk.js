@@ -104,7 +104,7 @@ function calCols(view, kind) {
   return { min: 0, cols: [...Array(12)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k = day(d).slice(0, 7); return { ...made(`${k}-01`, `${k}-31`, MON[d.getMonth()], `${FULL[d.getMonth()]} ${d.getFullYear()}`), zoom: k }; }) };
 }
 const calTabs = (view) => { const long = longView(), tabs = [['week', 'Week'], ...(lastYearToo() ? [['last', `${thisYear() - 1}`]] : []), [long, { year: `${thisYear()}`, rotation: 'Rotation', month: '12 months' }[long]], ...(allToo() ? [['all', allName()]] : [])]; return `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>`; };
-const calSum = (head, pace) => { const left = unsigned().length; return `<div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && asks('sup') && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>`; };
+const calSum = (head, pace) => { const left = unsigned().length; return `<div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-desk="unsigned"><b>${left}</b> not signed</button>` : cases.length && asks('sup') && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>`; };
 function wholeHead() {
   if (hasTarget()) { const t = targetNow(); return { head: outOf(t.done, target.n, 'before your exam'), pace: paceText() }; }
   const first = cases.reduce((a, c) => (c.date < a ? c.date : a), day());
@@ -185,7 +185,7 @@ function deskHome() {
     <section><h2>Already on your phone?</h2><p class="mute">This ${DEVICE} keeps a logbook of its own. Save a backup file on your phone, then open it here to bring your cases over.</p><button data-go="backup">Bring in my cases</button></section>
     <section><h2>Set a goal</h2><p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button></section></div></section>`;
   const left = unsigned(), mine = ownGoals().filter((g) => !g.over), dept = deptGoals(), must = me.level === 'intern' ? mustList() : [], need = dept.length ? dept : must, cols = [];
-  if (hasTarget()) cols.push(`${headLine('Towards your exam', '<button class="link" data-do="target">Change</button>')}${examView()}${!target.before && +me.year > 1 ? '<button class="link early" data-do="target">Add cases you did before using STITCH</button>' : ''}`);
+  if (hasTarget()) cols.push(`${headLine('Towards your exam', '<button class="link" data-do="target">Change</button>')}${examView()}${ruleNote()}${!target.before && +me.year > 1 ? '<button class="link early" data-do="target">Add cases you did before using STITCH</button>' : ''}`);
   else if (need.length) cols.push(`${headLine(dept.length ? deptTitle(department()) : 'Required cases', `<button class="link" data-go="aim">See all ${need.length}</button>`)}${closest(need, 4).map((g) => goalRow(g, true)).join('')}`);
   cols.push(`${headLine('Your goals', mine.length ? `<button class="link" data-goal="new">Set a goal</button>` : '')}${closest(mine, 4).map(ownRow).join('') || '<p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button>'}`);
   if (left.length) { const rows = bySupervisor(left); cols.push(`${headLine('Waiting for a signature')}<div class="waiting">${rows.slice(0, 5).map(supRow).join('')}</div><button class="amber" data-do="sign">Get signatures</button>`); }
@@ -201,7 +201,14 @@ const ARRANGE = {
   month: ['month', (c) => `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}`], rotation: ['firm', (c) => (c.rotation || 'No firm').trim()], proc: ['procedure', (c) => (c.kind === 'procedure' ? c.proc : 'Clerkships')],
   role: ['role', (c) => (c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkships')], sup: ['supervisor', (c) => c.sup.trim() || 'No supervisor named'], sign: ['signature', (c) => (c.sign || verified(c) ? 'Signed' : pending(c) ? 'Waiting for sign-off' : 'Not signed')],
 };
-const arranged = () => (['sup', 'sign'].includes(arrange) && !asks('sup') ? '' : arrange) || groupBy;
+// A heading puts the list in the order of its column, and a second click turns it round. Groups are by date, so any other order has none.
+let sortBy = { k: 'month', up: false };
+const SORTS = { month: ['date', (c) => c.date, 'oldest first', 'newest first'], proc: ['name', (c) => (c.kind === 'procedure' ? c.proc : c.dx).toLowerCase(), 'A to Z', 'Z to A'], role: ['your part', (c) => (c.kind === 'procedure' ? c.role : 0), 'observed first', 'independent first'], sup: ['supervisor', (c) => c.sup.trim().toLowerCase() || '\uffff', 'A to Z', 'Z to A'], sign: ['signature', (c) => +(signState(c) === 'yes'), 'not signed first', 'signed first'] };
+function ordered(hits) {
+  const { k, up } = sortBy, v = SORTS[k][1]; if (k === 'month') return up ? hits.reverse() : hits;
+  return hits.map((c, i) => [v(c), i, c]).sort((a, b) => (up ? 1 : -1) * (typeof a[0] === 'string' ? a[0].localeCompare(b[0]) : a[0] - b[0]) || a[1] - b[1]).map((x) => x[2]);
+}
+const arranged = () => (sortBy.k !== 'month' ? 'none' : ['sup', 'sign'].includes(arrange) && !asks('sup') ? '' : arrange) || groupBy;
 const signState = (c) => (c.sign || verified(c) ? 'yes' : 'no');
 function span(k) {
   const t = new Date(), month = (n) => { const a = new Date(t.getFullYear(), t.getMonth() - n, 1); return [day(a), day(new Date(a.getFullYear(), a.getMonth() + 1, 0))]; }, y = t.getFullYear();
@@ -209,7 +216,7 @@ function span(k) {
 }
 function deskHits() {
   const [from, to] = span(only.when);
-  return caseHits().filter((c) => c.date >= from && c.date <= to && (!only.firm || c.rotation.trim() === only.firm) && (!only.sup || !asks('sup') || c.sup.trim().toLowerCase() === only.sup) && (!only.sign || !asks('sup') || signState(c) === only.sign));
+  return ordered(caseHits().filter((c) => c.date >= from && c.date <= to && (!only.firm || c.rotation.trim() === only.firm) && (!only.sup || !asks('sup') || c.sup.trim().toLowerCase() === only.sup) && (!only.sign || !asks('sup') || signState(c) === only.sign)));
 }
 const filtered = () => !!(filter.kind || filter.proc || search.trim() || Object.values(only).some(Boolean));
 const inLeaf = (hits) => hits.find((c) => c.id === openCase) || hits.find((c) => c.id === leafAfter) || (openCase && cases.find((c) => c.id === openCase)) || hits[0];
@@ -219,7 +226,7 @@ const often = (list) => { const m = new Map(); list.forEach((x) => { const k = x
 function sieve(hits) {
   const firms = often(cases.map((c) => c.rotation)), sups = often(cases.map((c) => c.sup)), y = new Date().getFullYear();
   const when = [['', 'Any time'], ['m0', 'This month'], ['m1', 'Last month'], ['y0', `${y}`], ...(cases.some((c) => c.date < `${y}`) ? [['y1', String(y - 1)]] : []), ...(me.start ? [['post', 'This post']] : []), ...(only.when === 'own' ? [['own', only.label]] : [])];
-  return `<span class="many"><b>${count(hits.length)}</b>${filtered() ? '<button class="gone" data-desk="nofilter" aria-label="Show all cases" data-tip="Show all cases"><i></i></button>' : ''}</span>${word('kind', 'Kind of case', [['', 'Every kind'], ['procedure', 'Procedures'], ['clerked', 'Clerkships']], filter.kind)}${firms.length > 1 ? word('firm', 'Firm', [['', 'Any firm'], ...firms.map(([, x]) => [x.t, x.t])], only.firm) : ''}${sups.length && asks('sup') ? word('sup', 'Supervisor', [['', 'Any supervisor'], ...sups.map(([k, x]) => [k, x.t])], only.sup) : ''}${asks('sup') ? word('sign', 'Signature', [['', 'Signed or not'], ['no', 'Not signed'], ['yes', 'Signed']], only.sign) : ''}${word('when', 'Date', when, only.when)}${filter.proc ? `<button class="gone" data-desk="noproc" aria-label="Stop showing only ${esc(filter.proc.split('|')[2])}">${esc(filter.proc.split('|')[2])}<i></i></button>` : ''}<span class="by2">${word('arrange', 'Group by', Object.entries(ARRANGE).filter(([k]) => asks('sup') || !['sup', 'sign'].includes(k)).map(([k, [t]]) => [k, `By ${t}`]), arranged())}</span>`;
+  return `<span class="many"><b>${count(hits.length)}</b>${filtered() ? '<button class="gone" data-desk="nofilter" aria-label="Show all cases" data-tip="Show all cases"><i></i></button>' : ''}</span>${word('kind', 'Kind of case', [['', 'Every kind'], ['procedure', 'Procedures'], ['clerked', 'Clerkships']], filter.kind)}${firms.length > 1 ? word('firm', 'Firm', [['', 'Any firm'], ...firms.map(([, x]) => [x.t, x.t])], only.firm) : ''}${sups.length && asks('sup') ? word('sup', 'Supervisor', [['', 'Any supervisor'], ...sups.map(([k, x]) => [k, x.t])], only.sup) : ''}${asks('sup') ? word('sign', 'Signature', [['', 'Signed or not'], ['no', 'Not signed'], ['yes', 'Signed']], only.sign) : ''}${word('when', 'Date', when, only.when)}${filter.proc ? `<button class="gone" data-desk="noproc" aria-label="Stop showing only ${esc(filter.proc.split('|')[2])}">${esc(filter.proc.split('|')[2])}<i></i></button>` : ''}<span class="by2">${word('arrange', 'Group by', Object.entries(ARRANGE).filter(([k]) => asks('sup') || !['sup', 'sign'].includes(k)).map(([k, [t]]) => [k, `By ${t}`]).concat([['none', 'No groups']]), arranged())}</span>`;
 }
 const stepsOf = (r) => `<svg class="sew op" viewBox="0 0 78 14" width="78" height="14" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => (i === r ? cross(7 + (i - 1) * 16, 7, '', 4.6) : `<circle cx="${7 + (i - 1) * 16}" cy="7" r="1.7"/>`)).join('')}</svg>`;
 function tableRow(c, before, on) {
@@ -232,13 +239,15 @@ function tableRow(c, before, on) {
 const colsNow = () => (asks('sup') ? (innerWidth > 1080 ? 6 : 5) : 4);
 function tableRows(hits, on) {
   if (!hits.length) return `<tbody><tr class="none"><td colspan="${colsNow()}"><p><b>No cases match.</b></p><button data-desk="nofilter">Show all cases</button></td></tr></tbody>`;
-  const groups = new Map(), by = arranged(), key = ARRANGE[by][1];
+  const groups = new Map(), by = arranged(), key = ARRANGE[by]?.[1];
+  if (!key) return `<tbody>${hits.slice(0, shown).map((c) => tableRow(c, null, c.id === on)).join('')}</tbody>`;
   hits.forEach((c) => { const name = key(c), k = name.toLowerCase(); if (!groups.has(k)) groups.set(k, { name, list: [] }); groups.get(k).list.push(c); });
   let set = [...groups.values()], left = shown;
   if (by === 'role') set.sort((a, b) => (b.list[0].role || 0) - (a.list[0].role || 0)); else if (by === 'sign') set.sort((a, b) => signState(a.list[0]).localeCompare(signState(b.list[0]))); else if (by !== 'month') set.sort((a, b) => b.list.length - a.list.length);
   return set.map((g) => { if (left <= 0) return ''; const some = g.list.slice(0, left); left -= some.length; return `<tbody><tr class="gr"><th colspan="${colsNow()}" scope="rowgroup"><span><b>${esc(g.name)}</b>${g.list.length}</span></th></tr>${some.map((c, i) => tableRow(c, some[i - 1], c.id === on)).join('')}</tbody>`; }).join('');
 }
-const headCell = (k, t, cls) => `<th class="${cls}" scope="col"><button data-arr="${k}" aria-pressed="${arranged() === k}" data-tip="Group by ${ARRANGE[k][0]}">${t}</button></th>`;
+const sortUp = (k) => (sortBy.k === k ? !sortBy.up : !['month', 'role'].includes(k)); // what a click on this heading does next
+const headCell = (k, t, cls) => `<th class="${cls}" scope="col" ${sortBy.k === k ? `aria-sort="${sortBy.up ? 'ascending' : 'descending'}"` : ''}><button data-sort="${k}" data-tip="Sort by ${SORTS[k][0]}, ${SORTS[k][sortUp(k) ? 2 : 3]}">${t}${sortBy.k === k ? `<i aria-hidden="true">${sortBy.up ? '↑' : '↓'}</i>` : ''}</button></th>`;
 const tableHead = () => `<thead><tr><th class="tk"><label><input type="checkbox" id="tkall" aria-label="Tick every case in the list"><i></i></label></th>${headCell('month', 'Date', 'dt')}${headCell('proc', 'Case', 'nm')}${headCell('role', 'Your part', 'rl')}${asks('sup') ? headCell('sup', 'Supervisor', 'sv') + headCell('sign', 'Signed', 'sg') : ''}</tr></thead>`;
 // The right page: one case, as it is written in the logbook.
 function caseLeaf(c) {
@@ -256,7 +265,7 @@ function deskCases() {
   const left = unsigned(), who = bySupervisor(left), hits = deskHits(), c = inLeaf(hits), most = roomW() > 1000 ? 5 : 3;
   // What still needs a signature, by the person who has to give it.
   const strip = left.length ? `<section class="top due"><p class="num"><b>${left.length}</b><span>${left.length === 1 ? 'case' : 'cases'} not<br>signed yet</span></p><div class="whos">${who.slice(0, most).map(supRow).join('')}${who.length > most ? `<button class="sup more" data-do="sign"><span>${who.length - most} more</span></button>` : ''}</div><button class="amber" data-do="sign">Get signatures</button></section>` : '';
-  return `${strip}<section class="sheet book ${leafOpen ? 'reading' : ''}"><div class="leaf list">${exampleNote()}<div class="sieve" id="sieve">${sieve(hits)}</div><table class="log">${tableHead()}<tbody hidden></tbody></table></div><aside class="leaf one" aria-label="The chosen case"><div id="leaf">${caseLeaf(c)}</div></aside></section><div id="tickbar" hidden></div>`;
+  return `${strip}<section class="sheet book ${leafOpen ? 'reading' : ''}"><div class="leaf list">${exampleNote()}<div class="sieve" id="sieve">${sieve(hits)}</div><table class="log">${tableHead()}<tbody hidden></tbody></table></div><aside class="leaf one" aria-label="The chosen case"><div id="leaf" tabindex="-1">${caseLeaf(c)}</div></aside></section><div id="tickbar" hidden></div>`;
 }
 let onRow = '';
 function drawRows(hits = deskHits()) {
@@ -266,7 +275,7 @@ function drawRows(hits = deskHits()) {
 }
 // After a filter or the search changes: the rows, the sentence above them and the case beside them, without drawing the page again.
 function redrawCases(focus) {
-  shown = 60; const hits = deskHits(), c = drawRows(hits); $('sieve').innerHTML = sieve(hits); document.querySelectorAll('[data-arr]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.arr === arranged())); $('leaf').innerHTML = caseLeaf(c);
+  shown = 60; document.querySelector('table.log thead').outerHTML = tableHead(); const hits = deskHits(), c = drawRows(hits); $('sieve').innerHTML = sieve(hits); $('leaf').innerHTML = caseLeaf(c);
   if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
   const top = document.querySelector('.sheet.book').getBoundingClientRect().top; if (top < 0) scrollBy(0, top);
 }
@@ -287,7 +296,7 @@ function stepCase(by) {
   const hits = [...document.querySelectorAll('table.log tr[data-row]')], i = hits.findIndex((r) => r.dataset.row === onRow), r = hits[Math.min(hits.length - 1, Math.max(0, i + by))];
   if (r) { readCase(r.dataset.row, true); r.querySelector('[data-leaf]').focus({ preventScroll: true }); if (hits.length - hits.indexOf(r) < 5) moreRows(); }
 }
-function moreRows() { if (deskHits().length > shown) { shown += 60; const y = scrollY, at = document.activeElement?.dataset?.leaf; drawRows(); scrollTo(0, y); if (at) document.querySelector(`[data-leaf="${at}"]`)?.focus({ preventScroll: true }); } }
+function moreRows() { if (deskHits().length > shown) { shown += 60; const y = scrollY, a = document.activeElement?.dataset || {}, k = a.leaf ? 'leaf' : a.tk ? 'tk' : ''; drawRows(); scrollTo(0, y); if (k) document.querySelector(`[data-${k}="${a[k]}"]`)?.focus({ preventScroll: true }); } }
 addEventListener('scroll', () => { if (wide() && lastDesk === 'cases' && innerHeight + scrollY > document.documentElement.scrollHeight - 700) moreRows(); }, { passive: true });
 // Ticked cases can be signed, exported or deleted together.
 function drawTicks() {
@@ -537,7 +546,7 @@ function openNews(b) {
   d.style.top = `${r.bottom + 10}px`; d.style.right = `${Math.max(16, innerWidth - r.right - 60)}px`; d.showModal(); d.querySelector('h2').focus?.();
   document.querySelector('header .bell b')?.remove();
 }
-const KEYS = [['N', 'Log a case'], ['L', 'Log a list'], ['B', 'Open the book'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], [`${CMD}Z`, 'Undo, while the message shows'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
+const KEYS = [['N', 'Log a case'], ['L', 'Log a list'], ['B', 'Open the book'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['↵', 'Go into a case, and Esc to go back'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], [`${CMD}Z`, 'Undo, while the message shows'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
 function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Keyboard shortcuts</h2><dl>${KEYS.map(([k, t]) => `<div><dt>${k.split(' ').map(kbd).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl><button class="main wide" data-desk="shut" autofocus>Close</button>`; d.showModal(); }
 
 /* ---------- what the pointer and the keys do ---------- */
@@ -546,6 +555,7 @@ const DO = {
   noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
   closeleaf() { leafOpen = false; document.querySelector('.sheet.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
   tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { askDelete(); }, delno() { $('askdel').close(); }, delyes() { $('askdel').close(); deleteTicked(); }, async delbackup(b) { const was = lastBackup; await actions.backup(); if (lastBackup !== was) { b.textContent = 'Backup saved'; b.disabled = true; } }, tknone() { ticked.clear(); drawTicks(); },
+  unsigned() { search = ''; filter = { kind: '', proc: '' }; only = { ...NOF, sign: 'no' }; openCase = null; go('cases'); },
   another() { another = true; saveCase(); }, lastsup(b) { const s = $('sup'); s.value = b.textContent; s.dispatchEvent(new Event('input', { bubbles: true })); s.focus({ preventScroll: true }); }, topad() { document.querySelector('.padform').scrollIntoView({ block: 'start' }); document.querySelector('.padform input').focus({ preventScroll: true }); },
 };
 document.addEventListener('click', (e) => {
@@ -565,15 +575,23 @@ document.addEventListener('click', (e) => {
   else if (d.zoom !== undefined) { stop(); hideTip(); zoomTo(d.zoom); }
   else if (d.from) { stop(); search = ''; filter = { kind: d.kind, proc: '' }; only = { ...NOF, when: 'own', from: d.from, to: d.to, label: d.label }; openCase = null; go('cases'); }
   else if (d.logday) { stop(); logProc(null, null, d.logday); }
-  else if (d.leaf) { stop(); readCase(d.leaf); }
-  else if (d.arr) { stop(); arrange = ['month', 'rotation'].includes(d.arr) ? '' : d.arr; if (!arrange) { groupBy = d.arr; Store.set('groupBy', groupBy).catch(() => {}); } redrawCases(); }
+  else if (d.leaf) { stop(); readCase(d.leaf); if (!e.detail && e.isTrusted) $('leaf').focus({ preventScroll: true }); } // Enter goes into the case, Escape comes back to the list
+  else if (d.sort) { stop(); hideTip(); sortBy = { k: d.sort, up: sortUp(d.sort) }; redrawCases(`[data-sort="${d.sort}"]`); }
   else if (d.signfor) { stop(); signFor(bySupervisor(unsigned())[d.signfor][1].map((c) => c.id)); }
   else if (d.del && $('leaf')) { const h = deskHits(), i = h.findIndex((c) => c.id === d.del); leafAfter = (h[i + 1] || h[i - 1] || {}).id || ''; }
   else if ((d.say || d.month) && hovers.matches) stop(); // the words are already beside the pointer
   else if (!b && t.closest('tr[data-row]') && !t.closest('.tk') && !String(getSelection())) readCase(t.closest('tr').dataset.row);
 }, true);
 // The words of a chart are shown beside the pointer instead of at the foot of the page.
-document.addEventListener('click', (e) => { if (wide() && hovers.matches && e.target.closest?.('rect[data-say]')) e.stopImmediatePropagation(); }, true);
+document.addEventListener('click', (e) => { const r = wide() && e.target.closest?.('rect[data-say]'); if (r) { e.stopImmediatePropagation(); showTip(r); } }, true);
+// The same values as a list: to open under a large chart, and for a screen reader under a small one.
+function chartWords() {
+  document.querySelectorAll('.angled svg:has(rect[data-say]),.angle svg:has(rect[data-say])').forEach((s) => {
+    const all = [...s.querySelectorAll('rect[data-say]')].map((r) => r.dataset.say), some = all.filter((t) => !/: (no|0) (cases|procedures)$/.test(t)), at = s.closest('.onewrap') || s, big = s.closest('.angled'); if (!some.length) return;
+    const list = `<ul>${some.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`; (big ? at.parentElement.querySelector('.legend') || at : at).insertAdjacentHTML('afterend', big ? `<details class="vals"><summary>Show the numbers</summary>${list}</details>` : `<div class="sr">${list}</div>`);
+  });
+}
+AFTER.progress = chartWords;
 document.addEventListener('mousedown', (e) => { if (e.target.closest('#pop button')) e.preventDefault(); });
 function comboShut() { const typed = $('proc').value.trim(), hit = [...document.querySelectorAll('#popts [data-pick]')].find((b) => b.dataset.pick !== 'own' && b.dataset.name.toLowerCase() === typed.toLowerCase()); combo(false); if (typed && typed !== form.proc && hit) { const at = document.activeElement?.id; pick(hit); $(at)?.focus({ preventScroll: true }); } else $('proc').value = form.proc; }
 document.addEventListener('focusout', (e) => { if (e.target.id === 'proc' && comboOpen() && e.relatedTarget && !e.relatedTarget.closest('#combo')) comboShut(); });
@@ -586,7 +604,7 @@ document.addEventListener('input', (e) => {
   else if (t.id === 'tkall') { e.stopImmediatePropagation(); const on = t.checked; deskHits().forEach((c) => ticked[on ? 'add' : 'delete'](c.id)); drawTicks(); }
   else if (t.dataset.only) {
     e.stopImmediatePropagation(); const k = t.dataset.only, v = t.value;
-    if (k === 'kind') filter.kind = v; else if (k === 'arrange') { arrange = ['month', 'rotation'].includes(v) ? '' : v; if (!arrange) { groupBy = v; Store.set('groupBy', groupBy).catch(() => {}); } } else only[k] = v;
+    if (k === 'kind') filter.kind = v; else if (k === 'arrange') { sortBy = { k: 'month', up: false }; arrange = ['month', 'rotation'].includes(v) ? '' : v; if (!arrange) { groupBy = v; Store.set('groupBy', groupBy).catch(() => {}); } } else only[k] = v;
     redrawCases(`[data-only="${k}"]`);
   } else if (['part', 'from', 'to'].includes(t.name) && $('paper')) setTimeout(() => paperDrawn());
   else if (t.id === 'name' && $('platename')) { $('platename').textContent = t.value.trim() || 'Name'; $('platename').classList.toggle('blank', !t.value.trim()); }
@@ -616,6 +634,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'n' || k === 'N') { e.preventDefault(); newCase(); setTimeout(() => $('proc')?.focus({ preventScroll: true }), 60); return; }
   if (k === 'l' || k === 'L' || k === 'b' || k === 'B') { e.preventDefault(); return go(k.toLowerCase() === 'l' ? 'theatre' : 'read'); }
   if (lastDesk !== 'cases' || !$('leaf')) return;
+  if (k === 'Escape' && t.closest?.('.leaf.one')) { e.preventDefault(); return DO.closeleaf(); }
   const by = move || { j: 1, k: -1 }[k];
   if (by && !t.closest?.('#leaf,#sieve')) { e.preventDefault(); stepCase(by); }
   else if (k === 'x' && onRow) { ticked[ticked.has(onRow) ? 'delete' : 'add'](onRow); drawTicks(); }
