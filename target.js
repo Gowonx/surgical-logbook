@@ -123,7 +123,7 @@ function lineCloth(cols, min, across, step, r, kind) {
   const bars = cols.map((c, k) => {
     const n = Math.ceil(c.list.length / each), holes = min ? (c.min ? m : 0) : across * 3, shown = Math.min(n, m + EXTRA * across);
     const at = (i) => { const j = i < m ? i : i - m, row = Math.floor(j / across); return [edge + (j % across) * step, tall - row * step - step / 2 - (i < m ? 0 : line * step + gap)]; };
-    return `<button ${opens(c)} data-month="${esc(say(c))}" aria-label="${esc(say(c))}"><svg viewBox="0 0 ${w} ${tall}" aria-hidden="true">${[...Array(Math.max(shown, holes))].map((_, i) => { const [x, y] = at(i); return i < shown ? cross(x, y, kind === 'procedure' ? 'op' : 'cl', r) : `<circle cx="${x}" cy="${y}" r="1.5"/>`; }).join('')}${n > shown ? `<text x="${w / 2}" y="10">+${(n - shown) * each}</text>` : ''}${k || !min ? '' : `<path class="min" d="M${-w} ${lineY}H${w * cols.length * 9}"/>`}</svg>${c.label}<b class="${c.min && c.list.length >= c.min ? 'met' : ''}">${c.ahead ? '–' : c.list.length}</b></button>`;
+    return `<button ${opens(c)} data-month="${esc(say(c))}" aria-label="${esc(say(c))}"><svg viewBox="0 0 ${w} ${tall}"${stands('heat', shared(c.list, each, shown))} aria-hidden="true">${[...Array(Math.max(shown, holes))].map((_, i) => { const [x, y] = at(i); return i < shown ? cross(x, y, kind === 'procedure' ? 'op' : 'cl', r) : `<circle cx="${x}" cy="${y}" r="1.5"/>`; }).join('')}${n > shown ? `<text x="${w / 2}" y="10">+${(n - shown) * each}</text>` : ''}${k || !min ? '' : `<path class="min" d="M${-w} ${lineY}H${w * cols.length * 9}"/>`}</svg>${c.label}<b class="${c.min && c.list.length >= c.min ? 'met' : ''}">${c.ahead ? '–' : c.list.length}</b></button>`;
   }).join('');
   return { bars, each };
 }

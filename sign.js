@@ -28,7 +28,7 @@ function bySupervisor(list) {
 // What waits for one supervisor: a stitch for each case, closer together when someone has many, so that the lines can be compared.
 function waitLine(g, rows) {
   const most = Math.max(...rows.map(([, l]) => l.length)), each = Math.ceil(most / 24), n = Math.ceil(g.length / each), S = +Math.min(17, (innerWidth >= 760 && innerWidth < 1400 ? 116 : 160) / Math.ceil(most / each)).toFixed(2), w = +(n * S).toFixed(1);
-  return `<svg class="wait" viewBox="0 0 ${w} 16" width="${w}" height="16" style="--sw:${Math.min(2.4, S * .22).toFixed(2)}" aria-hidden="true">${[...Array(n)].map((_, j) => cross(+(S * (j + .5)).toFixed(1), 8, g[j * each].kind === 'procedure' ? 'op' : 'cl', +Math.min(5, S * .33).toFixed(2))).join('')}</svg>`;
+  return `<svg class="wait"${stands('wait', shared(g, each, n))} viewBox="0 0 ${w} 16" width="${w}" height="16" style="--sw:${Math.min(2.4, S * .22).toFixed(2)}" aria-hidden="true">${[...Array(n)].map((_, j) => cross(+(S * (j + .5)).toFixed(1), 8, g[j * each].kind === 'procedure' ? 'op' : 'cl', +Math.min(5, S * .33).toFixed(2))).join('')}</svg>`;
 }
 function toSign() {
   const list = unsigned(), n = list.length;

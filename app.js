@@ -163,7 +163,7 @@ const inRange = () => cases.filter((c) => (!range.from || c.date >= range.from) 
 
 // The date sits in the margin, as in a paper logbook.
 // A row is one stitch on the thread. A procedure shows its diagnosis and your part below it. A clerkship is already titled by its diagnosis. The day is written once for all the cases that share it.
-const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry ${c.kind === 'procedure' ? '' : 'cl'}">${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
+const caseRow = (c, before, month = true) => { const same = before && before.date === c.date; return `<button class="case" data-open="${esc(c.id)}"><span class="when ${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b><span class="${month ? '' : 'sr'}"> ${MON[c.date.slice(5, 7) - 1]}</span></span><span class="entry ${c.kind === 'procedure' ? '' : 'cl'}"${stands('list', [[c]])}>${caseMark(c)}<b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${c.kind === 'procedure' ? `${esc(c.dx)} · ${ROLES[c.role - 1][0]}` : 'Clerkship'}</span></span></button>`; };
 const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => caseRow(c, list[i - 1], month)).join('')}</div>`;
 const exampleNote = () => (!tester && cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
@@ -238,11 +238,8 @@ function zoomCols(kind, view) {
 const zoomBar = (view, more = '') => { const z = zoomed(zoom), up = z.up ? zoomed(z.up).name : { rotation: 'Rotation', month: 'Months', all: allName() }[view] || zoom.slice(0, 4); return `<div class="by out"><button data-zoom="${z.up}" aria-label="Back to ${up}">${icon('back')}${up}</button><b>${z.name}</b>${more}</div>`; };
 const zoomsIn = (view) => { if (zoom && (view === 'week' || (zoom[0] === 'w') !== (view === 'rotation'))) zoom = ''; return !!zoom; };
 function zoomTo(id) {
-  const was = zoom, into = id.length > was.length, y = scrollY, spot = (x) => { const b = document.querySelector(`.year [data-zoom="${x}"]`), r = b?.getBoundingClientRect(), p = b?.closest('.year').getBoundingClientRect(); return r ? (r.left + r.width / 2 - p.left) / p.width * 100 : 50; };
-  const from = into ? spot(id) : 0;
-  zoom = id; show(false); scrollTo(0, y);
-  const x = into ? from : spot(was);
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.querySelectorAll('.cloth .year,.top .year').forEach((el) => { el.style.transformOrigin = `${x}% 100%`; el.animate([{ transform: `scaleX(${into ? .2 : 1.6})`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' }); });
+  const y = scrollY;
+  zoom = id; show(false); scrollTo(0, y); // the stitches move from one chart to the next by themselves (flow.js)
   document.querySelector('.by [data-zoom],.by [aria-pressed=true]')?.focus({ preventScroll: true });
 }
 function calendarCloth() {
@@ -306,15 +303,15 @@ function plainCloth(weekly, kind) {
   const now = new Date(), [ACROSS, LEAST, MOST, STEP] = weekly ? [2, 3, 8, 20] : [3, 4, 8, 17];
   const cols = [...Array(weekly ? 7 : 6)].map((_, i) => {
     const d = weekly ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i) : new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
-    const n = cases.filter((c) => c.kind === kind && (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))).length;
-    return { zoom: weekly ? '' : day(d).slice(0, 7), label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n };
+    const list = cases.filter((c) => c.kind === kind && (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))), n = list.length;
+    return { zoom: weekly ? '' : day(d).slice(0, 7), label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n, list };
   });
   const top = Math.max(...cols.map((x) => x.n)), each = Math.max(1, Math.ceil(top / (ACROSS * MOST))), rows = Math.max(LEAST, Math.ceil(top / each / ACROSS));
   const say = (x) => `${x.full}: ${kindCount(x.n, kind)}`;
   const w = weekly ? 46 : 52, edge = (w - (ACROSS - 1) * STEP) / 2;
   const bars = cols.map((x) => {
     const all = Math.ceil(x.n / each);
-    return `<button ${opens(x)} data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 ${w} ${rows * STEP}" aria-hidden="true">${[...Array(Math.max(all, ACROSS * LEAST))].map((_, k) => {
+    return `<button ${opens(x)} data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 ${w} ${rows * STEP}"${stands('heat', shared(x.list, each, all))} aria-hidden="true">${[...Array(Math.max(all, ACROSS * LEAST))].map((_, k) => {
       const cx = edge + (k % ACROSS) * STEP, cy = (rows - Math.floor(k / ACROSS)) * STEP - STEP / 2;
       return k < all ? cross(cx, cy, kind === 'procedure' ? 'op' : 'cl', weekly ? 6.3 : 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
     }).join('')}</svg>${x.label}<b>${x.n}</b></button>`;
@@ -409,10 +406,12 @@ function show(focus = true) {
   $('who').innerHTML = !me ? '' : v === 'field' ? '<button class="patch" data-go="format">Cancel</button>' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch mine ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
+  liftOff();
   $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
   if (wide()) deskDrawn(v, first);
   if (focus) { loadFor(v); if (!wide() || !deskStays(v)) scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
+  land(first ? '' : [v, v === 'progress' && angle + single, openCase, form?.kind].join());
 }
 function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; }
 
@@ -508,8 +507,17 @@ function countLeft() {
   const left = problems(form), n = Object.keys(left).length;
   const order = fieldOrder(form, left);
   $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save';
-  $('seam').innerHTML = stitches(order.map((k) => !left[k]));
+  $('seam').innerHTML = stitches(order.map((k) => !left[k])); sewNew($('seam').querySelectorAll('svg>:not(.cut)'), order.map((k) => !left[k]));
 }
+// The stitch of a field that has just been filled in is sewn, one arm after the other. The ones that were there stay as they are.
+let seamWas = null;
+function sewNew(marks, sewn) {
+  const was = seamWas; seamWas = { id: form.id, kind: form.kind, sewn };
+  if (!was || was.id !== form.id || was.kind !== form.kind || was.sewn.length !== sewn.length) return;
+  sewn.forEach((yes, i) => { if (yes && !was.sewn[i]) { marks[i].setAttribute('pathLength', 1); marks[i].classList.add('sewing'); } });
+}
+// The same for a box or a choice that has just been ticked.
+document.addEventListener('change', (e) => { const t = e.target; const x = /^(radio|checkbox)$/.test(t.type) && t.checked && t.nextElementSibling; if (x) { x.classList.add('sewing'); setTimeout(() => x.classList.remove('sewing'), 400); } });
 
 async function saveCase(sure) {
   const f = form;
@@ -534,7 +542,7 @@ async function saveCase(sure) {
   cases = cases.filter((x) => x.id !== c.id).concat(c);
   await dropDraft(); if (old) { aside = aside.filter((f) => f.id !== c.id); keepAside(); }
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  search = ''; heatKind = c.kind;
+  search = ''; heatKind = c.kind; sewnNow = c;
   go(wide() ? deskSaved(old, c) : old ? 'cases' : 'home');
   if (old || !tellBadge(had)) toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : c.kind === 'procedure' && c.role === 1 && hasTarget() ? 'Case saved. Observed cases do not count towards your exam.' : 'Case saved');
 }

@@ -116,8 +116,8 @@ function wholeCalendar() {
   const goal = hasTarget(), t = goal && targetNow(), W = roomW(), now = day().slice(0, 7), two = heatKinds(), lone = two.length === 1 && two[0] === 'clerked', end = goal && target.by.slice(0, 7) > now ? target.by.slice(0, 7) : now;
   let from = monthNo(`${allFrom()}-01`); const to = monthNo(`${end}-01`); from = Math.max(from, to - Math.floor(W / 7) + 1);
   const key = (n) => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`, by = { op: new Map(), cl: new Map() };
-  cases.forEach((c) => { const op = c.kind === 'procedure'; if (op && goal && !counts(c)) return; const m = by[op ? 'op' : 'cl'], k = c.date.slice(0, 7); m.set(k, (m.get(k) || 0) + 1); });
-  const cols = [...Array(to - from + 1)].map((_, i) => { const k = key(from + i); return { k, op: by.op.get(k) || 0, cl: by.cl.get(k) || 0, min: goal && k >= target.from.slice(0, 7) && k <= target.by.slice(0, 7) ? t.month : 0 }; });
+  cases.forEach((c) => { const op = c.kind === 'procedure'; if (op && goal && !counts(c)) return; const m = by[op ? 'op' : 'cl'], k = c.date.slice(0, 7); if (!m.has(k)) m.set(k, []); m.get(k).push(c); });
+  const cols = [...Array(to - from + 1)].map((_, i) => { const k = key(from + i); const of = { op: by.op.get(k) || [], cl: by.cl.get(k) || [] }; return { k, of, op: of.op.length, cl: of.cl.length, min: goal && k >= target.from.slice(0, 7) && k <= target.by.slice(0, 7) ? t.month : 0 }; });
   const cw = W / cols.length, TALL = Math.min(270, Math.max(150, innerHeight * .25)), most = (k) => Math.max(0, ...cols.map((c) => c[k])), line = goal ? t.month : 0;
   // The largest stitch with which the tallest month still fits. If none does, one stitch stands for a few cases.
   let each = 0, across, step, up, down, gap;
@@ -132,7 +132,7 @@ function wholeCalendar() {
   const r = Math.min(4.6, step * .33), m = Math.ceil(line / each), rows = Math.ceil(m / across), H = up * step + gap, D = down * step, w = across * step, f = (v) => +v.toFixed(1), pc = (i) => `${(i / cols.length * 100).toFixed(2)}%`;
   const sewn = (c, k) => { const n = Math.ceil(c[k] / each), holes = k === 'op' && c.min ? m : 0; let out = ''; for (let i = 0; i < Math.max(n, holes); i++) { const over = k === 'op' && line && i >= rows * across, x = f((i % across + .5) * step), y = Math.floor(i / across) * step + step / 2 + (over ? gap : 0); out += i < n ? cross(x, f(k === 'op' ? H - y : y), k, f(r)) : `<circle cx="${x}" cy="${f(H - y)}" r="1.2"/>`; } return out; };
   const say = (c) => `${monthName(`${c.k}-01`)}: ${[lone && !c.op ? '' : `${kindCount(c.op, 'procedure')}${c.min ? `, minimum ${c.min}` : ''}`, c.cl && kindCount(c.cl, 'clerked')].filter(Boolean).join(', ') || 'no cases'}`, short = cw < 13;
-  const bar = (c) => { const ahead = c.k > now, n = lone ? c.cl : c.op, body = `${lone ? '' : `<svg viewBox="0 0 ${f(w)} ${f(H)}" aria-hidden="true">${sewn(c, 'op')}</svg>`}<span>${short ? '' : cw > 42 ? MON[c.k.slice(5) - 1] : MON[c.k.slice(5) - 1][0]}</span>${cw < 15 ? '' : `<b class="${c.min && n >= c.min ? 'met' : ''}">${ahead || (!n && !c.min) ? '' : n}</b>`}${down ? `<svg viewBox="0 0 ${f(w)} ${f(D)}" aria-hidden="true">${sewn(c, 'cl')}</svg>` : ''}`; return ahead ? `<span class="mo" data-tip="${esc(say(c).replace(/0 procedures, /, ''))}">${body}</span>` : `<button class="mo" data-zoom="${c.k}" aria-description="Shows its weeks" data-month="${esc(say(c))}" aria-label="${esc(say(c))}">${body}</button>`; };
+  const bar = (c) => { const ahead = c.k > now, n = lone ? c.cl : c.op, body = `${lone ? '' : `<svg viewBox="0 0 ${f(w)} ${f(H)}"${stands('heat', shared(c.of.op, each, Math.ceil(c.op / each)))} aria-hidden="true">${sewn(c, 'op')}</svg>`}<span>${short ? '' : cw > 42 ? MON[c.k.slice(5) - 1] : MON[c.k.slice(5) - 1][0]}</span>${cw < 15 ? '' : `<b class="${c.min && n >= c.min ? 'met' : ''}">${ahead || (!n && !c.min) ? '' : n}</b>`}${down ? `<svg viewBox="0 0 ${f(w)} ${f(D)}"${stands('heat', shared(c.of.cl, each, Math.ceil(c.cl / each)))} aria-hidden="true">${sewn(c, 'cl')}</svg>` : ''}`; return ahead ? `<span class="mo" data-tip="${esc(say(c).replace(/0 procedures, /, ''))}">${body}</span>` : `<button class="mo" data-zoom="${c.k}" aria-description="Shows its weeks" data-month="${esc(say(c))}" aria-label="${esc(say(c))}">${body}</button>`; };
   // The years along the top, and the line the stitches have to reach.
   const years = []; cols.forEach((c, i) => { const y = c.k.slice(0, 4); if (!years.length || years[years.length - 1].y !== y) years.push({ y, i, n: 0 }); years[years.length - 1].n++; });
   const a = cols.findIndex((c) => c.min), z = cols.length - [...cols].reverse().findIndex((c) => c.min);
@@ -234,7 +234,7 @@ function tableRow(c, before, on) {
   return `<tr class="${on ? 'on' : ''} ${ticked.has(c.id) ? 'has' : ''}" data-row="${esc(c.id)}"><td class="tk"><label><input type="checkbox" data-tk="${esc(c.id)}" aria-label="Tick ${esc(name)}, ${nice(c.date)}" ${ticked.has(c.id) ? 'checked' : ''}><i></i></label></td>
     <td class="dt"><span class="${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b> ${MON[c.date.slice(5, 7) - 1]}${by === 'month' ? '' : `<small>${c.date.slice(0, 4)}</small>`}</span></td>
     <td class="nm ${op ? '' : 'cl'}"><button data-leaf="${esc(c.id)}" aria-pressed="${!!on}">${esc(name)}</button><span class="mute">${op ? esc(c.dx) : 'Clerkship'}</span></td>
-    <td class="rl">${op ? `${stepsOf(c.role)}<span class="mute">${ROLES[c.role - 1][0]}</span>` : ''}</td>${!asks('sup') ? '' : `<td class="sv">${c.sup ? esc(c.sup) : '<span class="mute">None named</span>'}</td><td class="sg">${caseMark(c) || '<span class="sr">Not signed</span>'}</td>`}</tr>`;
+    <td class="rl">${op ? `${stepsOf(c.role).replace('<svg', `<svg${stands('row', [[c]])}`)}<span class="mute">${ROLES[c.role - 1][0]}</span>` : ''}</td>${!asks('sup') ? '' : `<td class="sv">${c.sup ? esc(c.sup) : '<span class="mute">None named</span>'}</td><td class="sg">${caseMark(c) || '<span class="sr">Not signed</span>'}</td>`}</tr>`;
 }
 const colsNow = () => (asks('sup') ? (innerWidth > 1080 ? 6 : 5) : 4);
 function tableRows(hits, on) {
@@ -290,7 +290,7 @@ function readCase(id, near) {
   const c = cases.find((x) => x.id === id); if (!c) return;
   openCase = onRow = id; leafOpen = true; document.querySelector('.sheet.book').classList.add('reading');
   document.querySelectorAll('table.log tr[data-row]').forEach((r) => { const on = r.dataset.row === id; r.classList.toggle('on', on); r.querySelector('[data-leaf]').setAttribute('aria-pressed', on); if (on && near) r.scrollIntoView({ block: 'nearest' }); });
-  $('leaf').innerHTML = caseLeaf(c); $('leaf').parentElement.scrollTop = 0;
+  $('leaf').innerHTML = caseLeaf(c); $('leaf').parentElement.scrollTop = 0; $('leaf').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
 }
 function stepCase(by) {
   const hits = [...document.querySelectorAll('table.log tr[data-row]')], i = hits.findIndex((r) => r.dataset.row === onRow), r = hits[Math.min(hits.length - 1, Math.max(0, i + by))];
@@ -373,6 +373,7 @@ function deskCount() {
   const now = order.map((k) => k + !left[k]).join(); if (seamBox.dataset.now === now) return; seamBox.dataset.now = now;
   const say = (k) => ASKED[k] || esc(nameOf(k));
   seamBox.innerHTML = order.map((k) => `<button type="button" tabindex="-1" data-to="${k}" data-tip="${say(k)}${left[k] ? '' : ', filled in'}" aria-label="${say(k)}, ${left[k] ? 'still to fill in' : 'filled in'}"><svg viewBox="0 0 20 20" aria-hidden="true">${left[k] ? '<circle cx="10" cy="10" r="3"/>' : cross(10, 10, '', 5.4)}</svg></button>`).join('');
+  sewNew(seamBox.querySelectorAll('svg>*'), order.map((k) => !left[k]));
 }
 // Each row of optional details is one stop for the Tab key; the arrow keys move inside it, as they do in the rows that must be filled in.
 const detRow = (t) => [...document.querySelectorAll('#case [data-det]')].filter((x) => x.type === 'checkbox' && x.dataset.det === t.dataset.det);
@@ -418,7 +419,7 @@ function deskMonth() {
   const cell = (n) => {
     if (n < 1 || n > days) return '<td></td>';
     const d = `${k}-${String(n).padStart(2, '0')}`, l = list.filter((c) => c.date === d), some = l.slice(0, l.length > 3 ? 2 : 3);
-    return `<td class="${l.length ? 'has' : ''} ${l.length < 3 ? 'few' : ''} ${l.length === 1 ? 'lone' : ''} ${d === day() ? 'now' : ''}"><div class="dn"><span>${n}</span>${d <= day() ? `<button class="add" data-logday="${d}" aria-label="Log a case on ${nice(d)}" data-tip="Log a case on this day">+</button>` : ''}</div>${some.map((c) => { const t = esc(c.kind === 'procedure' ? c.proc : c.dx); return `<button class="ev" data-open="${esc(c.id)}" data-tip="${t}${c.kind === 'procedure' ? `, ${ROLES[c.role - 1][0].toLowerCase()}` : ', clerkship'}">${x12(c.kind)}<span>${t}</span></button>`; }).join('')}${l.length > some.length ? `<button class="ev rest" data-from="${d}" data-to="${d}" data-kind="" data-label="${nice(d)}">${l.length - some.length} more</button>` : ''}</td>`;
+    return `<td class="${l.length ? 'has' : ''} ${l.length < 3 ? 'few' : ''} ${l.length === 1 ? 'lone' : ''} ${d === day() ? 'now' : ''}"><div class="dn"><span>${n}</span>${d <= day() ? `<button class="add" data-logday="${d}" aria-label="Log a case on ${nice(d)}" data-tip="Log a case on this day">+</button>` : ''}</div>${some.map((c) => { const t = esc(c.kind === 'procedure' ? c.proc : c.dx); return `<button class="ev" data-open="${esc(c.id)}" data-tip="${t}${c.kind === 'procedure' ? `, ${ROLES[c.role - 1][0].toLowerCase()}` : ', clerkship'}">${x12(c.kind).replace('<svg', `<svg${stands('day', [[c]])}`)}<span>${t}</span></button>`; }).join('')}${l.length > some.length ? `<button class="ev rest" data-from="${d}" data-to="${d}" data-kind="" data-label="${nice(d)}">${l.length - some.length} more</button>` : ''}</td>`;
   };
   const table = `<table class="month"><thead><tr>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${[...Array(Math.ceil((lead + days) / 7))].map((_, r) => `<tr>${[0, 1, 2, 3, 4, 5, 6].map((c) => cell(r * 7 + c - lead + 1)).join('')}</tr>`).join('')}</tbody></table>`;
   return `<section class="top vis angled">${strip()}<div class="monthline">${p.querySelector('.turn').outerHTML}<p class="sum">${p.querySelector('.sum').innerHTML}</p></div></section><section class="sheet">${table}<div class="below">${sections(rest)}</div></section>`;
