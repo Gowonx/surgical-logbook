@@ -33,21 +33,21 @@ function cleanDetails(c, out) {
   return d;
 }
 // The same rows on the case page, on the page a supervisor signs, and in the PDF.
-const detailRows = (c) => [[APPROACH[c.proc]?.[0] || 'Approach', c.approach], ['Parts done', partText(c)], ['Time', c.mins && hm(c.mins)], ['Blood loss', c.loss && `${c.loss} ml`], ['Complication', c.comp]].filter((r) => r[1]);
+const builtRows = (c) => (c.kind !== 'procedure' ? [] : [asks('approach') && [APPROACH[c.proc]?.[0] || 'Approach', c.approach], asks('parts') && ['Parts done', partText(c)], asks('mins') && ['Time', c.mins && hm(c.mins)], asks('loss') && ['Blood loss', c.loss && `${c.loss} ml`], asks('comp') && ['Complication', c.comp]].filter((r) => r && r[1]));
+// With the answers to the fields the person added.
+const detailRows = (c) => [...builtRows(c), ...ownRows(c)];
 
 /* ---------- in the case form: an open section right under the procedure ---------- */
 const detLine = (t, body, tip = '') => `<div class="r det" role="group" aria-label="${t}"><span class="lab" aria-hidden="true">${t}</span><div>${body}${tip ? `<p class="tip">${tip}</p>` : ''}</div></div>`;
 const detPick = (k, list, on) => `<div class="chips words">${list.map((x) => `<label><input type="checkbox" data-det="${k}" value="${x}" ${on.includes(x) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>`;
 // Tapping a chosen answer again clears it, because every one of these can be left out.
 function opsCard(f) {
-  if (f.kind !== 'procedure' || !f.proc) return '';
-  const a = APPROACH[f.proc];
-  return `<div id="ops">${card(`${a ? detLine(a[0], detPick('approach', a[1], [f.approach])) : ''}
-    ${detLine('Time', `<div class="mins val"><button type="button" data-min="-1" aria-label="Less time">−</button><b id="mins" role="status">${f.mins ? hm(f.mins) : 'Not set'}</b><button type="button" data-min="1" aria-label="More time">+</button></div>`)}
-    ${detLine('Blood loss', detPick('loss', LOSS, [f.loss]), 'Estimated, in ml')}${detLine('Complication', detPick('comp', COMP, [f.comp]))}`, 'Operation details (optional)')}</div>`;
+  const op = f.kind === 'procedure', on = (k) => op && f.proc && asks(k), a = on('approach') && APPROACH[f.proc], own = ownFields(f), must = ownOf(f.kind).some((d) => d.need);
+  const body = `${a ? detLine(a[0], detPick('approach', a[1], [f.approach])) : ''}${on('mins') ? detLine('Time', `<div class="mins val"><button type="button" data-min="-1" aria-label="Less time">−</button><b id="mins" role="status">${f.mins ? hm(f.mins) : 'Not set'}</b><button type="button" data-min="1" aria-label="More time">+</button></div>`) : ''}${on('loss') ? detLine('Blood loss', detPick('loss', LOSS, [f.loss]), 'Estimated, in ml') : ''}${on('comp') ? detLine('Complication', detPick('comp', COMP, [f.comp])) : ''}${own}`;
+  return body ? `<div id="ops">${card(body, `${op ? 'Operation details' : 'More about the case'}${must ? '' : ' (optional)'}`)}</div>` : '';
 }
 // The parts done depend on the size and the role, so they are asked below those two, and nothing above moves when they change.
-const partsRow = (f) => `<div id="partsrow">${f.proc && f.size === 'Major' && +f.role !== 1 ? detLine('You did', detPick('parts', PARTS, partsOf(f)), 'Optional') : ''}</div>`;
+const partsRow = (f) => `<div id="partsrow">${f.proc && asks('parts') && f.size === 'Major' && +f.role !== 1 ? detLine('You did', detPick('parts', PARTS, partsOf(f)), 'Optional') : ''}</div>`;
 function redrawParts() { const o = $('partsrow'); if (o) o.outerHTML = partsRow(form); }
 function detInput(t) {
   const k = t.dataset.det;

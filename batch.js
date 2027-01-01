@@ -3,11 +3,11 @@
 let batch = null; // { kind, date, setting, hospital, rotation, rows: { procedure: [], clerked: [] } }
 DESK.theatre = batchView;
 AFTER.theatre = (fresh) => { fitCells(); if (fresh && hovers.matches) setTimeout(() => firstGap()?.focus({ preventScroll: true })); };
-const ROW = { proc: '', group: '', list: '', size: '', role: '', dx: '', ind: '', age: '', sex: '', urgency: '', sup: '', date: '', setting: '', raw: '', was: '' }, MOST_ROWS = 300;
-const begun = (r) => !!(r.proc || r.raw || r.dx.trim() || r.ind.trim() || r.role || r.age || r.sex || r.urgency);
+const ROW = { proc: '', group: '', list: '', size: '', role: '', dx: '', ind: '', age: '', sex: '', urgency: '', sup: '', date: '', setting: '', raw: '', was: '', own: null }, MOST_ROWS = 300;
+const begun = (r) => !!(r.proc || r.raw || r.dx.trim() || r.ind.trim() || r.role || r.age || r.sex || r.urgency || Object.keys(cleanOwn(r.own)).length);
 // The list as it stands. Anything odd in what was kept is put right here.
 function theList() {
-  const b = batch && typeof batch === 'object' ? batch : {}, rows = (l) => (Array.isArray(l) ? l.slice(0, MOST_ROWS).map((r) => Object.fromEntries(Object.entries(ROW).map(([k, v]) => [k, k === 'role' ? (+r?.[k] >= 1 && +r[k] <= 5 ? +r[k] : '') : typeof r?.[k] === 'string' ? r[k] : v]))) : []);
+  const b = batch && typeof batch === 'object' ? batch : {}, rows = (l) => (Array.isArray(l) ? l.slice(0, MOST_ROWS).map((r) => Object.fromEntries(Object.entries(ROW).map(([k, v]) => [k, k === 'own' ? cleanOwn(r?.own) : k === 'role' ? (+r?.[k] >= 1 && +r[k] <= 5 ? +r[k] : '') : typeof r?.[k] === 'string' ? r[k] : v]))) : []);
   if (!b.ok) {
     batch = { ok: true, kind: b.kind === 'clerked' ? 'clerked' : 'procedure', date: isDate(b.date) ? b.date : day(), setting: SETTINGS.includes(b.setting) ? b.setting : 'Theatre', hospital: String(b.hospital || me.hospital), rotation: String(b.rotation || me.rotation), rows: { procedure: rows(b.rows?.procedure), clerked: rows(b.rows?.clerked) } };
     if (!Object.values(batch.rows).some((l) => l.some(begun))) Object.assign(batch, { date: day(), hospital: me.hospital, rotation: me.rotation });
@@ -23,19 +23,24 @@ function keepBatch() { clearTimeout(batchTimer); batchTimer = setTimeout(() => S
 const CELLS = { proc: 'Procedure', dx: 'Diagnosis', ind: 'Indication', role: 'Your part', patient: 'Patient', type: 'Type', sup: 'Supervisor', date: 'Date', setting: 'Setting' };
 const CELL_OF = { age: 'patient', sex: 'patient', urgency: 'type', size: 'type' };
 const ownCols = () => ['date', 'setting'].filter((k) => batch.rows[batch.kind].some((r) => r[k])); // shown when rows have a date or a setting of their own
-const cellsNow = () => [...ownCols(), ...(batch.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'patient', 'type', 'sup'] : ['dx', 'patient', 'sup'])];
-const rowCase = (r) => ({ ...r, kind: batch.kind, date: r.date || batch.date, setting: r.setting || batch.setting, hospital: batch.hospital, rotation: batch.rotation, notes: '' });
+// A column for each part the logbook asks for, and for each field the person added.
+const cellOn = (c) => ({ patient: asks('age') || asks('sex'), type: asks('urgency') || asks('size') }[c] ?? asks(c));
+const cellsNow = () => [...ownCols(), ...(batch.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'patient', 'type', 'sup'] : ['dx', 'patient', 'sup'])].filter(cellOn).flatMap((c) => (c === 'sup' ? [] : c)).concat(ownOf(batch.kind).map((d) => `own-${d.id}`), asks('sup') ? 'sup' : []);
+const cellName = (c) => CELLS[c] || esc(nameOf(c)), fieldAt = (c) => (c.startsWith('own-') ? ownOf(batch.kind).find((d) => `own-${d.id}` === c) : null);
+const rowCase = (r) => ({ ...r, own: { ...r.own }, kind: batch.kind, date: r.date || batch.date, setting: asks('setting') ? r.setting || batch.setting : '', hospital: batch.hospital, rotation: batch.rotation, notes: '' });
 const sharedLeft = () => { const e = problems({ ...rowCase(ROW) }); return Object.fromEntries(['date', 'setting', 'hospital', 'rotation'].filter((k) => e[k]).map((k) => [k, e[k]])); };
 // What a row still needs. The date, place and firm at the top are checked on their own.
 function rowLeft(r) { const e = problems(rowCase(r)); if (!r.date) delete e.date; if (!r.setting) delete e.setting; delete e.hospital; delete e.rotation; return e; }
 const ready = (r) => begun(r) && !Object.keys(rowLeft(r)).length;
 const pickCell = (k, i, r, options, blank) => `<select data-k="${k}" aria-label="${blank}, row ${i + 1}" class="${r[k] ? '' : 'un'}"><option value="">${blank}</option>${options.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(r[k]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
-const textCell = (k, i, r, more = '') => `<textarea rows="1" data-k="${k}" aria-label="${CELLS[k]}, row ${i + 1}" spellcheck="${k !== 'proc' && k !== 'sup'}" autocomplete="off" maxlength="${{ proc: 120, sup: 80 }[k] || 200}" ${more}>${esc(k === 'proc' ? r.proc || r.raw : r[k])}</textarea>`;
+const textCell = (k, i, r, more = '') => `<textarea rows="1" data-k="${k}" aria-label="${cellName(k)}, row ${i + 1}" spellcheck="${k !== 'proc' && k !== 'sup'}" autocomplete="off" maxlength="${{ proc: 120, sup: 80 }[k] || 200}" ${more}>${esc(k === 'proc' ? r.proc || r.raw : r[k])}</textarea>`;
 function cellHtml(c, r, i) {
+  const d = fieldAt(c);
+  if (d) { const v = ownValue(r, d); return ['choice', 'yesno'].includes(d.type) ? `<select data-k="${c}" aria-label="${esc(d.name)}, row ${i + 1}" class="${v ? '' : 'un'}"><option value="">${esc(d.name)}</option>${(d.type === 'yesno' ? ['Yes', 'No'] : d.options).map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<textarea rows="1" data-k="${c}" aria-label="${esc(d.name)}, row ${i + 1}" autocomplete="off" maxlength="${d.type === 'number' ? 12 : 300}" ${d.type === 'number' ? 'inputmode="decimal"' : ''}>${esc(v)}</textarea>`; }
   if (c === 'proc') return `${textCell('proc', i, r, 'role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list"')}${r.was ? `<small>Written as “${esc(r.was)}”</small>` : ''}`;
   if (c === 'role') return `<label class="stepcell">${stepsOf(+r.role)}${pickCell('role', i, r, ROLES.map((x, n) => [n + 1, x[0]]), 'Your part')}</label>`;
-  if (c === 'patient') return `<div class="pair2">${pickCell('age', i, r, AGES.map((a) => [a, SHORT[a] || a]), 'Age')}${pickCell('sex', i, r, ['Male', 'Female'], 'Sex')}</div>`;
-  if (c === 'type') return `<div class="pair2">${pickCell('urgency', i, r, ['Elective', 'Emergency'], 'Urgency')}${pickCell('size', i, r, ['Major', 'Minor'], 'Size')}</div>`;
+  if (c === 'patient') return `<div class="pair2">${asks('age') ? pickCell('age', i, r, AGES.map((a) => [a, SHORT[a] || a]), 'Age') : ''}${asks('sex') ? pickCell('sex', i, r, ['Male', 'Female'], 'Sex') : ''}</div>`;
+  if (c === 'type') return `<div class="pair2">${asks('urgency') ? pickCell('urgency', i, r, ['Elective', 'Emergency'], 'Urgency') : ''}${asks('size') ? pickCell('size', i, r, ['Major', 'Minor'], 'Size') : ''}</div>`;
   if (c === 'date') return `<input type="date" data-k="date" aria-label="Date, row ${i + 1}" max="${day()}" class="${begun(r) ? '' : 'un'}" value="${esc(r.date || batch.date)}">`;
   if (c === 'setting') return pickCell('setting', i, { setting: r.setting || (begun(r) ? batch.setting : '') }, SETTINGS, 'Setting');
   return textCell(c, i, r);
@@ -51,8 +56,8 @@ const grown = (v, more) => `<span class="fit"><i aria-hidden="true">${esc(v)}</i
 function batchView() {
   const rows = theList(), b = batch, left = sharedLeft(), share = (k, t, html) => `<label class="${left[k] ? 'miss' : ''}"><span>${t}</span>${html}</label>`, sups = often(sorted().map((c) => c.sup)).slice(0, 40), cols = cellsNow();
   return `<section class="sheet lst"><div class="lhead"><div role="radiogroup" aria-label="What is on the list?">${chips('bkind', [['procedure', 'Procedures'], ['clerked', 'Clerkships']], b.kind, 'chips words')}</div>
-      <div class="same" id="same">${share('date', 'Date', `<input type="date" data-s="date" max="${day()}" value="${esc(b.date)}">`)}${share('setting', 'Setting', `<select data-s="setting">${SETTINGS.map((s) => `<option ${s === b.setting ? 'selected' : ''}>${s}</option>`).join('')}</select>`)}${share('hospital', 'Hospital', grown(b.hospital, 'data-s="hospital" maxlength="100"'))}${share('rotation', 'Firm', grown(b.rotation, 'data-s="rotation" maxlength="80"'))}<span class="mute">The same for every row${ownCols().includes('date') ? ' without a date of its own' : ''}</span></div></div>
-    <div class="gridbox"><table class="grid ${b.kind} ${cols.length > 7 ? 'more' : ''}"><thead><tr><th class="no"></th>${cols.map((c) => `<th data-h="${c}" scope="col">${CELLS[c]}</th>`).join('')}</tr></thead><tbody id="rows">${rows.map(rowHtml).join('')}</tbody></table></div>
+      <div class="same" id="same">${share('date', 'Date', `<input type="date" data-s="date" max="${day()}" value="${esc(b.date)}">`)}${asks('setting') ? share('setting', 'Setting', `<select data-s="setting">${SETTINGS.map((s) => `<option ${s === b.setting ? 'selected' : ''}>${s}</option>`).join('')}</select>`) : ''}${share('hospital', 'Hospital', grown(b.hospital, 'data-s="hospital" maxlength="100"'))}${share('rotation', 'Firm', grown(b.rotation, 'data-s="rotation" maxlength="80"'))}<span class="mute">The same for every row${ownCols().includes('date') ? ' without a date of its own' : ''}</span></div></div>
+    <div class="gridbox"><table class="grid ${b.kind} ${cols.length > 7 ? 'more' : ''}" ${cols.length > 8 ? `style="min-width:${1070 + (cols.length - 8) * 130}px"` : ''}><thead><tr><th class="no"></th>${cols.map((c) => `<th data-h="${c}" scope="col">${cellName(c)}</th>`).join('')}</tr></thead><tbody id="rows">${rows.map(rowHtml).join('')}</tbody></table></div>
     <div class="paste">${icon('copy')}<p><b>Have them in Excel or a theatre list?</b> Copy the rows and paste them here. You choose what each column is, and names and hospital numbers stay out.</p><button data-batch="paste">Paste rows</button></div>
     <div id="sug" role="listbox" aria-label="Procedures" hidden></div>
     <div class="lfoot" id="lfoot">${footHtml()}</div></section>`;
@@ -78,17 +83,17 @@ function rowChanged(tr) {
   $('lfoot').innerHTML = footHtml(); keepBatch();
 }
 // The supervisor of the row above is written into a row when it is begun. It can be changed or emptied like any other cell.
-function begin(r, i, tr) { if (begun(r)) return; tr.querySelector('[data-k=date]')?.classList.remove('un'); const st = tr.querySelector('[data-k=setting]'); if (st && !r.setting) { st.value = batch.setting; st.classList.remove('un'); } if (r.sup) return; const up = batch.rows[batch.kind].slice(0, i).reverse().find(begun); if (up?.sup) { r.sup = up.sup; const t = tr.querySelector('[data-k=sup]'); t.value = r.sup; fitCells(t); } }
+function begin(r, i, tr) { if (begun(r)) return; tr.querySelector('[data-k=date]')?.classList.remove('un'); const st = tr.querySelector('[data-k=setting]'); if (st && !r.setting) { st.value = batch.setting; st.classList.remove('un'); } if (r.sup) return; const up = batch.rows[batch.kind].slice(0, i).reverse().find(begun); if (up?.sup) { r.sup = up.sup; const t = tr.querySelector('[data-k=sup]'); if (t) { t.value = r.sup; fitCells(t); } } }
 function setCell(el) {
   const [r, i] = rowAt(el), tr = el.closest('tr'), k = el.dataset.k, v = el.value; if (k !== 'sup' && v) begin(r, i, tr);
-  if (k === 'proc') { if (v.trim() !== r.proc) Object.assign(r, { proc: '', group: '', list: '', raw: v, was: '' }); } else r[k] = k === 'role' ? +v || '' : v;
+  if (k.startsWith('own-')) { r.own = { ...r.own, [k.slice(4)]: v }; if (!v) delete r.own[k.slice(4)]; } else if (k === 'proc') { if (v.trim() !== r.proc) Object.assign(r, { proc: '', group: '', list: '', raw: v, was: '' }); } else r[k] = k === 'role' ? +v || '' : v;
   if (el.tagName === 'SELECT') { el.classList.toggle('un', !v); if (k === 'role') el.previousElementSibling.outerHTML = stepsOf(+v); } else fitCells(el);
   rowChanged(tr);
 }
 function setProc(tr, hit) {
   const i = +tr.dataset.r, r = batch.rows[batch.kind][i], was = r.size; begin(r, i, tr);
   Object.assign(r, hit.c ? { proc: hit.c.proc, group: hit.c.group, list: hit.c.list, size: hit.c.size } : procAt(hit.at, hit.name), { raw: '', was: '' }); if (!r.size) r.size = was;
-  const t = tr.querySelector('[data-k=proc]'), s = tr.querySelector('[data-k=size]'); t.value = r.proc; t.parentElement.querySelector('small')?.remove(); fitCells(t); s.value = r.size; s.classList.toggle('un', !r.size);
+  const t = tr.querySelector('[data-k=proc]'), s = tr.querySelector('[data-k=size]'); t.value = r.proc; t.parentElement.querySelector('small')?.remove(); fitCells(t); if (s) { s.value = r.size; s.classList.toggle('un', !r.size); }
   shutSug(); rowChanged(tr);
 }
 // The cell above or below in the same column.
@@ -172,13 +177,15 @@ function readTable(text) {
 function guessColumns(rows, head, pool) {
   const body = head ? rows.slice(1) : rows, used = new Set(), names = [...new Set(cases.map((c) => plain(c.sup)).filter(Boolean))];
   return rows[0].map((_, c) => {
-    const v = body.map((r) => r[c]).filter(Boolean), most = (fn) => v.length && v.filter(fn).length / v.length >= .6, take = (k) => (k && !used.has(k) ? (used.add(k), k) : ''), h = head ? headOf(rows[0][c]) : undefined; if (h !== undefined) return take(h);
+    const v = body.map((r) => r[c]).filter(Boolean), most = (fn) => v.length && v.filter(fn).length / v.length >= .6, take = (k) => (k && !used.has(k) ? (used.add(k), k) : ''), mine = head && ownOf(batch.kind).find((d) => plain(d.name) === plain(rows[0][c])), h = head ? headOf(rows[0][c]) : undefined; if (mine) return take(`own-${mine.id}`); if (h !== undefined) return take(h && asks(h) ? h : '');
     if (!v.length || most((x) => /\d{4,}/.test(x.replace(/[\s/-]/g, '')) && !sayDate(x)) || v.every((x, i) => +x === +v[0] + i && v.length > 1)) return '';
     if (most((x) => sayDate(x) && !/^\d{5}$/.test(x))) return take('date'); if (most((x) => bothIn(x))) return take('both'); if (most((x) => ['Male', 'Female'].includes(saySex(x)) && x.length < 8)) return take('sex'); if (most((x) => sayAge(x) && x.length < 12)) return take('age');
     if (most((x) => sayUrgency(x) && x.length < 12)) return take('urgency'); if (most((x) => saySize(x) && x.length < 8)) return take('size'); if (most((x) => /^(observed|assisted|direct|indirect|independent)/i.test(x))) return take('role');
     if (most((x) => /^(dr|prof|mr|mrs|ms|miss)\.?\s/i.test(x) || names.includes(plain(x)))) return take('sup'); if (most((x) => sayProc(x, pool))) return take('proc'); return '';
   });
 }
+// A pasted answer to a field of the person's own: one of its choices, or the words as they are.
+const sayAnswer = (d, text) => { const t = String(text || '').trim(), p = plain(t); return !t ? '' : d.type === 'yesno' ? (/^(y|yes|ndiyo|true|1)$/.test(p) ? 'Yes' : /^(n|no|hapana|false|0)$/.test(p) ? 'No' : '') : d.type === 'choice' ? d.options.find((o) => plain(o) === p) || d.options.find((o) => p.length > 2 && plain(o).startsWith(p)) || '' : d.type === 'number' ? (t.match(/\d+([.,]\d+)?/) || [''])[0] : t.slice(0, 300); };
 let pasted = null; // { rows, head, as: [what each column is] }
 function startPaste(text) {
   const rows = readTable(text); if (!rows.length) return toast('There were no rows to paste.');
@@ -189,7 +196,7 @@ function startPaste(text) {
   drawMatch(); $('match').showModal();
 }
 function drawMatch() {
-  const { rows, head, as, cut } = pasted, body = head ? rows.slice(1) : rows, can = Object.entries(COLUMN).filter(([k]) => batch.kind === 'procedure' || !['proc', 'ind', 'role', 'urgency', 'size'].includes(k)), n = body.length;
+  const { rows, head, as, cut } = pasted, body = head ? rows.slice(1) : rows, can = Object.entries(COLUMN).filter(([k]) => (batch.kind === 'procedure' || !['proc', 'ind', 'role', 'urgency', 'size'].includes(k)) && (k === 'both' ? asks('age') && asks('sex') : asks(k))).concat(ownOf(batch.kind).map((d) => [`own-${d.id}`, esc(d.name)])), n = body.length;
   $('match').innerHTML = `<h2 id="matchTitle">What is in each column?</h2><p class="mute">Only the columns you name are read. The rest, such as names and hospital numbers, are not kept anywhere.</p>
     <div class="mcols">${rows[0].map((_, c) => `<section class="${as[c] ? 'inc' : 'out'}"><select data-col="${c}" aria-label="Column ${c + 1}${head ? `, ${esc(rows[0][c])}` : ''}"><option value="">Leave out</option>${can.map(([k, t]) => `<option value="${k}" ${as[c] === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${head ? `<b>${esc(rows[0][c]) || '&nbsp;'}</b>` : ''}${body.slice(0, 4).map((r) => `<p>${esc(r[c]) || '&nbsp;'}</p>`).join('')}</section>`).join('')}</div>
     <div class="macts"><label class="tk1"><input type="checkbox" id="mhead" ${head ? 'checked' : ''}>The first row is headings</label><span class="push"></span><button data-batch="nomatch">Cancel</button><button class="amber" data-batch="addrows" autofocus ${as.some(Boolean) && n ? '' : 'disabled'}>Add ${n} ${n === 1 ? 'row' : 'rows'}</button></div>${cut ? `<p class="mute">Only the first ${MOST_ROWS} rows are read at once.</p>` : ''}`;
@@ -201,6 +208,7 @@ function addPasted() {
     const v = (k) => (at(k) >= 0 ? x[at(k)] : ''), r = { ...ROW, dx: text(v('dx')), ind: text(v('ind')), sup: text(v('sup')).slice(0, 80), role: sayRole(v('role')), age: sayAge(v('age')), sex: saySex(v('sex')), urgency: sayUrgency(v('urgency')), date: v('date') ? sayDate(v('date'), monthFirst) : '', setting: saySetting(v('setting')) };
     const both = v('both') && bothIn(v('both')); if (both) [r.age, r.sex] = both; else if (v('both')) { r.age = sayAge(v('both')); r.sex = saySex(v('both')); }
     if (v('proc') && batch.kind === 'procedure') { const p = sayProc(v('proc'), pool); if (p) { Object.assign(r, p.hit.c ? { proc: p.hit.c.proc, group: p.hit.c.group, list: p.hit.c.list, size: p.hit.c.size } : procAt(p.hit.at, p.hit.name)); r.was = p.was.slice(0, 120); } else r.raw = v('proc').slice(0, 120); }
+    r.own = {}; ownOf(batch.kind).forEach((d) => { const x = sayAnswer(d, v(`own-${d.id}`)); if (x) r.own[d.id] = x; });
     r.size = saySize(v('size')) || r.size; return r;
   }).filter(begun), fresh = made.filter((r) => !twin(r)), old = made.length - fresh.length;
   // The window is closed first, because closing it puts the cursor back in a row that may be gone afterwards.

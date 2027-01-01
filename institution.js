@@ -65,7 +65,7 @@ async function syncSubs() {
 }
 
 /* ---------- pieces shown on other pages ---------- */
-const caseMark = (c) => { const [t, k] = verified(c) ? ['Verified', 'tick'] : c.sign ? ['Signed', 'tick'] : c.sub ? [{ open: 'QR ready', waiting: 'Waiting', returned: 'Returned' }[c.sub.state], ''] : []; return t ? `<span class="ok ${k ? '' : 'soft'}">${k ? icon(k) : ''}${t}</span>` : ''; };
+const caseMark = (c) => { if (!asks('sup')) return ''; const [t, k] = verified(c) ? ['Verified', 'tick'] : c.sign ? ['Signed', 'tick'] : c.sub ? [{ open: 'QR ready', waiting: 'Waiting', returned: 'Returned' }[c.sub.state], ''] : []; return t ? `<span class="ok ${k ? '' : 'soft'}">${k ? icon(k) : ''}${t}</span>` : ''; };
 function subCard(c) {
   const s = c.sub;
   if (!s) return '';
@@ -75,7 +75,7 @@ function subCard(c) {
   return '';
 }
 function signButtons(c) {
-  if (verified(c) || c.sub?.state === 'waiting') return '';
+  if (verified(c) || c.sub?.state === 'waiting' || !asks('sup')) return '';
   const qr = SRV && trains().length, one = c.sign ? '' : `data-sign="${esc(c.id)}"`;
   return `${qr ? `<button class="amber wide" data-send="${esc(c.id)}">${c.sub?.state === 'open' ? 'Show QR code' : c.sub ? 'Send again for sign-off' : 'Get verified sign-off'}</button>` : ''}${one ? (qr ? `<button class="link wide" ${one}>Sign with a finger instead (not verified)</button>` : `<button class="amber wide" ${one}>Get this case signed</button>`) : ''}`;
 }

@@ -8,11 +8,11 @@ AFTER.read = (fresh) => { if (fresh && ['home', 'cases', 'progress', 'profile'].
 /* ---------- what is on each page ---------- */
 // How many lines a text takes in a column "per" letters wide.
 const linesOf = (text, per) => { let n = 1, at = 0; String(text).split(/\s+/).forEach((w) => { const l = Math.max(1, w.length); if (at && at + 1 + l > per) { n++; at = l; } else at += (at ? 1 : 0) + l; if (at > per) { n += Math.floor((at - 1) / per); at = at % per || per; } }); return n; };
-const lineTexts = (c) => (c.kind === 'procedure' ? [c.proc, `${c.dx}. ${c.ind}`, `${c.age}, ${c.sex.toLowerCase()} · ${ROLES[c.role - 1][0]}`] : [c.dx, 'Clerkship', `${c.age}, ${c.sex.toLowerCase()} · ${c.setting}`]);
+const lineTexts = (c) => { const op = c.kind === 'procedure', ind = op && shows('ind') && c.ind; return [op ? c.proc : c.dx, op ? `${c.dx}${ind ? `. ${ind}` : ''}` : 'Clerkship', [whoText(c), op ? ROLES[c.role - 1][0] : shows('setting', 'place') && c.setting].filter(Boolean).join(' · '), onSheet && !printed('own') ? '' : ownRows(c).map(([t, v]) => `${t}: ${v}`).join(' · ')]; };
 function bookPages() {
   if (bookPages.was?.of === cases && bookPages.was.n === cases.length && bookPages.was.me === me) return bookPages.was.pages;
   const sheets = []; let now = [], tall = 0;
-  orderly(cases).forEach((c) => { const [a, b, d] = lineTexts(c), h = Math.max(88, 16 + linesOf(a, 34) * 20 + (linesOf(b, 42) + linesOf(d, 42)) * 18.5); if (now.length === ROWS || (now.length && tall + h > 642)) { sheets.push(now); now = []; tall = 0; } now.push(c); tall += h; });
+  orderly(cases).forEach((c) => { const [a, b, d, o] = lineTexts(c), h = Math.max(88, 16 + linesOf(a, 34) * 20 + (linesOf(b, 42) + linesOf(d, 42) + (o ? linesOf(o, 42) : 0)) * 18.5); if (now.length === ROWS || (now.length && tall + h > 642)) { sheets.push(now); now = []; tall = 0; } now.push(c); tall += h; });
   if (now.length || !sheets.length) sheets.push(now);
   if (sheets.length % 2 === 0) sheets.push([]); // the next page, still empty, so that the book always ends with a pair
   const pages = [{ k: 'cover' }, { k: 'name' }, { k: 'contents' }, ...sheets.map((list, i) => ({ k: 'cases', list, no: i + 1 }))];
@@ -36,8 +36,8 @@ function signedOnLine(c) {
   return `<button class="s" data-book="sign" data-case="${esc(c.id)}" data-tip="Get this signed"><i></i>${esc(c.sup || 'Not signed')}</button>`;
 }
 function entryLine(c) {
-  const [a, b, d] = lineTexts(c);
-  return `<div class="ln ${c.id === bookHit ? 'hit' : ''}" data-line="${esc(c.id)}"><div class="d"><b>${+c.date.slice(8)}</b>${MON[c.date.slice(5, 7) - 1]}</div><div class="w"><button data-book="open" data-case="${esc(c.id)}">${esc(a)}</button>${esc(b)}<br>${esc(d)}</div>${signedOnLine(c)}</div>`;
+  const [a, b, d, o] = lineTexts(c), sig = shows('sup');
+  return `<div class="ln ${sig ? '' : 'plainln'} ${c.id === bookHit ? 'hit' : ''}" data-line="${esc(c.id)}"><div class="d"><b>${+c.date.slice(8)}</b>${MON[c.date.slice(5, 7) - 1]}</div><div class="w"><button data-book="open" data-case="${esc(c.id)}">${esc(a)}</button>${[b, d, o].filter(Boolean).map(esc).join('<br>')}</div>${sig ? signedOnLine(c) : ''}</div>`;
 }
 function pageHtml(i, side) {
   const p = bookPages()[i], cls = `pg ${side}`; if (!p) return `<div class="${cls}"></div>`;
@@ -48,13 +48,13 @@ function pageHtml(i, side) {
   const title = !first ? '' : name(first) === name(last) && y(first) === y(last) ? `${name(first)} ${y(first)}` : y(first) === y(last) ? `${name(first)} and ${name(last)} ${y(last)}` : `${name(first)} ${y(first)} and ${name(last)} ${y(last)}`;
   // A full page spreads its cases over its height. A page that is not full yet keeps the empty lines for what comes next.
   const empty = l.length < ROWS && i >= bookPages().length - 2 && (!bookPages()[i + 1]?.list?.length) ? [...Array(ROWS - l.length)].map((_, k) => `<div class="ln" aria-hidden="true">${!cases.length && !k ? '<div class="d"></div><div class="w">Your first case goes here.</div>' : ''}</div>`).join('') : '';
-  const pair = [i - i % 2, i - i % 2 + 1].flatMap((n) => bookPages()[n]?.list || []), sum = pair.length ? `${signedCount(pair)} of ${pair.length} signed` : '', owner = `${esc(me.name)}${notReal() ? '. Example data, not a real record' : ''}`;
+  const pair = [i - i % 2, i - i % 2 + 1].flatMap((n) => bookPages()[n]?.list || []), sum = pair.length && shows('sup') ? `${signedCount(pair)} of ${pair.length} signed` : '', owner = `${esc(me.name)}${notReal() ? '. Example data, not a real record' : ''}`;
   return `<section class="${cls}" aria-label="Page ${p.no}"><h3><b>${title}</b><span>${first ? `${esc(first.rotation)}, ${esc(shortPlace(first))}` : ''}</span></h3>${l.map(entryLine).join('')}${empty}<div class="pgn">${side.startsWith('lp') ? `<span>${p.no}</span><span>${owner}</span>` : `<span>${side.includes('alone') ? owner : sum}</span><span>${p.no}</span>`}</div></section>`;
 }
 function namePage(cls) {
   const l = orderly(cases), ops = l.filter((c) => c.kind === 'procedure').length, past = [...posts].reverse();
   return `<section class="${cls} owner" aria-label="Whose logbook this is"><p class="mute">This logbook belongs to</p><h2>${esc(me.name) || '<span class="mute">No name yet</span>'}</h2><p>${esc(levelText(me))}<br>${me.field && me.field.toLowerCase() === me.rotation.toLowerCase() ? "" : `${esc(me.rotation)}<br>`}${esc(me.hospital)}</p>
-    ${l.length ? `<dl><div><dt>${ops}</dt><dd>${ops === 1 ? 'procedure' : 'procedures'}</dd></div><div><dt>${l.length - ops}</dt><dd>${l.length - ops === 1 ? 'clerkship' : 'clerkships'}</dd></div><div><dt>${signedCount(l)}</dt><dd>signed</dd></div></dl><p class="mute">${nice(l[0].date)} to ${nice(l[l.length - 1].date)}</p>` : ''}
+    ${l.length ? `<dl><div><dt>${ops}</dt><dd>${ops === 1 ? 'procedure' : 'procedures'}</dd></div><div><dt>${l.length - ops}</dt><dd>${l.length - ops === 1 ? 'clerkship' : 'clerkships'}</dd></div>${shows('sup') ? `<div><dt>${signedCount(l)}</dt><dd>signed</dd></div>` : ''}</dl><p class="mute">${nice(l[0].date)} to ${nice(l[l.length - 1].date)}</p>` : ''}
     ${past.length ? `<div class="before"><p class="mute">Before this</p>${past.slice(-5).map((p) => `<p>${esc(p.rotation)}, ${esc(shortPlace(p))}</p>`).join('')}</div>` : ''}${notReal() ? '<p class="egz">Example data, not a real record</p>' : ''}</section>`;
 }
 function contentsPage(cls) {
@@ -115,7 +115,7 @@ function printSheets(html, paper, before) {
 }
 function cleanSheets() { $('sheets')?.remove(); $('sheetsize')?.remove(); const css = $('deskcss'); if (css.dataset.media) { css.media = css.dataset.media; delete css.dataset.media; } document.documentElement.classList.remove('onpaper'); }
 addEventListener('afterprint', () => setTimeout(cleanSheets));
-const bookSheets = (from, to) => { let out = ''; for (let i = from - from % 2; i <= to; i += 2) out += `<div class="psheet"><div class="bk"><div class="half">${i ? pageHtml(i, 'lp') : '<div class="pg lp"></div>'}</div><div class="half">${pageHtml(i + 1, 'rp')}</div><div class="foldline"></div></div></div>`; return out; };
+const bookSheets = (from, to) => { let out = ''; onSheet = true; for (let i = from - from % 2; i <= to; i += 2) out += `<div class="psheet"><div class="bk"><div class="half">${i ? pageHtml(i, 'lp') : '<div class="pg lp"></div>'}</div><div class="half">${pageHtml(i + 1, 'rp')}</div><div class="foldline"></div></div></div>`; onSheet = false; return out; };
 // The print command of the browser prints the open pages.
 addEventListener('beforeprint', () => { if (wide() && lastDesk === 'read' && !$('sheets')) { const h = bookHit; bookHit = ''; printSheets(bookSheets(bookAt, bookAt), 'A4 landscape', true); bookHit = h; } });
 function printBook(which) {
@@ -127,12 +127,12 @@ function printBook(which) {
 function askPrint() {
   const P = bookPages(), seen = [P[bookAt], bookTwo() ? P[bookAt + 1] : null].flatMap((p) => p?.list || []), k = seen[seen.length - 1]?.date.slice(0, 7), sheets = (n) => `${n} ${n === 1 ? 'sheet' : 'sheets'}`, span = (m) => { const on = P.map((p, i) => (p.list?.some((c) => c.date.startsWith(m)) ? Math.floor(i / 2) : -1)).filter((i) => i >= 0); return new Set(on).size; };
   if (!$('bookask')) document.body.insertAdjacentHTML('beforeend', '<dialog id="bookask" class="ask" aria-labelledby="bookaskTitle"></dialog>');
-  $('bookask').innerHTML = `<h2 id="bookaskTitle">What to print</h2><p class="mute">Two pages to a sheet of A4, signatures included.</p>${[['open', 'The open pages', 1], ...(k ? [[k, monthName(`${k}-01`), span(k)]] : []), ['all', 'The whole book', Math.ceil(P.length / 2)]].map(([v, t, n]) => `<button class="wide choose" data-print="${v}"><b>${t}</b><span>${sheets(n)}</span></button>`).join('')}<button class="link wide" data-book="noprint">Cancel</button>`;
+  $('bookask').innerHTML = `<h2 id="bookaskTitle">What to print</h2><p class="mute">Two pages to a sheet of A4${printed('sup') ? ', signatures included' : ''}.${fixedPrint() ? '' : ' <button class="inline" data-book="choices">Choose what is printed</button>'}</p>${[['open', 'The open pages', 1], ...(k ? [[k, monthName(`${k}-01`), span(k)]] : []), ['all', 'The whole book', Math.ceil(P.length / 2)]].map(([v, t, n]) => `<button class="wide choose" data-print="${v}"><b>${t}</b><span>${sheets(n)}</span></button>`).join('')}<button class="link wide" data-book="noprint">Cancel</button>`;
   $('bookask').showModal();
 }
 
 /* ---------- the pointer, the keys and a finger ---------- */
-const BOOK = { close() { closeBook(() => go(bookFrom)); }, prev() { turnBy(-1); }, next() { turnBy(1); }, find() { openFinder(); }, print() { askPrint(); }, noprint() { $('bookask').close(); }, open(b) { openCase = b.dataset.case; go('cases'); }, sign(b) { startSign([b.dataset.case]); signing.back = 'read'; } };
+const BOOK = { close() { closeBook(() => go(bookFrom)); }, prev() { turnBy(-1); }, next() { turnBy(1); }, find() { openFinder(); }, print() { askPrint(); }, noprint() { $('bookask').close(); }, choices() { $('bookask').close(); go('export'); }, open(b) { openCase = b.dataset.case; go('cases'); }, sign(b) { startSign([b.dataset.case]); signing.back = 'read'; } };
 document.addEventListener('click', (e) => {
   if (!wide()) return; const b = e.target.closest('button'), line = !b && e.target.closest('#bk [data-line]');
   if (b?.dataset.book) { e.stopImmediatePropagation(); BOOK[b.dataset.book](b); } else if (b?.dataset.page) { e.stopImmediatePropagation(); bookHit = ''; turnTo(+b.dataset.page); } else if (b?.dataset.print) { e.stopImmediatePropagation(); printBook(b.dataset.print); }

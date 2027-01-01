@@ -118,18 +118,18 @@ const views = {
   volumes() { return volumesView(); },
 
   log() {
-    const f = form, op = f.kind === 'procedure', brief = (a) => a.map((x) => [x, SHORT[x] || x]);
+    const f = form, op = f.kind === 'procedure';
     const sups = [...new Set(sorted().map((c) => c.sup).filter(Boolean))].slice(0, 30), placed = f.hospital && f.rotation;
     return `<form id="case" novalidate>
     <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['clerked', 'Clerkship'], ['procedure', 'Procedure']], f.kind, 'chips words')}</div>
     ${card(`${op ? `<div data-f="proc"><button type="button" class="r" id="proc"><span class="lab">Procedure</span><span class="val ${f.proc ? 'set' : ''}">${f.proc ? esc(f.proc) : 'Choose'}</span>${icon('next')}</button></div>` : ''}
-      ${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`, op ? 'The procedure' : 'The case')}
-    ${opsCard(f)}${op ? card(scale('role', 'Role', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) + choice('size', 'Size', ['Major', 'Minor'], f.size) + partsRow(f), 'Your part') : ''}
-    ${card(scale('age', 'Age', brief(AGES), f.age) + choice('sex', 'Sex', ['Male', 'Female'], f.sex), 'The patient')}
-    ${card(`${choice('setting', 'Setting', brief(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
+      ${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`, op ? 'The procedure' : 'The case')}
+    ${opsCard(f)}${op ? card(scale('role', 'Role', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + typeFields(f) + partsRow(f), 'Your part') : ''}
+    ${patientCard(f, 'Age', 'The patient')}
+    ${card(`${whereFields(f)}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
     <datalist id="sups">${sups.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-    ${card(area('notes', 'Notes (optional)', f.notes, 'maxlength="2000"'))}
+    ${asks('notes') ? card(area('notes', 'Notes (optional)', f.notes, 'maxlength="2000"')) : ''}
     <button class="amber wide" id="saveit">${f.id ? 'Save changes' : 'Save case'}</button>
     ${f.id ? '' : '<button type="button" class="link wide" data-do="askclear">Clear form</button>'}
     <div class="count"><div id="seam" aria-hidden="true"></div><span id="togo" role="status"></span></div></form>`;
@@ -140,10 +140,10 @@ const views = {
     if (!c) return views.cases();
     const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, esc(v))).join('');
     return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>
-      ${card(rows([['Diagnosis', c.dx], ['Indication', c.ind], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`]]))}
-      ${card(rows([['Date', nice(c.date)], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Setting', c.setting], ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]))}
-      ${op && detailRows(c).length ? card(rows(detailRows(c)), 'The operation') : ''}${c.notes ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
-      ${c.sign ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
+      ${card(rows([['Diagnosis', c.dx], asks('ind') && ['Indication', c.ind], ['Patient', whoText(c)]]))}
+      ${card(rows([['Date', nice(c.date)], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]))}
+      ${detailRows(c).length ? card(rows(detailRows(c)), op ? 'The operation' : 'More') : ''}${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
+      ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
       ${subCard(c)}<div class="stack">${signButtons(c)}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
   },
 
@@ -325,7 +325,7 @@ function caseHits() {
   // A department's name finds all of its cases, and not everything logged at a hospital with that word in its name.
   const q = search.trim().toLowerCase(), dept = q.length < 4 ? '' : FIELDS.find((f) => [f.name, ...f.also.split(', ')].some((n) => n.toLowerCase().startsWith(q)))?.key || '';
   return sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc)
-    && (!q || (dept ? specialty(c) === dept : c.hospital.toLowerCase().includes(q)) || [c.proc, c.dx, c.sup, c.group, c.rotation, c.notes, c.setting, c.setting === 'EMD' ? 'casualty' : '', nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
+    && (!q || (dept ? specialty(c) === dept : c.hospital.toLowerCase().includes(q)) || [c.proc, c.dx, c.sup, c.group, c.rotation, c.notes, c.setting, c.setting === 'EMD' ? 'casualty' : '', ...Object.values(c.own || {}), nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
 }
 function caseList() {
   const hit = caseHits();
@@ -361,17 +361,18 @@ function show(focus = true) {
   if (v === 'log' && !form) form = blank();
   if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#profile'); return show(focus); }
   if (v !== 'volumes') volForm = null; else if (!volForm) { history.replaceState(null, '', '#profile'); return show(focus); }
+  if (v !== 'field') fieldForm = null; else if (!fieldForm) { history.replaceState(null, '', '#format'); return show(focus); }
   if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#profile'); return show(focus); }
   if (v !== 'sign' && v !== 'meeting') signing = null; else if (!signing && v === 'sign') signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (v !== 'home') zoom = '';
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
-  $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
+  $('who').innerHTML = !me ? '' : v === 'field' ? '<button class="patch" data-go="format">Cancel</button>' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch mine ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
@@ -384,7 +385,7 @@ function go(v) { if (location.hash === '#' + v) show(); else location.hash = v; 
 /* ---------- the case form ---------- */
 function blank() {
   const last = [...cases].sort((a, b) => b.made - a.made)[0] || {};
-  return { id: '', kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', dx: '', ind: '', age: '', sex: '', urgency: '', setting: '', date: day(), dateSet: false, sup: '', hospital: me.hospital || last.hospital || '', rotation: me.rotation || last.rotation || '', notes: '' };
+  return { id: '', kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', dx: '', ind: '', age: '', sex: '', urgency: '', setting: '', date: day(), dateSet: false, sup: '', hospital: me.hospital || last.hospital || '', rotation: me.rotation || last.rotation || '', notes: '', own: {} };
 }
 let draftTimer;
 function useProc(c) {
@@ -414,23 +415,24 @@ function mark(root, errors) {
 }
 
 // The fields in the order of the form. The date, place and notes start out fine, so they only take a spot when they need fixing.
-const fieldOrder = (f, left) => (f.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'urgency', 'size', 'age', 'sex', 'setting'] : ['dx', 'age', 'sex', 'setting']).concat(['date', 'hospital', 'rotation', 'notes'].filter((k) => left[k]));
+const fieldOrder = (f, left) => (f.kind === 'procedure' ? ['proc', 'dx', 'ind', 'own', 'role', 'urgency', 'size', 'age', 'sex', 'setting'] : ['dx', 'own', 'age', 'sex', 'setting']).filter(asks).flatMap((k) => (k === 'own' ? ownOf(f.kind).filter((d) => d.need || left[`own-${d.id}`]).map((d) => `own-${d.id}`) : k)).concat(['date', 'hospital', 'rotation', 'notes'].filter((k) => left[k]));
 // What still has to be filled in or fixed, by field.
 function problems(f) {
-  const e = {}, op = f.kind === 'procedure', has = (k) => String(f[k] || '').trim();
+  const e = {}, op = f.kind === 'procedure', has = (k) => !asks(k) || String(f[k] || '').trim();
   if (op && !f.proc) e.proc = 'Choose a procedure.';
   if (op && !f.role) e.role = 'Choose your role.';
   if (!has('dx')) e.dx = 'Enter the diagnosis.';
   if (op && !has('ind')) e.ind = 'Enter the indication.';
-  if (!f.age) e.age = 'Choose an age group.';
-  if (!f.sex) e.sex = 'Choose the patient’s sex.';
-  if (op && !f.urgency) e.urgency = 'Choose elective or emergency.';
-  if (op && !f.size) e.size = 'Choose major or minor.';
-  if (!f.setting) e.setting = 'Choose the setting.';
+  if (!has('age')) e.age = 'Choose an age group.';
+  if (!has('sex')) e.sex = 'Choose the patient’s sex.';
+  if (op && !has('urgency')) e.urgency = 'Choose elective or emergency.';
+  if (op && !has('size')) e.size = 'Choose major or minor.';
+  if (!has('setting')) e.setting = 'Choose the setting.';
   if (!/^\d{4}-\d\d-\d\d$/.test(f.date)) e.date = 'Enter the date.'; else if (f.date > day()) e.date = 'The date cannot be in the future.';
   if (!has('hospital')) e.hospital = 'Enter the hospital.';
   if (!has('rotation')) e.rotation = 'Enter your firm.';
-  ['dx', 'ind', 'notes'].forEach((k) => { if ((op || k !== 'ind') && looksPrivate(f[k])) e[k] = 'This looks like a phone or hospital number. Please remove it.'; });
+  ['dx', 'ind', 'notes'].forEach((k) => { if ((op || k !== 'ind') && asks(k) && looksPrivate(f[k])) e[k] = 'This looks like a phone or hospital number. Please remove it.'; });
+  ownProblems(f, e);
   return e;
 }
 function countLeft() {
@@ -450,7 +452,7 @@ async function saveCase(sure) {
   if (!f.id && !f.dateSet) f.date = day();
   if (!mark($('case'), problems(f))) return;
   const old = cases.find((c) => c.id === f.id);
-  const c = clean({ ...f, id: f.id || uid(), made: old ? old.made : Date.now(), sign: null, sub: null });
+  const c = clean({ ...f, own: ownFor(f), id: f.id || uid(), made: old ? old.made : Date.now(), sign: null, sub: null });
   // A signature covers the case as it was signed. If that changes, the signature goes.
   if (old && sameCase(old, c)) { if (old.sign) c.sign = old.sign; if (old.sub) c.sub = old.sub; }
   else if (old) {
@@ -483,12 +485,13 @@ function tidyPost(p) {
 // Keeps only known fields and valid values. Used on save and on restore.
 function clean(c) {
   c = renamed(c);
-  const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), one = (v, a) => (a.includes(v) ? v : a[0]);
+  const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), one = (v, a) => (a.includes(v) ? v : ''); // empty when the logbook does not ask for it
   const op = c.kind !== 'clerked';
   if (!c || typeof c.id !== 'string' || !/^[\w-]{1,64}$/.test(c.id) || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(c.date)) throw new Error('Not a logbook case');
   const out = { id: c.id, made: +c.made || Date.now(), kind: op ? 'procedure' : 'clerked', date: c.date, dx: s(c.dx, 200), age: one(c.age, AGES), sex: one(c.sex, ['Male', 'Female']), setting: one(c.setting, SETTINGS), hospital: s(c.hospital, 100), rotation: s(c.rotation, 80), sup: s(c.sup, 80), notes: s(c.notes, 2000) };
   if (op) Object.assign(out, { proc: s(c.proc, 120), group: s(c.group, 60) || 'Other', list: LISTS[c.list] ? c.list : '', size: one(c.size, ['Major', 'Minor']), role: Math.min(5, Math.max(1, Math.round(+c.role) || 1)), ind: s(c.ind, 200), urgency: one(c.urgency, ['Elective', 'Emergency']) });
   if (op) Object.assign(out, cleanDetails(c, out));
+  const own = cleanOwn(c.own); if (Object.keys(own).length) out.own = own;
   if (c.example) out.example = true;
   const sign = cleanSign(c.sign); if (sign) out.sign = sign;
   const sent = cleanSub(c.sub); if (sent) out.sub = sent;
@@ -565,7 +568,7 @@ function pick(b) {
   const y = scrollY; show(false); scrollTo(0, y); nextField();
 }
 // Once the procedure is chosen, the cursor waits in the next empty line.
-const nextField = () => $(['dx', 'ind'].find((k) => !form[k]) || 'proc').focus({ preventScroll: true });
+const nextField = () => $(['dx', 'ind'].find((k) => asks(k) && !form[k]) || 'proc').focus({ preventScroll: true });
 
 /* ---------- files ---------- */
 async function deliver(blob, filename) {
@@ -605,7 +608,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, cases };
+    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, format, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -631,7 +634,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); reviews = []; batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); reviews = []; format = cleanFormat(null); batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -641,7 +644,7 @@ async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.test && !tester) throw new Error('Not a backup of a real logbook');
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews) };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews), format: d.format ? cleanFormat(d.format) : null };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
@@ -651,6 +654,8 @@ async function addBackup(d) {
   const more = d.goals.filter((g) => !goals.some((x) => x.id === g.id));
   if (more.length) { goals = goals.concat(more).slice(0, 30); await Store.set('goals', goals); }
   if (d.reviews.some((r) => !reviews.some((x) => x.id === r.id))) { reviews = reviews.concat(d.reviews.filter((r) => !reviews.some((x) => x.id === r.id))); await Store.set('reviews', reviews); }
+  // A logbook without a format of its own takes the one in the file. Otherwise only the fields it does not know are added.
+  if (d.format && formatSays() === 'Standard' && !Object.keys(format.print).length) await keepFormat(d.format); else if (d.format?.own.some((x) => !format.own.some((y) => y.id === x.id))) await keepFormat({ ...format, own: format.own.concat(d.format.own.filter((x) => !format.own.some((y) => y.id === x.id)).map((x) => ({ ...x, gone: true }))) });
   if (d.target && (!target || target.auto)) { target = d.target; await Store.set('target', target); }
   if (Object.keys(d.volumes).some((k) => !Object.hasOwn(volumes, k))) { volumes = { ...d.volumes, ...volumes }; await Store.set('volumes', volumes); }
   kept = mergeKept(kept, d.badges); await Store.set('badges', kept);
@@ -718,7 +723,7 @@ document.addEventListener('click', async (e) => {
   else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); signing.ink = ''; const y = scrollY; show(false); scrollTo(0, y); }
   else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); }
   else if (d.edit) { form = { ...blank(), ...cases.find((c) => c.id === d.edit), dateSet: true }; keepDraft(); go('log'); }
-  else if (d.copy) { const c = cases.find((x) => x.id === d.copy); form = { ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }; keepDraft(); go('log'); }
+  else if (d.copy) { const c = cases.find((x) => x.id === d.copy); form = { ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }; keepDraft(); go('log'); }
   else if (d.del) {
     const c = cases.find((x) => x.id === d.del);
     try { await Store.del(c.id); } catch (x) { return failed(x); }
@@ -769,6 +774,7 @@ document.addEventListener('input', (e) => {
   if (t.id === 'restore') { if (t.files[0]) (me ? restore : openBackup)(t.files[0]); return; }
   if (t.dataset.cells) return drawCode(t);
   if (!t.closest('#case')) { t.closest('[data-f]')?.querySelector('.err')?.remove(); return; }
+  if (t.dataset.own) return ownInput(t);
   if (t.dataset.det) return detInput(t);
   form[t.name] = t.name === 'role' ? +t.value : t.value;
   if (t.name === 'date') form.dateSet = true;
@@ -794,9 +800,9 @@ addEventListener('resize', drawBar);
   try {
     await Store.open();
     if (tester) await fillTester();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
-    posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last', 'all'].includes(calendar) ? calendar : ''; reviews = cleanReviews(reviews); meet = cleanMeet(meet); target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
+    format = cleanFormat(format); posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last', 'all'].includes(calendar) ? calendar : ''; reviews = cleanReviews(reviews); meet = cleanMeet(meet); target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
     if (!alerts) await Store.set('alerts', cleanAlerts(null)).catch(() => {});
     alerts = cleanAlerts(alerts);
     cases = cases.map(renamed); form = renamed(form);

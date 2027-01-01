@@ -22,6 +22,7 @@ function spine() {
 }
 function deskWho(v) {
   if (['goal', 'target', 'volumes'].includes(v)) return `<button class="patch" data-go="${cameFrom}">Cancel</button>`;
+  if (v === 'field') return '<button class="patch" data-go="format">Cancel</button>';
   if (v === 'theatre') return '<button class="patch" data-go="home">Close</button>';
   if (v === 'log') return `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`;
   // Only Cases has a search box. On the other pages the / key opens the finder.
@@ -32,8 +33,8 @@ function deskWho(v) {
 // Pages only a wide window has, with their titles: the book (book.js), a whole list at once (batch.js) and the review meeting (meeting.js).
 // Each of those files adds its page to DESK, and to AFTER what has to be done once the page is drawn.
 const WEB = { read: 'Your logbook', theatre: 'Log a list', meeting: 'Review' }, AFTER = {};
-const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture };
-const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PAGE_VIEWS)];
+const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture, format: deskFormat };
+const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PAGE_VIEWS)].filter((v) => v !== 'format');
 function deskView(v, first) {
   CHART.w = 358; CHART.big = false;
   if (first) return deskFirst(first);
@@ -95,7 +96,7 @@ function calCols(view, kind) {
   return { min: 0, cols: [...Array(12)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k = day(d).slice(0, 7); return { ...made(`${k}-01`, `${k}-31`, MON[d.getMonth()], `${FULL[d.getMonth()]} ${d.getFullYear()}`), zoom: k }; }) };
 }
 const calTabs = (view) => { const long = longView(), tabs = [['week', 'Week'], ...(lastYearToo() ? [['last', `${thisYear() - 1}`]] : []), [long, { year: `${thisYear()}`, rotation: 'Rotation', month: '12 months' }[long]], ...(allToo() ? [['all', allName()]] : [])]; return `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>`; };
-const calSum = (head, pace) => { const left = unsigned().length; return `<div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>`; };
+const calSum = (head, pace) => { const left = unsigned().length; return `<div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && asks('sup') && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>`; };
 function wholeHead() {
   if (hasTarget()) { const t = targetNow(); return { head: outOf(t.done, target.n, 'before your exam'), pace: paceText() }; }
   const first = cases.reduce((a, c) => (c.date < a ? c.date : a), day());
@@ -192,7 +193,7 @@ const ARRANGE = {
   month: ['month', (c) => `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}`], rotation: ['firm', (c) => (c.rotation || 'No firm').trim()], proc: ['procedure', (c) => (c.kind === 'procedure' ? c.proc : 'Clerkships')],
   role: ['role', (c) => (c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkships')], sup: ['supervisor', (c) => c.sup.trim() || 'No supervisor named'], sign: ['signature', (c) => (c.sign || verified(c) ? 'Signed' : pending(c) ? 'Waiting for sign-off' : 'Not signed')],
 };
-const arranged = () => arrange || groupBy;
+const arranged = () => (['sup', 'sign'].includes(arrange) && !asks('sup') ? '' : arrange) || groupBy;
 const signState = (c) => (c.sign || verified(c) ? 'yes' : 'no');
 function span(k) {
   const t = new Date(), month = (n) => { const a = new Date(t.getFullYear(), t.getMonth() - n, 1); return [day(a), day(new Date(a.getFullYear(), a.getMonth() + 1, 0))]; }, y = t.getFullYear();
@@ -200,7 +201,7 @@ function span(k) {
 }
 function deskHits() {
   const [from, to] = span(only.when);
-  return caseHits().filter((c) => c.date >= from && c.date <= to && (!only.firm || c.rotation.trim() === only.firm) && (!only.sup || c.sup.trim().toLowerCase() === only.sup) && (!only.sign || signState(c) === only.sign));
+  return caseHits().filter((c) => c.date >= from && c.date <= to && (!only.firm || c.rotation.trim() === only.firm) && (!only.sup || !asks('sup') || c.sup.trim().toLowerCase() === only.sup) && (!only.sign || !asks('sup') || signState(c) === only.sign));
 }
 const filtered = () => !!(filter.kind || filter.proc || search.trim() || Object.values(only).some(Boolean));
 const inLeaf = (hits) => hits.find((c) => c.id === openCase) || hits.find((c) => c.id === leafAfter) || (openCase && cases.find((c) => c.id === openCase)) || hits[0];
@@ -210,7 +211,7 @@ const often = (list) => { const m = new Map(); list.forEach((x) => { const k = x
 function sieve(hits) {
   const firms = often(cases.map((c) => c.rotation)), sups = often(cases.map((c) => c.sup)), y = new Date().getFullYear();
   const when = [['', 'Any time'], ['m0', 'This month'], ['m1', 'Last month'], ['y0', `${y}`], ...(cases.some((c) => c.date < `${y}`) ? [['y1', String(y - 1)]] : []), ...(me.start ? [['post', 'This post']] : []), ...(only.when === 'own' ? [['own', only.label]] : [])];
-  return `<span class="many"><b>${count(hits.length)}</b>${filtered() ? '<button class="gone" data-desk="nofilter" aria-label="Show all cases" data-tip="Show all cases"><i></i></button>' : ''}</span>${word('kind', 'Kind of case', [['', 'Every kind'], ['procedure', 'Procedures'], ['clerked', 'Clerkships']], filter.kind)}${firms.length > 1 ? word('firm', 'Firm', [['', 'Any firm'], ...firms.map(([, x]) => [x.t, x.t])], only.firm) : ''}${sups.length ? word('sup', 'Supervisor', [['', 'Any supervisor'], ...sups.map(([k, x]) => [k, x.t])], only.sup) : ''}${word('sign', 'Signature', [['', 'Signed or not'], ['no', 'Not signed'], ['yes', 'Signed']], only.sign)}${word('when', 'Date', when, only.when)}${filter.proc ? `<button class="gone" data-desk="noproc" aria-label="Stop showing only ${esc(filter.proc.split('|')[2])}">${esc(filter.proc.split('|')[2])}<i></i></button>` : ''}<span class="by2">${word('arrange', 'Group by', Object.entries(ARRANGE).map(([k, [t]]) => [k, `By ${t}`]), arranged())}</span>`;
+  return `<span class="many"><b>${count(hits.length)}</b>${filtered() ? '<button class="gone" data-desk="nofilter" aria-label="Show all cases" data-tip="Show all cases"><i></i></button>' : ''}</span>${word('kind', 'Kind of case', [['', 'Every kind'], ['procedure', 'Procedures'], ['clerked', 'Clerkships']], filter.kind)}${firms.length > 1 ? word('firm', 'Firm', [['', 'Any firm'], ...firms.map(([, x]) => [x.t, x.t])], only.firm) : ''}${sups.length && asks('sup') ? word('sup', 'Supervisor', [['', 'Any supervisor'], ...sups.map(([k, x]) => [k, x.t])], only.sup) : ''}${asks('sup') ? word('sign', 'Signature', [['', 'Signed or not'], ['no', 'Not signed'], ['yes', 'Signed']], only.sign) : ''}${word('when', 'Date', when, only.when)}${filter.proc ? `<button class="gone" data-desk="noproc" aria-label="Stop showing only ${esc(filter.proc.split('|')[2])}">${esc(filter.proc.split('|')[2])}<i></i></button>` : ''}<span class="by2">${word('arrange', 'Group by', Object.entries(ARRANGE).filter(([k]) => asks('sup') || !['sup', 'sign'].includes(k)).map(([k, [t]]) => [k, `By ${t}`]), arranged())}</span>`;
 }
 const stepsOf = (r) => `<svg class="sew op" viewBox="0 0 78 14" width="78" height="14" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => (i === r ? cross(7 + (i - 1) * 16, 7, '', 4.6) : `<circle cx="${7 + (i - 1) * 16}" cy="7" r="1.7"/>`)).join('')}</svg>`;
 function tableRow(c, before, on) {
@@ -218,27 +219,28 @@ function tableRow(c, before, on) {
   return `<tr class="${on ? 'on' : ''} ${ticked.has(c.id) ? 'has' : ''}" data-row="${esc(c.id)}"><td class="tk"><label><input type="checkbox" data-tk="${esc(c.id)}" aria-label="Tick ${esc(name)}, ${nice(c.date)}" ${ticked.has(c.id) ? 'checked' : ''}><i></i></label></td>
     <td class="dt"><span class="${same ? 'sr' : ''}"><b>${+c.date.slice(8)}</b> ${MON[c.date.slice(5, 7) - 1]}${by === 'month' ? '' : `<small>${c.date.slice(0, 4)}</small>`}</span></td>
     <td class="nm ${op ? '' : 'cl'}"><button data-leaf="${esc(c.id)}" aria-pressed="${!!on}">${esc(name)}</button><span class="mute">${op ? esc(c.dx) : 'Clerkship'}</span></td>
-    <td class="rl">${op ? `${stepsOf(c.role)}<span class="mute">${ROLES[c.role - 1][0]}</span>` : ''}</td><td class="sv">${c.sup ? esc(c.sup) : '<span class="mute">None named</span>'}</td><td class="sg">${caseMark(c) || '<span class="sr">Not signed</span>'}</td></tr>`;
+    <td class="rl">${op ? `${stepsOf(c.role)}<span class="mute">${ROLES[c.role - 1][0]}</span>` : ''}</td>${!asks('sup') ? '' : `<td class="sv">${c.sup ? esc(c.sup) : '<span class="mute">None named</span>'}</td><td class="sg">${caseMark(c) || '<span class="sr">Not signed</span>'}</td>`}</tr>`;
 }
+const colsNow = () => (asks('sup') ? (innerWidth > 1080 ? 6 : 5) : 4);
 function tableRows(hits, on) {
-  if (!hits.length) return `<tbody><tr class="none"><td colspan="${innerWidth > 1080 ? 6 : 5}"><p><b>No cases match.</b></p><button data-desk="nofilter">Show all cases</button></td></tr></tbody>`;
+  if (!hits.length) return `<tbody><tr class="none"><td colspan="${colsNow()}"><p><b>No cases match.</b></p><button data-desk="nofilter">Show all cases</button></td></tr></tbody>`;
   const groups = new Map(), by = arranged(), key = ARRANGE[by][1];
   hits.forEach((c) => { const name = key(c), k = name.toLowerCase(); if (!groups.has(k)) groups.set(k, { name, list: [] }); groups.get(k).list.push(c); });
   let set = [...groups.values()], left = shown;
   if (by === 'role') set.sort((a, b) => (b.list[0].role || 0) - (a.list[0].role || 0)); else if (by === 'sign') set.sort((a, b) => signState(a.list[0]).localeCompare(signState(b.list[0]))); else if (by !== 'month') set.sort((a, b) => b.list.length - a.list.length);
-  return set.map((g) => { if (left <= 0) return ''; const some = g.list.slice(0, left); left -= some.length; return `<tbody><tr class="gr"><th colspan="${innerWidth > 1080 ? 6 : 5}" scope="rowgroup"><span><b>${esc(g.name)}</b>${g.list.length}</span></th></tr>${some.map((c, i) => tableRow(c, some[i - 1], c.id === on)).join('')}</tbody>`; }).join('');
+  return set.map((g) => { if (left <= 0) return ''; const some = g.list.slice(0, left); left -= some.length; return `<tbody><tr class="gr"><th colspan="${colsNow()}" scope="rowgroup"><span><b>${esc(g.name)}</b>${g.list.length}</span></th></tr>${some.map((c, i) => tableRow(c, some[i - 1], c.id === on)).join('')}</tbody>`; }).join('');
 }
 const headCell = (k, t, cls) => `<th class="${cls}" scope="col"><button data-arr="${k}" aria-pressed="${arranged() === k}" data-tip="Group by ${ARRANGE[k][0]}">${t}</button></th>`;
-const tableHead = () => `<thead><tr><th class="tk"><label><input type="checkbox" id="tkall" aria-label="Tick every case in the list"><i></i></label></th>${headCell('month', 'Date', 'dt')}${headCell('proc', 'Case', 'nm')}${headCell('role', 'Your part', 'rl')}${headCell('sup', 'Supervisor', 'sv')}${headCell('sign', 'Signed', 'sg')}</tr></thead>`;
+const tableHead = () => `<thead><tr><th class="tk"><label><input type="checkbox" id="tkall" aria-label="Tick every case in the list"><i></i></label></th>${headCell('month', 'Date', 'dt')}${headCell('proc', 'Case', 'nm')}${headCell('role', 'Your part', 'rl')}${asks('sup') ? headCell('sup', 'Supervisor', 'sv') + headCell('sign', 'Signed', 'sg') : ''}</tr></thead>`;
 // The right page: one case, as it is written in the logbook.
 function caseLeaf(c) {
   if (!c) return '<p class="mute empty">Choose a case to read it here.</p>';
   const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, v)).join(''), it = esc(c.id);
   return `<div class="lh"><p class="mute">${op ? 'Procedure' : 'Clerkship'}, ${nice(c.date)}</p><button class="shut" data-desk="closeleaf" aria-label="Close">Close</button></div><h2 class="what">${esc(op ? c.proc : c.dx)}</h2>
     ${op ? `<div class="part5">${[1, 2, 3, 4, 5].map((i) => `<span class="${i === c.role ? 'on' : ''}">${STEP[i - 1]}</span>`).join('')}</div>` : ''}
-    ${card(rows([op && ['Diagnosis', esc(c.dx)], ['Indication', esc(c.ind)], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ...(op ? detailRows(c).map(([t, v]) => [t, esc(v)]) : []), ['Setting', c.setting], ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]))}
-    ${c.notes ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
-    ${c.sign ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${it}">Remove signature</button>`, 'Signed off', 'signed') : ''}${subCard(c)}
+    ${card(rows([op && ['Diagnosis', esc(c.dx)], asks('ind') && ['Indication', esc(c.ind)], ['Patient', whoText(c)], ['Type', typeText(c)], ...detailRows(c).map(([t, v]) => [esc(t), esc(v)]), asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]))}
+    ${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
+    ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${it}">Remove signature</button>`, 'Signed off', 'signed') : ''}${subCard(c)}
     <div class="acts2">${signButtons(c).replace(/ wide/g, '').replace('Get this case signed', 'Get it signed')}<button data-edit="${it}" ${hovers.matches ? 'data-tip="E"' : ''}>Edit</button><button class="link" data-copy="${it}">Log another for this patient</button><button class="link danger" data-del="${it}">Delete</button></div>`;
 }
 function deskCases() {
@@ -281,7 +283,7 @@ function moreRows() { if (deskHits().length > shown) { shown += 60; const y = sc
 addEventListener('scroll', () => { if (wide() && lastDesk === 'cases' && innerHeight + scrollY > document.documentElement.scrollHeight - 700) moreRows(); }, { passive: true });
 // Ticked cases can be signed, exported or deleted together.
 function drawTicks() {
-  const bar = $('tickbar'), n = ticked.size, open = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).length, all = $('tkall'), seen = [...document.querySelectorAll('[data-tk]')];
+  const bar = $('tickbar'), n = ticked.size, open = unsigned().filter((c) => ticked.has(c.id)).length, all = $('tkall'), seen = [...document.querySelectorAll('[data-tk]')];
   seen.forEach((x) => { x.checked = ticked.has(x.dataset.tk); x.closest('tr').classList.toggle('has', x.checked); });
   document.querySelector('table.log')?.classList.toggle('some', !!n);
   if (all) { const hits = deskHits(); all.checked = !!hits.length && hits.every((c) => ticked.has(c.id)); all.indeterminate = !!n && !all.checked; }
@@ -315,18 +317,18 @@ function deskSign() {
 const ASKED = { proc: 'Procedure', dx: 'Diagnosis', ind: 'Indication', role: 'Role', urgency: 'Urgency', size: 'Size', age: 'Age', sex: 'Sex', setting: 'Setting', date: 'Date', hospital: 'Hospital', rotation: 'Firm', notes: 'Notes' };
 let another = false;
 function deskLog() {
-  const f = form, op = f.kind === 'procedure', brief = (a) => a.map((x) => [x, SHORT[x] || x]), favs = op && !f.proc ? favourites(4) : [];
+  const f = form, op = f.kind === 'procedure', favs = op && !f.proc ? favourites(4) : [];
   const sups = often(sorted().map((c) => c.sup)).slice(0, 30), placed = f.hospital && f.rotation;
   const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
     ${favs.length ? `<div class="often"><span class="mute">Your most used</span>${favs.map((c, i) => `<button type="button" data-fav="${i}">${esc(c.proc)}</button>`).join('')}</div>` : ''}`;
   return `<section class="sheet"><form id="case" class="book" novalidate><div class="leaf">
       <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], f.kind, 'chips words')}</div>
-      ${card(`${op ? proc : ''}${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`)}
-      ${opsCard(f)}${card(area('notes', 'Notes', f.notes, 'maxlength="2000" placeholder="Optional, and never part of what a supervisor signs"'))}</div>
+      ${card(`${op ? proc : ''}${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`)}
+      ${opsCard(f)}${asks('notes') ? card(area('notes', 'Notes', f.notes, `maxlength="2000" placeholder="Optional${asks('sup') ? ', and never part of what a supervisor signs' : ''}"`)) : ''}</div>
     <div class="gutter" id="seam" role="group" aria-label="Fields filled in"></div>
-    <div class="leaf">${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) + choice('size', 'Size', ['Major', 'Minor'], f.size) + partsRow(f)) : ''}
-      ${card(scale('age', 'Patient’s age', brief(AGES), f.age) + choice('sex', 'Sex', ['Male', 'Female'], f.sex))}
-      ${card(`${choice('setting', 'Setting', brief(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting)}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"')}
+    <div class="leaf">${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + typeFields(f) + partsRow(f)) : ''}
+      ${patientCard(f, 'Patient’s age')}
+      ${card(`${whereFields(f)}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`)}</div>
     <datalist id="sups">${sups.map(([, x]) => `<option value="${esc(x.t)}">`).join('')}</datalist>
     <div class="count"><span id="togo" role="status"></span>${f.id ? '' : '<button type="button" class="quiet" data-do="askclear">Clear form</button>'}<span class="push"></span>${f.id ? '' : '<button type="button" data-desk="another" data-tip="Keeps the date, place and supervisor for the next one">Save and log another</button>'}<button class="amber" id="saveit">${f.id ? 'Save changes' : 'Save case'}${kbd(`${CMD}↵`)}</button></div></form></section>`;
@@ -338,7 +340,8 @@ function deskCount() {
   const order = fieldOrder(form, left);
   $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save'; $('togo').classList.toggle('ready', !n);
   const now = order.map((k) => k + !left[k]).join(); if (seamBox.dataset.now === now) return; seamBox.dataset.now = now;
-  seamBox.innerHTML = order.map((k) => `<button type="button" tabindex="-1" data-to="${k}" data-tip="${ASKED[k]}${left[k] ? '' : ', filled in'}" aria-label="${ASKED[k]}, ${left[k] ? 'still to fill in' : 'filled in'}"><svg viewBox="0 0 20 20" aria-hidden="true">${left[k] ? '<circle cx="10" cy="10" r="3"/>' : cross(10, 10, '', 5.4)}</svg></button>`).join('');
+  const say = (k) => ASKED[k] || esc(nameOf(k));
+  seamBox.innerHTML = order.map((k) => `<button type="button" tabindex="-1" data-to="${k}" data-tip="${say(k)}${left[k] ? '' : ', filled in'}" aria-label="${say(k)}, ${left[k] ? 'still to fill in' : 'filled in'}"><svg viewBox="0 0 20 20" aria-hidden="true">${left[k] ? '<circle cx="10" cy="10" r="3"/>' : cross(10, 10, '', 5.4)}</svg></button>`).join('');
 }
 // Each row of optional details is one stop for the Tab key; the arrow keys move inside it, as they do in the rows that must be filled in.
 const detRow = (t) => [...document.querySelectorAll('#case [data-det]')].filter((x) => x.type === 'checkbox' && x.dataset.det === t.dataset.det);
@@ -433,16 +436,31 @@ function deskBackup() {
     <section><h2>Bring in cases</h2><div class="drop" data-f="restore"><p><b>Drop a backup file here</b></p><p class="mute">Its name starts with logbook-backup.</p><button data-desk="file">Choose a file</button><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><p class="under">Only cases that are not here yet are added. Nothing is deleted.</p></section></div>
     <h2>Using STITCH on your ${other} too</h2><p class="mute">Your ${other} and this ${DEVICE} each keep a logbook of their own. They do not update each other yet, so log on one of them and move your cases with a file.</p><ol class="ways"><li><b>On your ${other}</b><span>Open Profile, then Backup, and save a backup file.</span></li><li><b>Send it to yourself</b><span>Email, AirDrop or a cloud drive all work.</span></li><li><b>Drop it above</b><span>Your cases, goals and signatures appear here.</span></li></ol>`;
 }
-// The first page of the PDF, drawn beside the choices so that it can be checked before it is saved.
+// The PDF, drawn beside the choices so that it can be checked before it is saved: its first page, and the first lines of the list of cases.
 function deskExport() {
-  return `<div class="duo pdf"><section>${exportView().replace('Create PDF', 'Save PDF')}<p class="under">It is saved to your downloads, ready to print or email.</p></section><section class="paperbox" aria-label="How the first page looks"><div class="paper" id="paper">${paper()}</div></section></div>`;
+  return `<div class="duo pdf"><section>${exportView().replace('Create PDF', 'Save PDF').replace('<details', '<details open')}<p class="under">It is saved to your downloads, ready to print or email.</p></section><section class="paperbox" id="paper" aria-label="How it looks">${paper()}</section></div>`;
+}
+// After a choice: the paper, turned to the page that shows it.
+function paperDrawn(k) {
+  const box = $('paper'); if (!box) return; box.innerHTML = paper(); document.querySelector('[data-do=pdf]').textContent = 'Save PDF'; const on = k && box.querySelector(['totals', 'needs'].includes(k) ? '.paper' : '.paper.list');
+  if (on) { const r = on.getBoundingClientRect(); if (r.top < 90 || r.top > innerHeight * .6) scrollTo({ top: Math.max(0, scrollY + r.top - 90), behavior: calm() ? 'auto' : 'smooth' }); }
 }
 function paper() {
-  const list = orderly(inRange()); if (!list.length) return '<p>There are no cases in this period.</p>';
-  const ops = list.filter((c) => c.kind === 'procedure'), by = new Map(); ops.forEach((c) => { const k = `${c.group}\n${c.proc}`; if (!by.has(k)) by.set(k, { c, n: [0, 0, 0, 0, 0] }); by.get(k).n[c.role - 1]++; });
-  const rows = [...by.values()].sort((a, b) => a.c.group.localeCompare(b.c.group) || a.c.proc.localeCompare(b.c.proc)), line = (t, v) => `<p><b>${t}</b><span>${esc(v)}</span></p>`;
-  return `<h3>Medical logbook</h3>${tester || list.some((c) => c.example) ? '<p class="eg">EXAMPLE DATA: not a real record</p>' : ''}<div class="pk">${line('Name', me.name)}${line('Cadre', levelText(me))}${line('Hospital', me.hospital)}${line('Period', `${nice(range.from || list[0].date)} to ${nice(range.to || list[list.length - 1].date)}`)}${line('Entries', `${ops.length} procedures, ${list.length - ops.length} clerkships`)}${line('Signed off', `${signedCount(list)} of ${list.length} entries`)}</div>
-    ${rows.length ? `<h4>Totals by procedure</h4><table><thead><tr><th>Group</th><th>Procedure</th>${[1, 2, 3, 4, 5].map((n) => `<th>${n}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows.slice(0, 26).map((r) => `<tr><td>${esc(r.c.group)}</td><td>${esc(r.c.proc)}</td>${r.n.map((n) => `<td>${n || ''}</td>`).join('')}<td><b>${r.n.reduce((a, n) => a + n, 0)}</b></td></tr>`).join('')}</tbody></table>` : ''}`;
+  const list = orderly(inRange()); if (!list.length) return '<div class="paper"><p>There are no cases in this period.</p></div>';
+  const ops = list.filter((c) => c.kind === 'procedure'), cl = list.filter((c) => c.kind === 'clerked'), by = new Map(); ops.forEach((c) => { const k = `${c.group}\n${c.proc}`; if (!by.has(k)) by.set(k, { c, n: [0, 0, 0, 0, 0] }); by.get(k).n[c.role - 1]++; });
+  const rows = [...by.values()].sort((a, b) => a.c.group.localeCompare(b.c.group) || a.c.proc.localeCompare(b.c.proc)), line = (t, v) => `<p><b>${t}</b><span>${esc(v)}</span></p>`, must = me.level === 'intern' && printed('needs') ? needs(list) : [], sums = rows.length && printed('totals');
+  const first = `<div class="paper"><h3>Medical logbook</h3>${tester || list.some((c) => c.example) ? '<p class="eg">EXAMPLE DATA: not a real record</p>' : ''}<div class="pk">${line('Name', me.name)}${line('Cadre', levelText(me))}${line('Hospital', me.hospital)}${line('Period', `${nice(range.from || list[0].date)} to ${nice(range.to || list[list.length - 1].date)}`)}${line('Entries', `${ops.length} procedures, ${list.length - ops.length} clerkships`)}${printed('sup') ? line('Signed off', `${signedCount(list)} of ${list.length} entries`) : ''}</div>
+    ${sums ? `<h4>Totals by procedure</h4><table><thead><tr><th>Group</th><th>Procedure</th>${[1, 2, 3, 4, 5].map((n) => `<th>${n}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows.slice(0, 26).map((r) => `<tr><td>${esc(r.c.group)}</td><td>${esc(r.c.proc)}</td>${r.n.map((n) => `<td>${n || ''}</td>`).join('')}<td><b>${r.n.reduce((a, n) => a + n, 0)}</b></td></tr>`).join('')}</tbody></table>` : ''}
+    ${must.length ? `<h4>Progress against required numbers</h4><table><thead><tr><th>Rotation</th><th>Procedure</th><th>Logged</th><th>Required</th></tr></thead><tbody>${must.slice(0, 26).map((n) => `<tr><td>${esc(n.group)}</td><td>${esc(n.name)}</td><td>${n.done}</td><td>${n.need}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+  onSheet = true;
+  // The same columns as makePdf in report.js.
+  const on = (k) => printed(k), more = (c) => [...(on('own') ? ownRows(c) : []), ...(on('notes') && c.notes ? [['Notes', c.notes]] : [])].map(([t, v]) => `<br>${esc(t)}: ${esc(v)}`).join(''), at = (c) => (on('place') ? [asks('setting') && c.setting, c.hospital].filter(Boolean).join(', ') : '');
+  const signer = (c) => (verified(c) ? `${esc(c.sub.by)}<br>${esc(c.sub.no || '')}` : c.sign ? `${esc(c.sign.name)}<br>${signedOn(c.sign)}${inkInLine(c.sign)}` : esc(c.sup));
+  const table = (title, some, cols) => (some.length ? `<h4>${title}</h4><table><thead><tr>${cols.filter((x) => x[2] !== false).map((x) => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${some.map((c) => `<tr>${cols.filter((x) => x[2] !== false).map((x) => `<td>${x[1](c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '');
+  const a = on('procs') ? table('Procedures', ops.slice(0, on('clerks') && cl.length ? 6 : 11), [['Date', (c) => nice(c.date)], ['Patient', (c) => esc(whoText(c)), on('patient')], [on('ind') ? 'Diagnosis and indication' : 'Diagnosis', (c) => `${esc(c.dx)}${on('ind') && c.ind ? `<br>Indication: ${esc(c.ind)}` : ''}`], ['Procedure', (c) => `${[c.proc, [typeText(c), at(c)].filter(Boolean).join('. ')].filter(Boolean).map(esc).join('<br>')}${on('details') ? builtRows(c).map(([t, v]) => `<br>${esc(t)}: ${esc(v)}`).join('') : ''}${more(c)}`], ['Role', (c) => `${c.role} ${ROLES[c.role - 1][0]}`], ['Supervisor', signer, on('sup')]]) : '';
+  const b = on('clerks') ? table('Clerkships', cl.slice(0, a ? 5 : 14), [['Date', (c) => nice(c.date)], ['Patient', (c) => esc(whoText(c)), on('patient')], ['Diagnosis', (c) => `${esc(c.dx)}${more(c)}`], ['Setting', (c) => esc(at(c)), on('place')], ['Supervisor', signer, on('sup')]]) : '';
+  onSheet = false;
+  return first + (a || b ? `<div class="paper list">${a}${b}</div>` : '');
 }
 
 /* ---------- The first steps: the cover fills in on the left while the questions are asked on the right ---------- */
@@ -470,7 +488,7 @@ function openFinder() { const d = $('finder'); d.innerHTML = `<div class="fbox">
 function drawFinds() {
   if (lastDesk === 'read') return bookFinds();
   const typed = $('ftext').value.trim(), words = plain(typed).split(' ').filter(Boolean), fits = (t) => { const w = plain(t).split(' '); return words.every((x) => w.some((y) => y.startsWith(x))); };
-  const pages = [['Home', '#home'], ['Cases', '#cases'], ['Progress', '#progress'], ['The book', '#read'], ['Log a list', '#theatre'], ['Review meeting', '#meeting'], ['Badges', '#badges'], ['Profile', '#profile'], ['Get signatures', '#sign'], ['Export PDF', '#export'], ['Backup', '#backup'], ['Your goals', '#goals'], ['Reminder to log', '#reminder'], ['Help', '#help']];
+  const pages = [['Home', '#home'], ['Cases', '#cases'], ['Progress', '#progress'], ['The book', '#read'], ['Log a list', '#theatre'], ['Review meeting', '#meeting'], ['Badges', '#badges'], ['Profile', '#profile'], ['Get signatures', '#sign'], ['Export PDF', '#export'], ['Logbook format', '#format'], ['Backup', '#backup'], ['Your goals', '#goals'], ['Reminder to log', '#reminder'], ['Help', '#help']];
   const { parts: own, rest } = pickerParts(), seen = new Set(), procs = [];
   own.forEach((s) => s.groups.forEach((g) => g.items.forEach((p) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push(p); } })));
   if (words.length) rest.forEach((f) => LISTS[f.key].groups.forEach((g, gi) => g.items.forEach((p, i) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push({ name: p.name, at: `${f.key}.${gi}.${i}` }); } })));
@@ -548,7 +566,7 @@ document.addEventListener('input', (e) => {
     e.stopImmediatePropagation(); const k = t.dataset.only, v = t.value;
     if (k === 'kind') filter.kind = v; else if (k === 'arrange') { arrange = ['month', 'rotation'].includes(v) ? '' : v; if (!arrange) { groupBy = v; Store.set('groupBy', groupBy).catch(() => {}); } } else only[k] = v;
     redrawCases(`[data-only="${k}"]`);
-  } else if (['part', 'from', 'to'].includes(t.name) && $('paper')) setTimeout(() => { $('paper').innerHTML = paper(); document.querySelector('[data-do=pdf]').textContent = 'Save PDF'; });
+  } else if (['part', 'from', 'to'].includes(t.name) && $('paper')) setTimeout(() => paperDrawn());
   else if (t.id === 'name' && $('platename')) { $('platename').textContent = t.value.trim() || 'Name'; $('platename').classList.toggle('blank', !t.value.trim()); }
 }, true);
 document.addEventListener('submit', () => { another = false; }, true);

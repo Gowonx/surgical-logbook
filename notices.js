@@ -36,7 +36,7 @@ function goalNotices() {
 function notices() {
   if (!me || !alerts) return [];
   const now = Date.now(), out = [], signs = new Map(), names = (l) => { const u = [...new Set(l.map((c) => (c.kind === 'procedure' ? c.proc : 'Clerkship')))]; return u.length > 1 ? `${u[0]} and ${u.length - 1} more` : u[0]; };
-  cases.forEach((c) => { const s = c.sign ? [c.sign.name, c.sign.at] : verified(c) ? [c.sub.by, c.sub.at] : null; if (!s) return; const k = `${s[0]}|${day(new Date(s[1]))}`, g = signs.get(k) || { by: s[0], at: 0, list: [] }; g.at = Math.max(g.at, +new Date(s[1])); g.list.push(c); signs.set(k, g); });
+  if (asks('sup')) cases.forEach((c) => { const s = c.sign ? [c.sign.name, c.sign.at] : verified(c) ? [c.sub.by, c.sub.at] : null; if (!s) return; const k = `${s[0]}|${day(new Date(s[1]))}`, g = signs.get(k) || { by: s[0], at: 0, list: [] }; g.at = Math.max(g.at, +new Date(s[1])); g.list.push(c); signs.set(k, g); });
   signs.forEach((g) => out.push({ k: 'sign', pic: 'pen', at: g.at, title: `${g.by} signed ${g.list.length === 1 ? 'a case' : `${g.list.length} cases`}`, sub: names(g.list), go: g.list.length === 1 ? `data-open="${esc(g.list[0].id)}"` : `data-look="${esc(g.by)}"` }));
   const left = unsigned().length;
   if (left) out.push({ k: 'sign', pic: 'pen', at: at8(monday()), title: `${left} ${left === 1 ? 'case is' : 'cases are'} not signed`, sub: 'Choose a supervisor to sign them', go: 'data-go="cases"' });

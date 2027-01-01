@@ -5,7 +5,7 @@ const PICS = {
   bell: '<path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 004 0"/>', person: '<path d="M3.5 5h17v14h-17zM9 11.5a2 2 0 100-4 2 2 0 000 4zM5.8 16c.4-1.8 1.6-2.7 3.2-2.7s2.8.9 3.2 2.7M15 9.5h3M15 13h3"/>',
   house: '<path d="M5 20.5V4h9v16.5M14 9h5v11.5M3 20.5h18M8 8h3M8 12h3M8 16h3"/>', target: '<path d="M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM12 16a4 4 0 100-8 4 4 0 000 8zM12 12h.01"/>', flag: '<path d="M6 21V4h12l-3 4.5 3 4.5H6"/>',
   pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3M12 20.5h8"/>', send: '<path d="M12 15V4M8 7.5L12 3.5l4 4M6 11v9.5h12V11"/>', half: '<path d="M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17z"/><path d="M12 4v16a8 8 0 000-16z" fill="currentColor"/>', clock: '<path d="M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM12 7.5V12l3 2"/>',
-  page: '<path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h6"/>', box: '<path d="M3.5 4.5h17v4h-17zM5 8.5v11h14v-11M10 12.5h4"/>', help: '<path d="M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM9.7 9.5a2.4 2.4 0 114 1.8c-1 .8-1.7 1.2-1.7 2.2M12 16.5h.01"/>',
+  form: '<path d="M5 3.5h14v17H5zM8.5 8h3M8.5 12h3M8.5 16h3M14.5 8h1.5M14.5 12h1.5M14.5 16h1.5"/>', page: '<path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h6"/>', box: '<path d="M3.5 4.5h17v4h-17zM5 8.5v11h14v-11M10 12.5h4"/>', help: '<path d="M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM9.7 9.5a2.4 2.4 0 114 1.8c-1 .8-1.7 1.2-1.7 2.2M12 16.5h.01"/>',
   people: '<path d="M9 11.5a3.2 3.2 0 100-6.5 3.2 3.2 0 000 6.5zM3 19.5c.4-3.3 2.7-5 6-5s5.6 1.7 6 5M18 8.5v6M15 11.5h6"/>', lock: '<path d="M5.5 10.5h13v10h-13zM8.5 10.5V8a3.5 3.5 0 017 0v2.5M12 14.5v2.5"/>',
   change: '<path d="M4 8.5h14l-3.5-4M20 15.5H6l3.5 4"/>', bin: '<path d="M4.5 6.5h15M9 6.5v-3h6v3M6.5 6.5l1 14h9l1-14M10.5 10.5v6M13.5 10.5v6"/>',
 };
@@ -33,10 +33,10 @@ function profileView() {
   const own = ownGoals(), left = unsigned().length, on = Object.keys(NOTICE).length - alerts.off.length, place = me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital;
   return `${nameTag()}
     ${pGroup('Your details', [pRow('person', 'Name', 'Printed on your PDF', esc(me.name) || 'Not set', 'data-go="name"'), pRow('house', 'Posts', me.start ? `${esc(me.rotation)}, since ${nice(me.start)}` : esc(me.rotation), esc(place), 'data-go="post"'), SRV && pRow('people', 'Institution', '', places.length ? esc(places[0].institution) : 'Join', 'data-go="hub"')])}
-    ${pGroup('Training', [aimRow(), pRow('flag', 'Your goals', 'What you want to do more of', own.length ? `${own.filter((g) => g.done >= g.n).length} of ${own.length} done` : 'Set one', 'data-go="goals"'), pRow('pen', 'Signatures', left ? `${left} ${left === 1 ? 'case' : 'cases'} not signed` : 'Every case is signed', `${signedCount(cases)} signed`, 'data-go="cases"'), cases.length && pRow('send', 'Share your work', 'A shift, week or month as a picture', '', 'data-go="recap"')])}
+    ${pGroup('Training', [aimRow(), pRow('flag', 'Your goals', 'What you want to do more of', own.length ? `${own.filter((g) => g.done >= g.n).length} of ${own.length} done` : 'Set one', 'data-go="goals"'), asks('sup') && pRow('pen', 'Signatures', left ? `${left} ${left === 1 ? 'case' : 'cases'} not signed` : 'Every case is signed', `${signedCount(cases)} signed`, 'data-go="cases"'), cases.length && pRow('send', 'Share your work', 'A shift, week or month as a picture', '', 'data-go="recap"')])}
     ${pGroup('Preferences', [pRow('bell', 'Notifications', 'What waits under the bell', on === Object.keys(NOTICE).length ? 'All on' : on ? `${on} on` : 'Off', 'data-go="alerts"'), pRow('clock', 'Reminder to log', 'When you have not logged a case', alerts.every === 'off' ? 'Off' : EVERY[alerts.every], 'data-go="reminder"'),
     `<div class="row" role="radiogroup" aria-label="Colours">${icon('half')}<span><b aria-hidden="true">Colours</b>${chips('theme', [['', DEVICE === 'phone' ? 'As phone' : 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], theme, 'chips words')}</span></div>`])}
-    ${pGroup('Your logbook', [pRow('page', 'Export PDF', 'With your totals and signatures', `${cases.length} ${cases.length === 1 ? 'case' : 'cases'}`, 'data-go="export"'), pRow('box', 'Backup', 'Save or restore everything in one file', lastBackup ? nice(day(new Date(lastBackup))).slice(0, -5) : 'None yet', 'data-go="backup"')], `Your logbook lives on this ${DEVICE}. Back it up before you change ${DEVICE}s.`)}
+    ${pGroup('Your logbook', [pRow('form', 'Logbook format', 'What a case asks for, and fields of your own', formatSays(), 'data-go="format"'), pRow('page', 'Export PDF', 'You choose what is printed', `${cases.length} ${cases.length === 1 ? 'case' : 'cases'}`, 'data-go="export"'), pRow('box', 'Backup', 'Save or restore everything in one file', lastBackup ? nice(day(new Date(lastBackup))).slice(0, -5) : 'None yet', 'data-go="backup"')], `Your logbook lives on this ${DEVICE}. Back it up before you change ${DEVICE}s.`)}
     ${pGroup('Support', [pRow('help', 'Help', 'How cases, goals and charts are counted', '', 'data-go="help"'), pRow('people', 'Invite a colleague', 'Send them the link', '', 'data-do="invite"')])}
     ${pGroup('About', [pRow('lock', 'Privacy', `Your entries stay on this ${DEVICE}`, '', 'data-go="privacy"')])}
     ${pGroup(`This ${DEVICE}`, [held() && pRow('change', 'Switch account', tester ? 'A test account is open' : 'Your logbook is open', '', 'data-acc="open"'), pRow('bin', 'Delete everything', `Every case and your details on this ${DEVICE}`, '', 'data-go="erase"', 'red')])}${versionLine()}`;
@@ -45,12 +45,12 @@ const toProfile = () => `<button class="link back" data-go="profile">${icon('bac
 const aimView = () => `${toProfile()}${me.level === 'intern' ? requiredView() : targetSection() || deptView() || ''}`;
 const goalsView = () => `${toProfile()}${ownView()}`;
 const nameView = () => `${toProfile()}<form id="setup" novalidate>${card(field('name', 'Name', me.name, 'maxlength="80"'))}<p class="under">It is shown on your Profile and printed on your PDF.</p>${['level', 'year', 'field', 'hospital', 'rotation', 'start'].map((k) => `<input type="hidden" name="${k}" value="${esc(me[k] || '')}">`).join('')}<button class="main wide" value="save">Save</button></form>`;
-const rangeSum = () => { const l = inRange(); return `${caseCount(l)}, <b>${signedCount(l)}</b> signed`; };
+const rangeSum = () => { const l = inRange(); return `${caseCount(l)}${asks('sup') ? `, <b>${signedCount(l)}</b> signed` : ''}`; };
 function exportView() {
   const kinds = [['all', 'All cases'], ['month', 'This month'], ...(me.start && me.start <= day() ? [['post', 'This post']] : []), ['dates', 'Dates']];
-  return `${toProfile()}<p class="mute">Your totals, your case list, the signatures you have collected, and a space for a final comment and signature.</p><div role="radiogroup" aria-label="Which cases">${chips('part', kinds, rangeKind, 'chips words')}</div>
+  return `${toProfile()}<p class="mute">Choose which cases, and what is printed about them.</p><div role="radiogroup" aria-label="Which cases">${chips('part', kinds, rangeKind, 'chips words')}</div>
     <div id="dates" ${rangeKind === 'dates' ? '' : 'hidden'}>${card(field('from', 'From', range.from, 'type="date"') + field('to', 'To', range.to, 'type="date"'))}</div>
-    <p class="sum" id="many">${rangeSum()}</p><button class="main wide" data-do="pdf">Create PDF</button>`;
+    <p class="sum" id="many">${rangeSum()}</p>${fixedPrint() ? '' : `<details class="card needs printset"><summary><span>What is in it</span><b id="printsays">${printSays()}</b></summary>${printChoices()}</details>`}<button class="main wide" data-do="pdf">Create PDF</button>`;
 }
 function pickRange(k) {
   rangeKind = k;
@@ -70,6 +70,7 @@ const HELP = [
   ['How is Range worked out?', 'Each mark is one procedure on your specialty’s list. A cross means assisted or done at least once, a single slash means only observed, and a hole means never.'],
   ['How is Technique worked out?', 'It compares the usual time of your last five operations of one kind with your first five. It needs ten with a time.'],
   ['How do supervisors sign?', `Open Cases and choose the supervisor’s name. They check the list and sign on your ${DEVICE}${DEVICE === 'computer' ? '' : ' with a finger'}. Changing a signed case removes the signature.`],
+  ['Can I change what a case asks for?', 'Yes. Open Logbook format on your Profile page, switch off what you do not need and add fields of your own. What is already written is kept.'],
   [`What happens if I change ${DEVICE}s?`, `Save a backup file, open STITCH on the new ${DEVICE}, and choose ${DEVICE === 'phone' ? 'Restore a backup' : 'to bring in your logbook'}.`],
 ];
 const helpView = () => `${toProfile()}${HELP.map(([q, a]) => `<details class="card needs"><summary><span>${q}</span></summary><p class="in">${a}</p></details>`).join('')}`;
