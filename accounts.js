@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 41; // the number in sw.js, shown at the foot of Profile
+const APP_VERSION = 42; // the number in sw.js, shown at the foot of Profile
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -158,14 +158,24 @@ function withDetails(list) {
 async function fillTester() {
   const t = TESTERS[tester];
   const filled = await Store.get('filled');
-  if (!t?.me || filled === 2) return;
+  if (!t?.me || filled === 3) return;
   // Accounts filled before version 26 get the operation details and keep everything else.
-  if (filled) { const l = (await Store.cases()).filter((c) => c.example && !c.mins); await Store.put(withDetails(l).map(clean)); return Store.set('filled', 2); }
+  if (filled) {
+    const l = await Store.cases(), bare1 = l.filter((c) => c.example && !c.mins); if (filled !== 2) await Store.put(withDetails(bare1).map(clean));
+    await firstReview(l); return Store.set('filled', 3);
+  }
   const who = tidyPost({ name: `Test ${t.name.split(',')[0].toLowerCase()}`, ...t.me() });
-  await Store.put(testCases(t, who));
+  const made = testCases(t, who); await Store.put(made); await firstReview(made);
   await Store.set('posts', (t.past?.() || []).map((p) => ({ ...tidyPost({ ...p, name: who.name }), end: p.end })));
   await Store.set('goals', t.goals.map(([what, n, when]) => cleanGoal({ what, n, when, from: ago(75), by: ago(-30) })));
-  await Store.set('me', who); await Store.set('filled', 2);
+  await Store.set('me', who); await Store.set('filled', 3);
+}
+// A review meeting held three months ago, for the accounts that go back far enough. It agreed on two things that were still rare then.
+async function firstReview(list) {
+  const at = ago(96), old = list.filter((c) => c.example && c.date <= at), by = old.filter((c) => c.sign).pop()?.sign, ops = list.filter((c) => c.example && c.kind === 'procedure' && c.date > at); if (old.length < 30 || !by || (await Store.get('reviews'))?.length) return;
+  const top = Object.entries(ops.reduce((a, c) => ({ ...a, [c.proc]: (a[c.proc] || 0) + 1 }), {})).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]), lines = top.length > 2 ? [{ what: `p:${top[0][0]}`, n: Math.max(3, top[0][1] - 1) }, { what: `p:${top[2][0]}`, n: top[2][1] + 2 }] : [];
+  const since = ago(187), span = old.filter((c) => c.date > since);
+  await Store.set('reviews', [cleanReview({ made: Date.now() - 96 * 864e5, date: at, who: by.name, post: by.post, since, sum: sumOf(span), lines: [...lines.map((l) => ({ ...l, from: at, by: ago(5) })), { text: 'Present one case at the Friday meeting' }], next: ago(5), sign: { ...by, id: uid(), at: new Date(`${at}T15:00`).getTime() }, example: true })]);
 }
 const dropTesters = () => Promise.all(Object.keys(TESTERS).map((k) => new Promise((ok) => { const r = indexedDB.deleteDatabase(`surgical-logbook-test-${k}`); r.onsuccess = r.onerror = r.onblocked = ok; })));
 

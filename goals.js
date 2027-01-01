@@ -47,7 +47,7 @@ const isCount = (what) => typeof what === 'string' && (what.startsWith('p:') ? w
 function cleanGoal(g) {
   const isDay = (v) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
   if (!g || !isCount(g.what) || !['week', 'month', 'date'].includes(g.when) || (g.when === 'date' && !(isDay(g.by) && isDay(g.from)))) return null;
-  return { id: /^[\w-]{1,64}$/.test(g.id) ? g.id : uid(), what: g.what.slice(0, 122), n: Math.min(GOAL_MAX, Math.max(1, Math.round(+g.n) || 1)), when: g.when, by: g.when === 'date' ? g.by : '', from: g.when === 'date' ? g.from : '' };
+  return { id: typeof g.id === 'string' && /^[\w-]{1,64}$/.test(g.id) ? g.id : uid(), what: g.what.slice(0, 122), n: Math.min(GOAL_MAX, Math.max(1, Math.round(+g.n) || 1)), when: g.when, by: g.when === 'date' ? g.by : '', from: g.when === 'date' ? g.from : '' };
 }
 const cleanGoals = (list) => (Array.isArray(list) ? list.slice(0, 30).map(cleanGoal).filter(Boolean) : []);
 
@@ -100,12 +100,17 @@ function ownView() {
 }
 
 /* ---------- setting one ---------- */
-function goalView() {
-  const f = goalForm, opt = (v, t) => `<option value="${esc(v)}" ${v === f.what ? 'selected' : ''}>${esc(t)}</option>`, seen = new Set();
+// Everything a goal can count, as the options of a list.
+function goalOptions(now) {
+  const opt = (v, t) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`, seen = new Set();
   const names = (list) => list.filter((n) => !seen.has(n) && seen.add(n)).map((n) => opt(`p:${n}`, n)).join('');
   const kinds = Object.keys(COUNTS).map((k) => opt(k, goalName(k))).join(''), group = (t, body) => (body ? `<optgroup label="${esc(t)}">${body}</optgroup>` : '');
-  const logged = names([...(f.what.startsWith('p:') ? [f.what.slice(2)] : []), ...favourites(30).map((c) => c.proc)]);
-  return `<form id="goalform" novalidate><div data-f="what"><label for="gwhat">What do you want to do more of?</label><select id="gwhat" name="what">${group('Cases', kinds)}${group('Procedures you log', logged)}${pickerParts().parts.map((p) => group(p.title, names(p.groups.flatMap((g) => g.items.map((i) => i.name))))).join('')}</select></div>
+  const logged = names([...(now.startsWith('p:') ? [now.slice(2)] : []), ...favourites(30).map((c) => c.proc)]);
+  return `${group('Cases', kinds)}${group('Procedures you log', logged)}${pickerParts().parts.map((p) => group(p.title, names(p.groups.flatMap((g) => g.items.map((i) => i.name))))).join('')}`;
+}
+function goalView() {
+  const f = goalForm;
+  return `<form id="goalform" novalidate><div data-f="what"><label for="gwhat">What do you want to do more of?</label><select id="gwhat" name="what">${goalOptions(f.what)}</select></div>
     <div data-f="n"><label for="gn">How many?</label><div class="count-in"><button type="button" data-more="-1" aria-label="One fewer">−</button><input id="gn" name="n" type="number" inputmode="numeric" min="1" max="${GOAL_MAX}" value="${f.n}"><button type="button" data-more="1" aria-label="One more">+</button></div></div><div id="gsew">${sew(0, f.n)}</div>
     <div data-f="when" role="radiogroup" aria-label="By when?"><span class="lab" aria-hidden="true">By when?</span>${chips('when', [['week', 'Each week'], ['month', 'Each month'], ['date', 'By a date']], f.when, 'chips words')}</div>
     <div data-f="by" ${f.when === 'date' ? '' : 'hidden'}><label for="gby">Date</label><input id="gby" name="by" type="date" min="${day()}" value="${esc(f.by)}"><p class="tip">Cases count from ${f.from && f.from !== day() ? nice(f.from) : 'today'}.</p></div>

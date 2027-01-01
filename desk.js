@@ -22,12 +22,16 @@ function spine() {
 }
 function deskWho(v) {
   if (['goal', 'target', 'volumes'].includes(v)) return `<button class="patch" data-go="${cameFrom}">Cancel</button>`;
+  if (v === 'theatre') return '<button class="patch" data-go="home">Close</button>';
   if (v === 'log') return `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`;
   // Only Cases has a search box. On the other pages the / key opens the finder.
   const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${kbd('/')}</div>` : '';
   const place = me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital;
   return `${find}${bell()}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
 }
+// Pages only a wide window has, with their titles: the book (book.js), a whole list at once (batch.js) and the review meeting (meeting.js).
+// Each of those files adds its page to DESK, and to AFTER what has to be done once the page is drawn.
+const WEB = { read: 'Your logbook', theatre: 'Log a list', meeting: 'Review' }, AFTER = {};
 const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture };
 const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PAGE_VIEWS)];
 function deskView(v, first) {
@@ -46,6 +50,7 @@ function deskDrawn(v, first) {
   if (me) $('who').innerHTML = deskWho(v);
   if (v === 'cases') casesDrawn(lastDesk !== 'cases');
   if (v === 'log') logDrawn(lastDesk !== 'log');
+  AFTER[v]?.(lastDesk !== v);
   hideTip(); lastDesk = v;
 }
 const deskStays = (v) => v === 'cases' && lastDesk === 'cases';
@@ -55,7 +60,7 @@ addEventListener('resize', () => {
   // Drawings are made for the width of the window, so they are drawn again once it has settled.
   clearTimeout(fitTimer);
   if (was !== [wide(), narrow()].join()) return redraw();
-  if (wide() && w !== redraw.w) fitTimer = setTimeout(() => { if (['home', 'progress'].includes(lastDesk)) redraw(); }, 160);
+  if (wide() && w !== redraw.w) fitTimer = setTimeout(() => { if (['home', 'progress', 'read', 'meeting'].includes(lastDesk)) redraw(); }, 160);
 });
 function redraw() { redraw.w = document.documentElement.clientWidth; if (!wide()) { lastDesk = ''; $('spine')?.remove(); document.body.classList.remove('covered'); } const y = scrollY; show(false); scrollTo(0, y); }
 
@@ -74,7 +79,11 @@ addEventListener('scroll', hideTip, { passive: true, capture: true });
 
 /* ---------- Home ---------- */
 const lastYearToo = () => hasTarget() && cases.some((c) => counts(c) && c.date.startsWith(String(new Date().getFullYear() - 1)));
-const deskCal = () => { const long = longView(); return calendar === 'week' ? 'week' : calendar === 'last' && lastYearToo() ? 'last' : long; };
+// The whole training in one chart: to a resident's exam date if there is one, or else every month since the first case.
+const allName = () => (hasTarget() ? 'Training' : 'All');
+const allFrom = () => { const first = cases.reduce((a, c) => (c.date < a ? c.date : a), day()), start = hasTarget() && target.from < first ? target.from : first; return start.slice(0, 7); };
+const allToo = () => monthNo(hasTarget() && target.by > day() ? target.by : day()) - monthNo(`${allFrom()}-01`) >= 12;
+const deskCal = () => { const long = longView(); return calendar === 'all' && allToo() ? 'all' : calendar === 'week' ? 'week' : calendar === 'last' && lastYearToo() ? 'last' : long; };
 // The columns of the calendar, each with the days it covers, so that a click can open exactly those cases.
 function calCols(view, kind) {
   const now = new Date();
@@ -85,9 +94,59 @@ function calCols(view, kind) {
   if (view === 'week') return { min: 0, cols: [...Array(7)].map((_, i) => { const d = daysAgo(6 - i), w = new Date(`${d}T12:00`); return made(d, d, i === 6 ? 'Today' : DAYS[w.getDay()].slice(0, 3), `${DAYS[w.getDay()]} ${nice(d).slice(0, -5)}`); }) };
   return { min: 0, cols: [...Array(12)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k = day(d).slice(0, 7); return { ...made(`${k}-01`, `${k}-31`, MON[d.getMonth()], `${FULL[d.getMonth()]} ${d.getFullYear()}`), zoom: k }; }) };
 }
+const calTabs = (view) => { const long = longView(), tabs = [['week', 'Week'], ...(lastYearToo() ? [['last', `${thisYear() - 1}`]] : []), [long, { year: `${thisYear()}`, rotation: 'Rotation', month: '12 months' }[long]], ...(allToo() ? [['all', allName()]] : [])]; return `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>`; };
+const calSum = (head, pace) => { const left = unsigned().length; return `<div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>`; };
+function wholeHead() {
+  if (hasTarget()) { const t = targetNow(); return { head: outOf(t.done, target.n, 'before your exam'), pace: paceText() }; }
+  const first = cases.reduce((a, c) => (c.date < a ? c.date : a), day());
+  return { head: '', pace: `Since ${monthName(first)}.` };
+}
+// Every month from the start to the exam. Procedures grow up from the line of months, with holes up to the minimum, and clerkships hang below it.
+// Under them the thread runs through each post to today, and dotted from there to the exam.
+function wholeCalendar() {
+  const goal = hasTarget(), t = goal && targetNow(), W = roomW(), now = day().slice(0, 7), two = heatKinds(), lone = two.length === 1 && two[0] === 'clerked', end = goal && target.by.slice(0, 7) > now ? target.by.slice(0, 7) : now;
+  let from = monthNo(`${allFrom()}-01`); const to = monthNo(`${end}-01`); from = Math.max(from, to - Math.floor(W / 7) + 1);
+  const key = (n) => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`, by = { op: new Map(), cl: new Map() };
+  cases.forEach((c) => { const op = c.kind === 'procedure'; if (op && goal && !counts(c)) return; const m = by[op ? 'op' : 'cl'], k = c.date.slice(0, 7); m.set(k, (m.get(k) || 0) + 1); });
+  const cols = [...Array(to - from + 1)].map((_, i) => { const k = key(from + i); return { k, op: by.op.get(k) || 0, cl: by.cl.get(k) || 0, min: goal && k >= target.from.slice(0, 7) && k <= target.by.slice(0, 7) ? t.month : 0 }; });
+  const cw = W / cols.length, TALL = Math.min(270, Math.max(150, innerHeight * .25)), most = (k) => Math.max(0, ...cols.map((c) => c[k])), line = goal ? t.month : 0;
+  // The largest stitch with which the tallest month still fits. If none does, one stitch stands for a few cases.
+  let each = 0, across, step, up, down, gap;
+  do {
+    each = each ? [2, 3, 5, 10, 20, 50, 100].find((e) => e > each) || each * 2 : 1;
+    for (across = 1; across <= 6; across++) {
+      step = Math.min(14, (cw - 2) / across); if (step < 6 && across > 1) { across = 7; break; }
+      const m = Math.ceil(line / each / across); gap = line ? 6 : 0; up = Math.max(lone ? 0 : 3, m + Math.ceil(Math.max(0, ...cols.map((c) => Math.ceil(c.op / each) - Math.ceil(line / each))) / across)); down = Math.ceil(most('cl') / each / across);
+      if ((up + down) * step + gap <= TALL) break;
+    }
+  } while (across > 6);
+  const r = Math.min(4.6, step * .33), m = Math.ceil(line / each), rows = Math.ceil(m / across), H = up * step + gap, D = down * step, w = across * step, f = (v) => +v.toFixed(1), pc = (i) => `${(i / cols.length * 100).toFixed(2)}%`;
+  const sewn = (c, k) => { const n = Math.ceil(c[k] / each), holes = k === 'op' && c.min ? m : 0; let out = ''; for (let i = 0; i < Math.max(n, holes); i++) { const over = k === 'op' && line && i >= rows * across, x = f((i % across + .5) * step), y = Math.floor(i / across) * step + step / 2 + (over ? gap : 0); out += i < n ? cross(x, f(k === 'op' ? H - y : y), k, f(r)) : `<circle cx="${x}" cy="${f(H - y)}" r="1.2"/>`; } return out; };
+  const say = (c) => `${monthName(`${c.k}-01`)}: ${[lone && !c.op ? '' : `${kindCount(c.op, 'procedure')}${c.min ? `, minimum ${c.min}` : ''}`, c.cl && kindCount(c.cl, 'clerked')].filter(Boolean).join(', ') || 'no cases'}`, short = cw < 13;
+  const bar = (c) => { const ahead = c.k > now, n = lone ? c.cl : c.op, body = `${lone ? '' : `<svg viewBox="0 0 ${f(w)} ${f(H)}" aria-hidden="true">${sewn(c, 'op')}</svg>`}<span>${short ? '' : cw > 42 ? MON[c.k.slice(5) - 1] : MON[c.k.slice(5) - 1][0]}</span>${cw < 15 ? '' : `<b class="${c.min && n >= c.min ? 'met' : ''}">${ahead || (!n && !c.min) ? '' : n}</b>`}${down ? `<svg viewBox="0 0 ${f(w)} ${f(D)}" aria-hidden="true">${sewn(c, 'cl')}</svg>` : ''}`; return ahead ? `<span class="mo" data-tip="${esc(say(c).replace(/0 procedures, /, ''))}">${body}</span>` : `<button class="mo" data-zoom="${c.k}" aria-description="Shows its weeks" data-month="${esc(say(c))}" aria-label="${esc(say(c))}">${body}</button>`; };
+  // The years along the top, and the line the stitches have to reach.
+  const years = []; cols.forEach((c, i) => { const y = c.k.slice(0, 4); if (!years.length || years[years.length - 1].y !== y) years.push({ y, i, n: 0 }); years[years.length - 1].n++; });
+  const a = cols.findIndex((c) => c.min), z = cols.length - [...cols].reverse().findIndex((c) => c.min);
+  const tag = (k, name, more) => `<span>${x12(k)}<b>${name}</b>${more}</span>`, sum = (k) => cols.reduce((s, c) => s + c[k], 0), { head, pace } = wholeHead();
+  return `<div class="calhead">${calSum(head, pace)}${calTabs('all')}</div>
+    <figure class="heat whole" style="--w:${f(w)}px;--top:${f(H)}px"><figcaption>${lone ? '' : tag('procedure', 'Procedures', line ? `minimum ${line} a month` : sum('op'))}${down ? tag('clerked', 'Clerkships', sum('cl')) : ''}${each > 1 ? `<span>One stitch is ${each} cases</span>` : ''}</figcaption>
+    <div class="yrs" aria-hidden="true">${years.map((y) => `<span style="left:${pc(y.i)}">${y.n * cw > 34 ? y.y : ''}</span>`).join('')}</div>
+    <div class="year" style="--cols:${cols.length}">${cols.map(bar).join('')}${line ? `<i class="least" style="left:${pc(a)};width:${pc(z - a)};top:${f(H - rows * step - gap / 2)}px"></i>` : ''}</div>${tape(cols, cw, W, goal)}</figure>`;
+}
+// The thread under the months: each post by name, today, and the exam.
+function tape(cols, cw, W, goal) {
+  const first = `${cols[0].k}-01`, x = (d) => { const i = monthNo(d) - monthNo(first), days = new Date(+d.slice(0, 4), +d.slice(5, 7), 0).getDate(); return Math.min(W, Math.max(0, (i + (+d.slice(8) - .5) / days) * cw)); }, y = 12, now = x(day()), f = (v) => +v.toFixed(1);
+  const place = (p) => `${p.rotation}, ${p.hospital.match(/\(([^()]+)\)$/)?.[1] || p.hospital}`, runs = [...posts.filter((p) => p.start || p.end).map((p) => ({ a: p.start || first, b: p.end || day(), t: place(p) })), { a: me.start && me.start <= day() ? me.start : posts.length ? '' : first, b: day(), t: place(me) }].filter((p) => p.a && p.b >= first).map((p) => ({ ...p, a: x(p.a < first ? first : p.a), b: x(p.b > day() ? day() : p.b) })).sort((p, q) => p.a - q.a);
+  const exam = goal && target.by > day(), last = `Exam, ${goal ? monthName(target.by) : ''}`, wide1 = (t) => t.length * 6.9, free = exam ? W - wide1(last) - 24 : W; let used = -99, out = '';
+  const nowText = now + 22 < free ? [now, now > 40 && now + 22 > free ? 'end' : 'mid'] : null, stop = nowText ? now - 24 : Math.min(free, now);
+  runs.forEach((p, i) => { const room = Math.min(stop, runs[i + 1]?.a - 10 || stop) - Math.max(p.a, used); out += `<path class="post" d="M${f(p.a)} ${y}H${f(p.b)}"/>${i ? `<path class="post" d="M${f(p.a)} ${y - 5}v10"/>` : ''}`; const fits = Math.floor(room / 6.9), t = p.t.length <= fits ? p.t : p.t.split(',')[0].length <= fits ? p.t.split(',')[0] : ''; if (t && p.a >= used) { out += `<text x="${f(p.a)}" y="${y + 22}">${esc(t)}</text>`; used = p.a + wide1(t) + 10; } });
+  return `<svg class="tape" viewBox="0 0 ${W} 40" aria-hidden="true">${out}${exam ? `<path class="post ahead" d="M${f(now + 10)} ${y}H${W - 12}"/><circle cx="${W - 6}" cy="${y}" r="4.5"/><text class="end" x="${W}" y="${y + 22}">${last}</text>` : ''}${nowText ? `<text class="mid" x="${f(Math.min(W - 18, Math.max(18, now)))}" y="${y + 22}">Today</text>` : ''}${cross(f(Math.min(W - 6, now)), y, 'op', 5)}</svg>`;
+}
 function deskCalendar() {
-  const view = deskCal(), deep = zoomsIn(view), long = longView(), kinds = heatKinds(), sets = kinds.map((k) => calCols(view, k)), W = roomW(), GAP = 60, TALL = Math.min(240, Math.max(150, innerHeight * .235));
-  const left = unsigned().length, { head, pace } = view === 'rotation' ? rotationHead() : view === 'year' || view === 'last' ? yearHead(view === 'last' ? 1 : 0) : {};
+  const view = deskCal(), deep = zoomsIn(view);
+  if (view === 'all' && !deep) return wholeCalendar();
+  const long = longView(), kinds = heatKinds(), sets = kinds.map((k) => calCols(view, k)), W = roomW(), GAP = 60, TALL = Math.min(240, Math.max(150, innerHeight * .235));
+  const { head, pace } = view === 'rotation' ? rotationHead() : view === 'year' || view === 'last' ? yearHead(view === 'last' ? 1 : 0) : view === 'all' ? wholeHead() : {};
   // The largest stitch with which every column still fits, side by side and no taller than the page can spare.
   const colW = (a, step) => Math.max(34, a * step + 13), stack = sets.length > 1 && W < 860, fit = (some) => {
     let step = 24, across;
@@ -98,13 +157,13 @@ function deskCalendar() {
     }
     return across.map((x) => ({ step, across: x }));
   }, sizes = stack ? sets.flatMap((x) => fit([x])) : fit(sets);
-  const tabs = [['week', 'Week'], ...(lastYearToo() ? [['last', `${thisYear() - 1}`]] : []), [long, { year: `${thisYear()}`, rotation: 'Rotation', month: '12 months' }[long]]], z = deep && zoomed(zoom);
+  const z = deep && zoomed(zoom);
   const chart = ({ cols, min }, i) => {
     const kind = kinds[i], { step, across } = sizes[i], r = step * .34, { bars, each } = lineCloth(cols, min, across, step, r, kind), w = (across - 1) * step + r * 2 + 4, sum = cols.reduce((a, c) => a + c.list.length, 0); let k = 0;
     return `<figure class="heat" style="flex:${(cols.length * colW(across, step)).toFixed(0)} 1 0"><figcaption>${x12(kind)}<b>${kind === 'procedure' ? 'Procedures' : 'Clerkships'}</b><span>${min ? `minimum ${min}` : sum}${each > 1 ? `, one stitch is ${each} cases` : ''}</span></figcaption><div class="year" style="--cols:${cols.length};--w:${w.toFixed(1)}px">${bars.replace(/<button /g, () => { const c = cols[k++]; return `<button data-from="${c.from}" data-to="${c.to}" data-kind="${kind}" data-label="${esc(c.full)}" `; })}</div></figure>`;
   };
-  return `<div class="calhead"><div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>
-    ${deep ? zoomBar(view, `<button data-from="${z.from}" data-to="${z.to}" data-kind="" data-label="${z.name}${z.up || zoom[0] === 'w' ? '' : ` ${zoom.slice(0, 4)}`}">See the cases</button>`) : `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>`}</div><div class="heats ${stack ? 'piled' : ''}">${sets.map(chart).join('')}</div>`;
+  return `<div class="calhead">${calSum(head, pace)}
+    ${deep ? zoomBar(view, `<button data-from="${z.from}" data-to="${z.to}" data-kind="" data-label="${z.name}${z.up || zoom[0] === 'w' ? '' : ` ${zoom.slice(0, 4)}`}">See the cases</button>`) : calTabs(view)}</div><div class="heats ${stack ? 'piled' : ''}">${sets.map(chart).join('')}</div>`;
 }
 // The three goals nearest to done, from the ones this person has to reach.
 const closest = (list, n) => [...list].sort((a, b) => (a.done >= a.n) - (b.done >= b.n) || !!b.here - !!a.here || !!b.week - !!a.week || b.done / b.n - a.done / a.n).slice(0, n);
@@ -246,7 +305,7 @@ function deskSign() {
   if (!unsigned().length && signing.step === 1) return `<section class="sheet plainpage"><div class="column">${chooseView()}</div></section>`;
   if (signing.step === 1) {
     const [sets] = split(chooseView(), 'fieldset');
-    return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-go="cases">${icon('back')}Cases</button><h2>Which cases will be signed?</h2>${sets}</div><aside class="leaf one"><div class="stay"><h2 id="tkn"></h2><p class="mute">Tick the cases one supervisor will sign. Next, they check the list and sign on this screen with ${matchMedia('(any-pointer:coarse)').matches ? 'a finger, the mouse or the trackpad' : 'the mouse or trackpad'}.</p><button class="amber wide" data-do="signnext"></button></div></aside></section>`;
+    return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-go="${signing.back || 'cases'}">${icon('back')}${signing.back ? 'Back' : 'Cases'}</button><h2>Which cases will be signed?</h2>${sets}</div><aside class="leaf one"><div class="stay"><h2 id="tkn"></h2><p class="mute">Tick the cases one supervisor will sign. Next, they check the list and sign on this screen with ${matchMedia('(any-pointer:coarse)').matches ? 'a finger, the mouse or the trackpad' : 'the mouse or trackpad'}.</p><button class="amber wide" data-do="signnext"></button></div></aside></section>`;
   }
   const [form] = split(padView(), '#signform'), [checks, rest] = split(padView(), '.check'), t = parts(rest);
   return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-do="signback">${icon('back')}Back</button>${t.querySelector('h2').outerHTML}${t.querySelector('.mute').outerHTML}<div class="checks">${checks}</div></div><aside class="leaf one"><div class="stay">${form.replace('with a finger', 'with a finger, the mouse or the trackpad')}</div></aside></section>`;
@@ -407,10 +466,11 @@ function firstDrawn(first) {
 
 /* ---------- The finder: one box for a case, a procedure to log, or a page ---------- */
 let finds = [], findAt = 0;
-function openFinder() { const d = $('finder'); d.innerHTML = `<div class="fbox">${icon('find')}<input id="ftext" role="combobox" aria-expanded="true" aria-controls="flist" aria-autocomplete="list" aria-label="Find a case, a procedure to log, or a page" placeholder="A diagnosis, a procedure, a supervisor, a page" autocomplete="off" spellcheck="false">${kbd('esc')}</div><div id="flist" role="listbox"></div>`; d.showModal(); drawFinds(); }
+function openFinder() { const d = $('finder'); d.innerHTML = `<div class="fbox">${icon('find')}<input id="ftext" role="combobox" aria-expanded="true" aria-controls="flist" aria-autocomplete="list" ${lastDesk === 'read' ? 'aria-label="Find a page" placeholder="A month, a diagnosis, a procedure, a supervisor"' : 'aria-label="Find a case, a procedure to log, or a page" placeholder="A diagnosis, a procedure, a supervisor, a page"'} autocomplete="off" spellcheck="false">${kbd('esc')}</div><div id="flist" role="listbox"></div>`; d.showModal(); drawFinds(); }
 function drawFinds() {
+  if (lastDesk === 'read') return bookFinds();
   const typed = $('ftext').value.trim(), words = plain(typed).split(' ').filter(Boolean), fits = (t) => { const w = plain(t).split(' '); return words.every((x) => w.some((y) => y.startsWith(x))); };
-  const pages = [['Home', '#home'], ['Cases', '#cases'], ['Progress', '#progress'], ['Badges', '#badges'], ['Profile', '#profile'], ['Get signatures', '#sign'], ['Export PDF', '#export'], ['Backup', '#backup'], ['Your goals', '#goals'], ['Reminder to log', '#reminder'], ['Help', '#help']];
+  const pages = [['Home', '#home'], ['Cases', '#cases'], ['Progress', '#progress'], ['The book', '#read'], ['Log a list', '#theatre'], ['Review meeting', '#meeting'], ['Badges', '#badges'], ['Profile', '#profile'], ['Get signatures', '#sign'], ['Export PDF', '#export'], ['Backup', '#backup'], ['Your goals', '#goals'], ['Reminder to log', '#reminder'], ['Help', '#help']];
   const { parts: own, rest } = pickerParts(), seen = new Set(), procs = [];
   own.forEach((s) => s.groups.forEach((g) => g.items.forEach((p) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push(p); } })));
   if (words.length) rest.forEach((f) => LISTS[f.key].groups.forEach((g, gi) => g.items.forEach((p, i) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push({ name: p.name, at: `${f.key}.${gi}.${i}` }); } })));
@@ -437,7 +497,7 @@ function openNews(b) {
   d.style.top = `${r.bottom + 10}px`; d.style.right = `${Math.max(16, innerWidth - r.right - 60)}px`; d.showModal(); d.querySelector('h2').focus?.();
   document.querySelector('header .bell b')?.remove();
 }
-const KEYS = [['N', 'Log a case'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
+const KEYS = [['N', 'Log a case'], ['L', 'Log a list'], ['B', 'Open the book'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
 function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Keyboard shortcuts</h2><dl>${KEYS.map(([k, t]) => `<div><dt>${k.split(' ').map(kbd).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl><button class="main wide" data-desk="shut" autofocus>Close</button>`; d.showModal(); }
 
 /* ---------- what the pointer and the keys do ---------- */
@@ -452,7 +512,7 @@ document.addEventListener('click', (e) => {
   if (!wide()) return;
   const t = e.target, b = t.closest('button'), d = b?.dataset || {}, stop = () => e.stopImmediatePropagation();
   // A click beside a window closes it.
-  if (['finder', 'desknews', 'keys', 'picker'].includes(t.id) && t.tagName === 'DIALOG') { const r = t.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close(); return; }
+  if (['finder', 'desknews', 'keys', 'picker', 'bookask'].includes(t.id) && t.tagName === 'DIALOG') { const r = t.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close(); return; }
   if (b && t.closest('#desknews')) $('desknews').close();
   if (comboOpen() && !t.closest('#combo')) comboShut();
   if (t.id === 'proc') return combo(true);
@@ -513,6 +573,7 @@ document.addEventListener('keydown', (e) => {
   if (k === '/') { e.preventDefault(); return $('search') ? $('search').focus() : openFinder(); }
   if (k === '?') return openKeys();
   if (k === 'n' || k === 'N') { e.preventDefault(); go('log'); setTimeout(() => $('proc')?.focus({ preventScroll: true }), 60); return; }
+  if (k === 'l' || k === 'L' || k === 'b' || k === 'B') { e.preventDefault(); return go(k.toLowerCase() === 'l' ? 'theatre' : 'read'); }
   if (lastDesk !== 'cases' || !$('leaf')) return;
   const by = move || { j: 1, k: -1 }[k];
   if (by && !t.closest?.('#leaf,#sieve')) { e.preventDefault(); stepCase(by); }

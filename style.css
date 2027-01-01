@@ -26,7 +26,7 @@ h1{font-size:30px;line-height:1.1;margin:0;font-weight:750}
 html:not(.desk) .mine{background:#fff;box-shadow:0 0 0 4px #fff;border-color:#d98a00;color:#0b5058;min-height:44px;padding:4px 13px;margin:4px 4px 4px 0}html:not(.desk) .mine span{color:#4b5d5a}
 .patch b,.patch span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.patch b{font-size:15px}.patch span{font-size:13px;font-weight:450;color:#cfe5e5}
 
-nav .word{display:none}
+nav .word,nav .web{display:none}
 main{max-width:640px;margin:auto;padding:22px 16px;outline:0}
 h2{font-size:21px;line-height:1.2;margin:34px 0 8px}h2:first-child{margin-top:0}
 p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}

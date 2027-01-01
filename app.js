@@ -224,14 +224,14 @@ function zoomed(id) {
 }
 // The same cases are counted as in the chart it was opened from, so the numbers add up.
 function zoomCols(kind, view) {
-  const z = zoomed(zoom), all = (view === 'rotation' ? rotationCases() : cases).filter((c) => (kind === 'procedure' && (view === 'year' || view === 'last') ? counts(c) : c.kind === kind) && c.date >= z.from && c.date <= z.to);
+  const z = zoomed(zoom), all = (view === 'rotation' ? rotationCases() : cases).filter((c) => (kind === 'procedure' && (view === 'year' || view === 'last' || (view === 'all' && hasTarget())) ? counts(c) : c.kind === kind) && c.date >= z.from && c.date <= z.to);
   const made = (x) => ({ ...x, list: all.filter((c) => c.date >= x.from && c.date <= x.to), min: 0, ahead: x.from > day() }), on = (d) => `${+d.slice(8)} ${FULL[d.slice(5, 7) - 1]}`;
   if (/^\d{4}-\d\d$/.test(zoom)) return [0, 1, 2, 3, 4].slice(0, z.to.slice(8) > '28' ? 5 : 4).map((i) => { const x = zoomed(`${zoom}/${i}`), a = +x.from.slice(8); return made({ ...x, label: x.short || x.name, full: `${x.short ? '' : `${x.name}, `}${x.from < x.to ? `${a} to ` : ''}${on(x.to)}`, zoom: x.from > day() ? '' : `${zoom}/${i}` }); });
   const days = []; for (let d = z.from; d <= z.to; d = addDays(d, 1)) { const name = DAYS[new Date(`${d}T12:00`).getDay()]; days.push(made({ from: d, to: d, label: `${name.slice(0, 3)}<i>${+d.slice(8)}</i>`, full: `${name} ${on(d)}` })); }
   return days;
 }
 // The way back out, in the place of the choices above the chart.
-const zoomBar = (view, more = '') => { const z = zoomed(zoom), up = z.up ? zoomed(z.up).name : { rotation: 'Rotation', month: 'Months' }[view] || zoom.slice(0, 4); return `<div class="by out"><button data-zoom="${z.up}" aria-label="Back to ${up}">${icon('back')}${up}</button><b>${z.name}</b>${more}</div>`; };
+const zoomBar = (view, more = '') => { const z = zoomed(zoom), up = z.up ? zoomed(z.up).name : { rotation: 'Rotation', month: 'Months', all: allName() }[view] || zoom.slice(0, 4); return `<div class="by out"><button data-zoom="${z.up}" aria-label="Back to ${up}">${icon('back')}${up}</button><b>${z.name}</b>${more}</div>`; };
 const zoomsIn = (view) => { if (zoom && (view === 'week' || (zoom[0] === 'w') !== (view === 'rotation'))) zoom = ''; return !!zoom; };
 function zoomTo(id) {
   const was = zoom, into = id.length > was.length, y = scrollY, spot = (x) => { const b = document.querySelector(`.year [data-zoom="${x}"]`), r = b?.getBoundingClientRect(), p = b?.closest('.year').getBoundingClientRect(); return r ? (r.left + r.width / 2 - p.left) / p.width * 100 : 50; };
@@ -354,7 +354,7 @@ function show(focus = true) {
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', ...Object.keys(PAGES), 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap'].includes(at) ? at : 'home');
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', ...Object.keys(PAGES), 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap', ...(wide() ? Object.keys(WEB) : [])].includes(at) ? at : 'home');
   if (v !== 'cases') openCase = null;
   if (['home', 'progress', 'profile', 'aim', 'goals'].includes(v)) cameFrom = v;
   if (!first) keepBadges();
@@ -362,12 +362,12 @@ function show(focus = true) {
   if (v !== 'target') targetForm = null; else if (!targetForm) { history.replaceState(null, '', '#profile'); return show(focus); }
   if (v !== 'volumes') volForm = null; else if (!volForm) { history.replaceState(null, '', '#profile'); return show(focus); }
   if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#profile'); return show(focus); }
-  if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
+  if (v !== 'sign' && v !== 'meeting') signing = null; else if (!signing && v === 'sign') signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (v !== 'home') zoom = '';
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
@@ -546,21 +546,20 @@ document.addEventListener('toggle', (e) => {
   const k = e.target.dataset?.spec;
   if (k && e.target.open && e.target.children.length === 1) e.target.insertAdjacentHTML('beforeend', LISTS[k].groups.map((g, gi) => card(g.items.map((p, i) => `<button class="r" data-pick="${k}.${gi}.${i}" data-name="${esc(p.name)}"><span class="lab">${esc(p.name)}</span></button>`).join(''), g.name)).join(''));
 }, true);
-function pick(b) {
-  form.proc = b.dataset.name;
-  if (b.dataset.pick === 'own') {
-    const before = cases.find((c) => c.group === 'Other' && c.proc === form.proc);
-    Object.assign(form, { group: 'Other', list: '', size: before ? before.size : '' });
-  } else {
-    let [list, g, i] = b.dataset.pick.split('.');
-    // For an intern, a procedure with a required number always counts towards it, wherever it was picked from.
-    if (me.level === 'intern' && list !== 'intern') {
-      const at = LISTS.intern.groups.map((x, n) => [n, x.items.findIndex((p) => p.name === form.proc)]).filter((x) => x[1] >= 0);
-      if (at.length) { const best = at.find((x) => LISTS.intern.groups[x[0]].name === LISTS[list].label) || at[0]; list = 'intern'; [g, i] = best; }
-    }
-    const grp = LISTS[list].groups[g];
-    Object.assign(form, { group: grp.name, list, size: grp.items[i].size });
+// What is saved for a procedure: picked from a list ("neuro.0.3") or typed by the person ("own").
+function procAt(at, proc) {
+  if (at === 'own') { const before = cases.find((c) => c.group === 'Other' && c.proc === proc); return { proc, group: 'Other', list: '', size: before ? before.size : '' }; }
+  let [list, g, i] = at.split('.');
+  // For an intern, a procedure with a required number always counts towards it, wherever it was picked from.
+  if (me.level === 'intern' && list !== 'intern') {
+    const has = LISTS.intern.groups.map((x, n) => [n, x.items.findIndex((p) => p.name === proc)]).filter((x) => x[1] >= 0);
+    if (has.length) { const best = has.find((x) => LISTS.intern.groups[x[0]].name === LISTS[list].label) || has[0]; list = 'intern'; [g, i] = best; }
   }
+  const grp = LISTS[list].groups[g];
+  return { proc, group: grp.name, list, size: grp.items[i].size };
+}
+function pick(b) {
+  Object.assign(form, procAt(b.dataset.pick, b.dataset.name));
   $('picker').close();
   keepDraft();
   const y = scrollY; show(false); scrollTo(0, y); nextField();
@@ -606,7 +605,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, cases };
+    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -623,8 +622,8 @@ const actions = {
   droptarget() { return dropTarget(); },
   dropgoal() { return dropGoal(); },
   totop() { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
-  signnext() { signing.step = 2; guessSigner(); show(); },
-  signback() { if (signing.single) { openCase = [...signing.ids][0]; go('cases'); } else { signing.step = 1; show(); } },
+  signnext() { signing.step = 2; signing.chose = true; guessSigner(); show(); },
+  signback() { if (signing.back && !signing.chose) go(signing.back); else if (signing.single) { openCase = [...signing.ids][0]; go('cases'); } else { signing.step = 1; show(); } },
   inkclear() { signing.ink = ''; drawInk(); },
   keepsign() { $('unsign').close(); },
   async unsignsave() { $('unsign').close(); await saveCase(true); },
@@ -632,7 +631,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); reviews = []; batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -642,7 +641,7 @@ async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.test && !tester) throw new Error('Not a backup of a real logbook');
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews) };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
@@ -651,6 +650,7 @@ async function addBackup(d) {
   cases = cases.concat(fresh);
   const more = d.goals.filter((g) => !goals.some((x) => x.id === g.id));
   if (more.length) { goals = goals.concat(more).slice(0, 30); await Store.set('goals', goals); }
+  if (d.reviews.some((r) => !reviews.some((x) => x.id === r.id))) { reviews = reviews.concat(d.reviews.filter((r) => !reviews.some((x) => x.id === r.id))); await Store.set('reviews', reviews); }
   if (d.target && (!target || target.auto)) { target = d.target; await Store.set('target', target); }
   if (Object.keys(d.volumes).some((k) => !Object.hasOwn(volumes, k))) { volumes = { ...d.volumes, ...volumes }; await Store.set('volumes', volumes); }
   kept = mergeKept(kept, d.badges); await Store.set('badges', kept);
@@ -704,7 +704,7 @@ document.addEventListener('click', async (e) => {
   else if (d.zoom !== undefined) zoomTo(d.zoom);
   else if (d.month) toast(d.month);
   else if (d.heat) showHeat(d.heat, true);
-  else if (d.cal) { calendar = ['week', 'last'].includes(d.cal) ? d.cal : 'long'; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${d.cal}]`).focus({ preventScroll: true }); }
+  else if (d.cal) { calendar = ['week', 'last', 'all'].includes(d.cal) ? d.cal : 'long'; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${d.cal}]`).focus({ preventScroll: true }); }
   else if (d.min) detTime(+d.min);
   else if (d.acc) accClick(b);
   else if (d.vol) volClick(b);
@@ -794,9 +794,9 @@ addEventListener('resize', drawBar);
   try {
     await Store.open();
     if (tester) await fillTester();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
-    posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last'].includes(calendar) ? calendar : ''; target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
+    posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last', 'all'].includes(calendar) ? calendar : ''; reviews = cleanReviews(reviews); meet = cleanMeet(meet); target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
     if (!alerts) await Store.set('alerts', cleanAlerts(null)).catch(() => {});
     alerts = cleanAlerts(alerts);
     cases = cases.map(renamed); form = renamed(form);

@@ -47,7 +47,7 @@ function guessSigner() {
   const names = [...new Set(cases.filter((c) => signing.ids.has(c.id)).map((c) => c.sup.trim().toLowerCase()))];
   const name = names.length === 1 ? cases.find((c) => signing.ids.has(c.id)).sup.trim() : '';
   const before = cases.filter((c) => c.sign && c.sign.name.toLowerCase() === name.toLowerCase()).sort((a, b) => b.sign.at - a.sign.at)[0];
-  Object.assign(signing, { name, post: before ? before.sign.post : '', ink: '' });
+  Object.assign(signing, { name: name || signing.by?.[0] || '', post: before ? before.sign.post : (!name && signing.by?.[1]) || '', ink: '' });
 }
 
 function signView() {
@@ -100,8 +100,8 @@ async function saveSign() {
   try { await Store.put(done); } catch (x) { return failed(x); }
   const now = new Map(done.map((c) => [c.id, c]));
   cases = cases.map((c) => now.get(c.id) || c);
-  openCase = signing.single ? done[0].id : null;
-  go('cases');
+  openCase = signing.single && !signing.back ? done[0].id : null;
+  go(signing.back || 'cases');
   toast(`${count(done.length)} signed by ${sign.name}`);
 }
 async function removeSign(id) {
@@ -134,5 +134,5 @@ document.addEventListener('pointermove', (e) => {
   if (!pen || e.pointerId !== pen.id) return;
   pen = null;
   // Cleared only now, so the box does not move under the finger.
-  $('signform')?.querySelector('[data-f=ink] .err')?.remove();
+  ($('signform') || $('mtform'))?.querySelector('[data-f=ink] .err')?.remove();
 }));
