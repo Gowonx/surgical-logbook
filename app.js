@@ -9,7 +9,7 @@ const installed = matchMedia('(display-mode: standalone)').matches || navigator.
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
 const ios = /iPhone|iPad/i.test(navigator.userAgent);
 
-let cases = [], me = null, lastBackup = null, form = null, search = '', shown = 50, filter = { kind: '', proc: '' }, groupBy = 'month', theme = '', posts = [], range = { from: '', to: '' };
+let cases = [], me = null, lastBackup = null, form = null, aside = [], search = '', shown = 50, filter = { kind: '', proc: '' }, groupBy = 'month', theme = '', posts = [], range = { from: '', to: '' };
 
 /* ---------- counting ---------- */
 function needs(list) {
@@ -34,15 +34,17 @@ function applyTheme() {
   if (theme) document.documentElement.dataset.theme = theme;
   else if (!inClaude) delete document.documentElement.dataset.theme;
 }
-let toastTimer;
-function toast(text, label, fn) {
-  const t = $('toast');
+let toastTimer, undoLast = null; // what Ctrl Z takes back, for as long as its message shows
+function toast(text, label, fn, ms) {
+  const t = $('toast'), run = () => { t.className = ''; undoLast = null; fn(); };
   t.textContent = '';
   t.append(Object.assign(document.createElement('span'), { textContent: text }));
-  if (label) t.append(Object.assign(document.createElement('button'), { textContent: label, onclick: () => { t.className = ''; fn(); } }));
+  if (label) t.append(Object.assign(document.createElement('button'), { textContent: label, onclick: run }));
+  undoLast = label === 'Undo' ? run : null;
+  if (undoLast && wide() && hovers.matches) t.insertAdjacentHTML('beforeend', kbd(`${CMD}Z`));
   t.className = 'on';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = ''; }, label ? 9000 : 4500);
+  toastTimer = setTimeout(() => { t.className = ''; undoLast = null; }, ms || (label ? 9000 : 4500));
 }
 const failed = (e) => { console.error(e); toast('That could not be saved on this device. Please try again.'); };
 const chips = (name, options, value, cls = 'chips') => `<div class="${cls}">${options.map((o, i) => {
@@ -167,10 +169,12 @@ const exampleNote = () => (!tester && cases.some((c) => c.example) ? '<div class
 const backupNote = () => (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
 
 // A case that was started and not saved is one line on Home: its name, what is left, and the way back to it.
+// Changes to a saved case that were left open get a line of their own.
 function draftNote() {
-  if (!form || form.id || !(form.proc || form.dx)) return '';
-  const n = Object.keys(problems(form)).length;
-  return `<button class="draft" data-go="log"><span><b>${esc(form.proc || form.dx)}</b><span>${n ? `Unfinished, ${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Complete, not saved yet'}</span></span><i>Finish</i></button>`;
+  return openForms().map((f, i) => {
+    const n = Object.keys(problems(f)).length, left = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : '';
+    return `<button class="draft" data-draft="${i}"><span><b>${esc((f.kind === 'procedure' && f.proc) || f.dx || 'New case')}</b><span>${f.id ? `Changes not saved yet${left && `, ${left}`}` : left ? `Unfinished, ${left}` : 'Complete, not saved yet'}</span></span><i>Finish</i></button>`;
+  }).join('');
 }
 
 // Which specialty a case belongs to: from its procedure list, or else from the rotation it was logged under.
@@ -320,12 +324,38 @@ function plainCloth(weekly, kind) {
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-// The cases that fit the search and the filters.
+/* ---------- search ---------- */
+// British and American spellings are brought to one form, in what is typed and in what is searched: haematoma and hematoma, tumour and tumor.
+const spelt = (s) => plain(s).replace(/ae|oe/g, 'e').replace(/ou/g, 'o').replace(/z/g, 's');
+const deptOf = (q) => (q.length < 4 ? '' : FIELDS.find((f) => [f.name, ...f.also.split(', ')].some((n) => n.toLowerCase().startsWith(q)))?.key || '');
+const MONTH_WORD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/;
+// What a search asks for: a list of things that all have to be in a case, in any order. Each can be met in a few ways.
+// A short form that surgeons use, such as VP shunt, also finds the procedure by its full name (SAID in batch.js).
+function searchFor(text) {
+  const q = text.trim().toLowerCase(); if (!q) return [];
+  if (deptOf(q)) return [{ dept: deptOf(q), say: [spelt(q)] }];
+  const t = q.split(/\s+/), out = [], at = t.findIndex((w, i) => MONTH_WORD.test(w) && FULL.some((m) => m.toLowerCase().startsWith(w)) && (/^\d{1,4}$/.test(t[i + 1]) || /^\d{1,2}$/.test(t[i - 1])));
+  // "Dec 2026" and "4 Dec" are dates. On its own, "dec" could be the start of any word.
+  if (at >= 0) { const d = /^\d{1,2}$/.test(t[at - 1]) ? +t[at - 1] : 0, y = /^\d{1,4}$/.test(t[at + 1]) ? t[at + 1] : ''; out.push({ month: FULL.findIndex((m) => m.toLowerCase().startsWith(t[at].slice(0, 3))) + 1, d, y }); t.splice(d ? at - 1 : at, 1 + !!d + !!y); }
+  for (let i = 0; i < t.length;) {
+    let n = Math.min(4, t.length - i), full = []; const key = () => plain(t.slice(i, i + n).join(' '));
+    for (; n > 1; n--) if ((full = SAID[key()] ? [SAID[key()]] : i + n === t.length ? [...new Set(Object.keys(SAID).filter((k) => k.startsWith(key())).map((k) => SAID[k]))] : []).length) break;
+    if (n === 1) full = SAID[key()] ? [SAID[key()]] : i + 1 === t.length && key().length > 1 ? [...new Set(Object.keys(SAID).filter((k) => k.startsWith(`${key()} `)).map((k) => SAID[k]))] : [];
+    const own = t.slice(i, i + n); out.push({ say: full.length ? [spelt(own.join(' ')), ...full.map(spelt)] : own.map(spelt), dept: n === 1 ? deptOf(own[0]) : '' }); i += n;
+  }
+  return out.filter((x) => x.month || x.say[0]);
+}
+const caseText = new WeakMap(); // the words of each case, made once
+function textOf(c) {
+  if (!caseText.has(c)) { const s = spelt([c.proc, c.dx, c.ind, c.sup, c.sign?.name, c.sub?.by, c.group, c.rotation, c.notes, c.setting, c.setting === 'EMD' ? 'casualty' : '', ...Object.values(c.own || {}), nice(c.date), FULL[c.date.slice(5, 7) - 1], c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ')); caseText.set(c, [` ${s} `, ` ${spelt(c.hospital)} `]); }
+  return caseText.get(c);
+}
+// One or two letters have to begin a word, and a number has to be a whole one. Anything longer may be inside a word: "dural" finds subdural.
+const hasWord = (text, w) => text.includes(/^\d{1,3}$/.test(w) ? ` ${w} ` : w.length < 3 ? ` ${w}` : w);
+// The cases that fit the search and the filters. A department's name finds all of its cases, and not everything logged at a hospital with that word in its name.
 function caseHits() {
-  // A department's name finds all of its cases, and not everything logged at a hospital with that word in its name.
-  const q = search.trim().toLowerCase(), dept = q.length < 4 ? '' : FIELDS.find((f) => [f.name, ...f.also.split(', ')].some((n) => n.toLowerCase().startsWith(q)))?.key || '';
-  return sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc)
-    && (!q || (dept ? specialty(c) === dept : c.hospital.toLowerCase().includes(q)) || [c.proc, c.dx, c.sup, c.group, c.rotation, c.notes, c.setting, c.setting === 'EMD' ? 'casualty' : '', ...Object.values(c.own || {}), nice(c.date), c.kind === 'clerked' ? 'clerkship' : 'procedure'].join(' ').toLowerCase().includes(q)));
+  const all = searchFor(search), fits = (c) => { const [text, place] = textOf(c); return all.every((x) => (x.month ? +c.date.slice(5, 7) === x.month && (!x.d || +c.date.slice(8) === x.d) && (!x.y || c.date.startsWith(x.y) || (!x.d && +x.y === +c.date.slice(8))) : (x.dept ? specialty(c) === x.dept : x.say.some((w) => hasWord(place, w))) || x.say.some((w) => hasWord(text, w)))); };
+  return sorted().filter((c) => (!filter.kind || c.kind === filter.kind) && (!filter.proc || skillKey(c) === filter.proc) && fits(c));
 }
 function caseList() {
   const hit = caseHits();
@@ -392,6 +422,30 @@ function blank() {
   return { id: '', kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', dx: '', ind: '', age: '', sex: '', urgency: '', setting: '', date: day(), dateSet: false, sup: '', hospital: me.hospital || last.hospital || '', rotation: me.rotation || last.rotation || '', notes: '', own: {} };
 }
 let draftTimer;
+// One case is written at a time (form). Whatever was being written when another one is opened is put aside with everything in it, and
+// Home has a line for each. Nothing that was typed goes away until it is saved, or cleared by the person.
+const ASIDE_MOST = 12;
+function begunForm(f) {
+  if (!f) return false;
+  if (!f.id) return !!(f.proc || [f.dx, f.ind, f.notes].some((v) => String(v || '').trim()));
+  const c = cases.find((x) => x.id === f.id); if (!c) return false;
+  const now = { ...f, own: ownFor(f) }; return !sameCase(c, now) || String(c.notes || '').trim() !== String(f.notes || '').trim();
+}
+const openForms = () => [form, ...aside].filter(begunForm);
+const keepAside = () => Store.set('aside', aside).catch(() => {});
+function startForm(next) {
+  if (form && form !== next && begunForm(form)) aside = [form, ...aside.filter((f) => f !== form && !(form.id && f.id === form.id))].slice(0, ASIDE_MOST);
+  aside = aside.filter((f) => f !== next); form = next; keepAside(); keepDraft(); lastDesk = '';
+}
+function backTo(f) { startForm(f); if (location.hash === '#log') show(); else go('log'); }
+// "Log a case" is always for a new one. A new case that was begun before is carried on with.
+function newCase() { if (!form || form.id) startForm(aside.find((f) => !f.id) || blank()); go('log'); }
+function editCase(id) {
+  const left = openForms().find((f) => f.id === id), again = () => ({ ...blank(), ...cases.find((c) => c.id === id), dateSet: true });
+  backTo(left || again());
+  if (left) toast('Your unsaved changes are still here', 'Start over', () => { form = null; aside = aside.filter((f) => f !== left); backTo(again()); });
+}
+const putAside = (f) => { if (f && begunForm(f)) toast('A new case is started', 'Back to the unfinished one', () => backTo(f)); };
 function useProc(c) {
   // The setting is carried over from last time. The role is always chosen afresh.
   if (form.proc !== c.proc) form.approach = '';
@@ -470,7 +524,7 @@ async function saveCase(sure) {
   const had = new Set(earned().map((x) => x.id));
   try { await Store.put(c); } catch (x) { return failed(x); }
   cases = cases.filter((x) => x.id !== c.id).concat(c);
-  await dropDraft();
+  await dropDraft(); if (old) { aside = aside.filter((f) => f.id !== c.id); keepAside(); }
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = ''; heatKind = c.kind;
   go(wide() ? deskSaved(old, c) : old ? 'cases' : 'home');
@@ -620,7 +674,7 @@ const actions = {
   },
   invite() { return invite(); },
   more() { shown += 50; $('list').innerHTML = caseList(); },
-  async clearform() { const was = form; await dropDraft(); if (was.id) return go('cases'); show(); toast('Form cleared', 'Undo', () => { form = was; keepDraft(); go('log'); }); },
+  async clearform() { const was = form, lost = begunForm(was); await dropDraft(); const undo = () => { if (form && !begunForm(form)) form = null; backTo(was); }; if (was.id) { if (wide()) openCase = was.id; go('cases'); if (lost) toast('Changes dropped', 'Undo', undo); return; } lastDesk = ''; show(); if (lost) toast('Form cleared', 'Undo', undo); },
   askclear() { $('confirm').showModal(); },
   keep() { $('confirm').close(); },
   async clear() { $('confirm').close(); await actions.clearform(); },
@@ -638,7 +692,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); reviews = []; format = cleanFormat(null); batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); reviews = []; format = cleanFormat(null); batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; aside = []; ob = {}; theme = ''; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -705,6 +759,8 @@ document.addEventListener('click', async (e) => {
   else if (d.ob) obClick(d.ob, d.v, b);
   else if (d.place) openPlaces(d.place);
   else if (d.pick) pick(b);
+  else if (d.draft) backTo(openForms()[d.draft]);
+  else if (d.go === 'log') { openCase = null; newCase(); }
   else if (d.go) { openCase = null; go(d.go); }
   else if (d.open) { openCase = d.open; go('cases'); }
   else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); nextField(); }
@@ -726,14 +782,14 @@ document.addEventListener('click', async (e) => {
   else if (d.unsign) removeSign(d.unsign);
   else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); signing.ink = ''; const y = scrollY; show(false); scrollTo(0, y); }
   else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); }
-  else if (d.edit) { form = { ...blank(), ...cases.find((c) => c.id === d.edit), dateSet: true }; keepDraft(); go('log'); }
-  else if (d.copy) { const c = cases.find((x) => x.id === d.copy); form = { ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }; keepDraft(); go('log'); }
+  else if (d.edit) editCase(d.edit);
+  else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }
   else if (d.del) {
     const c = cases.find((x) => x.id === d.del);
     try { await Store.del(c.id); } catch (x) { return failed(x); }
     if (pending(c)) { withdraw(c); delete c.sub; }
     cases = cases.filter((x) => x !== c); openCase = null; show();
-    toast('Case deleted', 'Undo', async () => { try { await Store.put(c); cases.push(c); show(); } catch (x) { failed(x); } });
+    toast('Case deleted', 'Undo', async () => { try { await Store.put(c); cases.push(c); show(); } catch (x) { failed(x); } }, 20000);
   } else if (d.do) (actions[d.do] || iActions[d.do])(b);
 });
 // Opening a folded part of the form lets its text box take its full height.
@@ -789,7 +845,7 @@ document.addEventListener('input', (e) => {
   keepDraft(); countLeft();
   if (t.name === 'kind') { show(false); document.querySelector('[name=kind]:checked').focus(); }
 });
-$('nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { openCase = null; filter.proc = ''; angle = ''; if (a.hash === location.hash) show(); } });
+$('nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a) return; openCase = null; filter.proc = ''; angle = ''; if (a.hash === '#log') { e.preventDefault(); newCase(); } else if (a.hash === location.hash) show(); });
 addEventListener('hashchange', () => { show(); });
 addEventListener('scroll', drawBar, { passive: true });
 // The menu has one stitch, at the page that is open: it floats over the name on a phone, and sits on the thread in a wide window.
@@ -804,12 +860,12 @@ addEventListener('resize', drawBar);
   try {
     await Store.open();
     if (tester) await fillTester();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format')]);
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format, aside] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format'), Store.get('aside')]);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
     format = cleanFormat(format); posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last', 'all'].includes(calendar) ? calendar : ''; reviews = cleanReviews(reviews); meet = cleanMeet(meet); target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
     if (!alerts) await Store.set('alerts', cleanAlerts(null)).catch(() => {});
     alerts = cleanAlerts(alerts);
-    cases = cases.map(renamed); form = renamed(form);
+    cases = cases.map(renamed); form = renamed(form); aside = (Array.isArray(aside) ? aside : []).filter((f) => f && typeof f === 'object').map(renamed);
     theme = theme || ''; groupBy = groupBy || 'month'; applyTheme();
     me = me ? tidyPost(me) : null; posts = posts.map((p) => ({ ...tidyPost(p), end: p.end })); form = form || null;
     await syncTarget().catch((e) => console.error(e));

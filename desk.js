@@ -16,7 +16,7 @@ Object.assign(PICS, { find: '<path d="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13
 let lastDesk = '', phoneNote = '';
 function spine() {
   if (!$('spine')) document.body.insertAdjacentHTML('afterbegin', `<aside id="spine"><a class="book" href="#home" aria-label="STITCH, home">${sewnLogo}<b aria-hidden="true">STITCH</b></a><div id="foot"></div></aside>`);
-  if (!$('tip')) document.body.insertAdjacentHTML('beforeend', '<div id="tip" aria-hidden="true"></div><dialog id="finder" aria-label="Find or log"></dialog><dialog id="desknews" aria-label="Notifications"></dialog><dialog id="keys" class="ask" aria-labelledby="keysTitle"></dialog>');
+  if (!$('tip')) document.body.insertAdjacentHTML('beforeend', '<div id="tip" aria-hidden="true"></div><dialog id="finder" aria-label="Find or log"></dialog><dialog id="desknews" aria-label="Notifications"></dialog><dialog id="keys" class="ask" aria-labelledby="keysTitle"></dialog><dialog id="askdel" class="ask" aria-labelledby="askdelTitle"></dialog>');
   const real = cases.filter((c) => !c.example).length;
   $('foot').innerHTML = me ? `<button data-go="backup" data-tip="This logbook is kept on this ${DEVICE}. Save a file to back it up or to bring in cases from your phone.">${icon('here')}<span><b>On this ${DEVICE} only</b><span>${lastBackup ? `Backed up ${nice(day(new Date(lastBackup))).slice(0, -5)}` : real || tester ? 'Not backed up yet' : 'Bring in your cases'}</span></span></button><button class="keysbtn" data-desk="keys">${icon('keys')}<span>Keyboard shortcuts</span></button>` : '';
 }
@@ -260,7 +260,7 @@ function drawRows(hits = deskHits()) {
 function redrawCases(focus) {
   shown = 60; const hits = deskHits(), c = drawRows(hits); $('sieve').innerHTML = sieve(hits); document.querySelectorAll('[data-arr]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.arr === arranged())); $('leaf').innerHTML = caseLeaf(c);
   if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
-  const top = document.querySelector('.book').getBoundingClientRect().top; if (top < 0) scrollBy(0, top);
+  const top = document.querySelector('.sheet.book').getBoundingClientRect().top; if (top < 0) scrollBy(0, top);
 }
 function casesDrawn(fresh) {
   if (!$('leaf')) return;
@@ -271,7 +271,7 @@ function casesDrawn(fresh) {
 }
 function readCase(id, near) {
   const c = cases.find((x) => x.id === id); if (!c) return;
-  openCase = onRow = id; leafOpen = true; document.querySelector('.book').classList.add('reading');
+  openCase = onRow = id; leafOpen = true; document.querySelector('.sheet.book').classList.add('reading');
   document.querySelectorAll('table.log tr[data-row]').forEach((r) => { const on = r.dataset.row === id; r.classList.toggle('on', on); r.querySelector('[data-leaf]').setAttribute('aria-pressed', on); if (on && near) r.scrollIntoView({ block: 'nearest' }); });
   $('leaf').innerHTML = caseLeaf(c); $('leaf').parentElement.scrollTop = 0;
 }
@@ -289,12 +289,19 @@ function drawTicks() {
   if (all) { const hits = deskHits(); all.checked = !!hits.length && hits.every((c) => ticked.has(c.id)); all.indeterminate = !!n && !all.checked; }
   bar.hidden = !n; if (n) bar.innerHTML = `<b role="status">${count(n)} ticked</b>${open ? `<button class="amber" data-desk="tksign">${open === n ? 'Get them signed' : `Get ${open} signed`}</button>` : ''}<button data-desk="tkpdf">Export PDF</button><button data-desk="tkdel">Delete</button><button class="end" data-desk="tknone">Clear</button>`;
 }
+// Many cases, or a signed one, are not deleted without a question first.
+function askDelete() {
+  const gone = cases.filter((c) => ticked.has(c.id)), n = gone.length, signed = gone.filter((c) => c.sign || verified(c)).length; if (n <= 5 && !signed) return deleteTicked();
+  const all = `Delete ${n === 1 ? 'this case' : `${n} cases`}`;
+  $('askdel').innerHTML = `<h2 id="askdelTitle">${all}?</h2><p>${!signed ? '' : n === 1 ? 'It is signed. ' : signed === n ? `All ${n} are signed. ` : `${signed} of them ${signed === 1 ? 'is' : 'are'} signed. `}Without a backup file, ${!signed ? 'they' : n === 1 ? 'the case and its signature' : `the cases and ${signed === 1 ? 'the signature' : 'signatures'}`} cannot be brought back later.</p><button class="wide" data-desk="delbackup">Save a backup first</button><button class="wide danger" data-desk="delyes">${all}</button><button class="wide main" data-desk="delno" autofocus>Keep ${n === 1 ? 'it' : 'them'}</button>`;
+  $('askdel').showModal();
+}
 async function deleteTicked() {
   const gone = cases.filter((c) => ticked.has(c.id));
   try { await Store.del(gone.map((c) => c.id)); } catch (x) { return failed(x); }
   gone.forEach((c) => { if (pending(c)) { withdraw(c); delete c.sub; } });
   cases = cases.filter((c) => !gone.includes(c)); openCase = null; ticked.clear(); show(false);
-  toast(`${count(gone.length)} deleted`, 'Undo', async () => { try { await Store.put(gone); cases = cases.concat(gone); show(false); } catch (x) { failed(x); } });
+  toast(`${count(gone.length)} deleted`, 'Undo', async () => { try { await Store.put(gone); cases = cases.concat(gone); show(false); } catch (x) { failed(x); } }, 20000);
 }
 async function pdfOf(list) {
   try { toast('Creating PDF…'); if (await deliver(await makePdf(list, me, '', ''), `logbook-${day()}.pdf`)) toast('PDF saved'); } catch (e) { console.error(e); toast('The PDF was not saved.'); }
@@ -350,7 +357,7 @@ function logDrawn(fresh) { if (fresh && hovers.matches && !form.id && !form.proc
 function deskSaved(old, c) {
   if (old) { openCase = c.id; return 'cases'; }
   if (!another) return 'home';
-  another = false; form = { ...blank(), kind: c.kind, date: c.date, dateSet: true, sup: c.sup, hospital: c.hospital, rotation: c.rotation, setting: c.setting }; keepDraft(); lastDesk = ''; return 'log';
+  another = false; startForm({ ...blank(), kind: c.kind, date: c.date, dateSet: true, sup: c.sup, hospital: c.hospital, rotation: c.rotation, setting: c.setting }); return 'log';
 }
 // The list of procedures under the box: arrow keys move, Enter or Tab chooses, Escape closes.
 const comboOpen = () => $('pop') && !$('pop').hidden;
@@ -493,19 +500,19 @@ function drawFinds() {
   own.forEach((s) => s.groups.forEach((g) => g.items.forEach((p) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push(p); } })));
   if (words.length) rest.forEach((f) => LISTS[f.key].groups.forEach((g, gi) => g.items.forEach((p, i) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push({ name: p.name, at: `${f.key}.${gi}.${i}` }); } })));
   const was = [search, filter]; search = typed; filter = { kind: '', proc: '' }; const hits = words.length ? caseHits() : []; [search, filter] = was;
-  const log = words.length ? procs.filter((p) => fits(p.name)).slice(0, 5).map((p) => ({ t: p.name, sub: '', go: () => logProc((b) => { b.dataset.pick = p.at; b.dataset.name = p.name; }) })) : favourites(4).map((c) => ({ t: c.proc, sub: '', go: () => logProc(null, c) }));
-  const sets = [['Log', [...(words.length ? [] : [{ t: 'A new case', key: 'N', go: () => go('log') }]), ...log]], ['Your cases', [...hits.slice(0, 6).map((c) => ({ t: c.kind === 'procedure' ? c.proc : c.dx, sub: `${nice(c.date)}${c.kind === 'procedure' ? `, ${c.dx}` : ', clerkship'}`, go: () => { openCase = c.id; lastDesk = ''; go('cases'); } })), ...(hits.length > 6 ? [{ t: `All ${hits.length} cases with “${typed}”`, go: () => { search = typed; filter = { kind: '', proc: '' }; only = { ...NOF }; openCase = null; go('cases'); } }] : [])]], ['Go to', pages.filter(([t]) => (words.length ? fits(t) : ['Get signatures', 'Export PDF', 'Backup'].includes(t))).map(([t, h]) => ({ t, go: () => { openCase = null; angle = ''; go(h.slice(1)); } }))]];
+  const log = words.length ? procs.filter((p) => fits(p.name) || SAID[plain(typed)] === p.name).slice(0, 5).map((p) => ({ t: p.name, sub: '', go: () => logProc((b) => { b.dataset.pick = p.at; b.dataset.name = p.name; }) })) : favourites(4).map((c) => ({ t: c.proc, sub: '', go: () => logProc(null, c) }));
+  const sets = [['Log', [...(words.length ? [] : [{ t: 'A new case', key: 'N', go: newCase }]), ...log]], ['Your cases', [...hits.slice(0, 6).map((c) => ({ t: c.kind === 'procedure' ? c.proc : c.dx, sub: `${nice(c.date)}${c.kind === 'procedure' ? `, ${c.dx}` : ', clerkship'}`, go: () => { openCase = c.id; lastDesk = ''; go('cases'); } })), ...(hits.length > 6 ? [{ t: `All ${hits.length} cases with “${typed}”`, go: () => { search = typed; filter = { kind: '', proc: '' }; only = { ...NOF }; openCase = null; go('cases'); } }] : [])]], ['Go to', pages.filter(([t]) => (words.length ? fits(t) : ['Get signatures', 'Export PDF', 'Backup'].includes(t))).map(([t, h]) => ({ t, go: () => { openCase = null; angle = ''; go(h.slice(1)); } }))]];
   finds = []; $('flist').innerHTML = sets.filter(([, l]) => l.length).map(([t, l]) => `<h3>${t}</h3>${l.map((x) => { finds.push(x); return `<button role="option" tabindex="-1" id="f${finds.length - 1}" data-find-at="${finds.length - 1}"><b>${esc(x.t)}</b>${x.sub ? `<span class="mute">${esc(x.sub)}</span>` : ''}${x.key ? kbd(x.key) : ''}</button>`; }).join('')}`).join('') || '<p class="mute">Nothing found.</p>';
   findTo(0);
 }
 function findTo(i) { findAt = (i + finds.length) % (finds.length || 1); document.querySelectorAll('[data-find-at]').forEach((b, j) => b.setAttribute('aria-selected', j === findAt)); const b = $(`f${findAt}`); if (b) { $('ftext').setAttribute('aria-activedescendant', b.id); b.scrollIntoView({ block: 'nearest' }); } }
-// Opens the form with a procedure or a day already chosen. An unfinished case is put aside, not lost.
+// Opens the form with a procedure or a day already chosen. An unfinished case is put aside, not lost (startForm in app.js).
 function logProc(set, c, date) {
-  const was = form && (form.id ? lastDesk === 'log' : form.proc || form.dx) ? form : null; form = { ...blank(), ...(date && { date, dateSet: true }) }; lastDesk = '';
+  const was = form; startForm({ ...blank(), ...(date && { date, dateSet: true }) });
   if (location.hash !== '#log') history.pushState(null, '', '#log');
   if (date) { show(); keepDraft(); $('proc').focus({ preventScroll: true }); } else if (c) { show(); useProc(c); } else { const b = document.createElement('button'); set(b); show(); pick(b); }
   if (!date) $('dx')?.focus({ preventScroll: true });
-  if (was) toast('A new case is started', 'Back to the unfinished one', () => { form = was; keepDraft(); lastDesk = ''; show(); });
+  putAside(was);
 }
 
 /* ---------- Notifications, under the bell ---------- */
@@ -515,22 +522,22 @@ function openNews(b) {
   d.style.top = `${r.bottom + 10}px`; d.style.right = `${Math.max(16, innerWidth - r.right - 60)}px`; d.showModal(); d.querySelector('h2').focus?.();
   document.querySelector('header .bell b')?.remove();
 }
-const KEYS = [['N', 'Log a case'], ['L', 'Log a list'], ['B', 'Open the book'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
+const KEYS = [['N', 'Log a case'], ['L', 'Log a list'], ['B', 'Open the book'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], [`${CMD}Z`, 'Undo, while the message shows'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
 function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Keyboard shortcuts</h2><dl>${KEYS.map(([k, t]) => `<div><dt>${k.split(' ').map(kbd).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl><button class="main wide" data-desk="shut" autofocus>Close</button>`; d.showModal(); }
 
 /* ---------- what the pointer and the keys do ---------- */
 const DO = {
   keys() { openKeys(); }, shut() { $('keys').close(); }, file() { $('restore').click(); },
   noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
-  closeleaf() { leafOpen = false; document.querySelector('.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
-  tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { deleteTicked(); }, tknone() { ticked.clear(); drawTicks(); },
+  closeleaf() { leafOpen = false; document.querySelector('.sheet.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
+  tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { askDelete(); }, delno() { $('askdel').close(); }, delyes() { $('askdel').close(); deleteTicked(); }, async delbackup(b) { const was = lastBackup; await actions.backup(); if (lastBackup !== was) { b.textContent = 'Backup saved'; b.disabled = true; } }, tknone() { ticked.clear(); drawTicks(); },
   another() { another = true; saveCase(); },
 };
 document.addEventListener('click', (e) => {
   if (!wide()) return;
   const t = e.target, b = t.closest('button'), d = b?.dataset || {}, stop = () => e.stopImmediatePropagation();
   // A click beside a window closes it.
-  if (['finder', 'desknews', 'keys', 'picker', 'bookask'].includes(t.id) && t.tagName === 'DIALOG') { const r = t.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close(); return; }
+  if (['finder', 'desknews', 'keys', 'askdel', 'picker', 'bookask'].includes(t.id) && t.tagName === 'DIALOG') { const r = t.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close(); return; }
   if (b && t.closest('#desknews')) $('desknews').close();
   if (comboOpen() && !t.closest('#combo')) comboShut();
   if (t.id === 'proc') return combo(true);
@@ -585,12 +592,13 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && k === 'Enter' && $('case')) { e.preventDefault(); another = false; return saveCase(); }
   if (!me || document.querySelector('dialog[open]') || !$('spine')) return;
   if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'k') { e.preventDefault(); return openFinder(); }
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && k.toLowerCase() === 'z' && undoLast && !typing) { e.preventDefault(); return undoLast(); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (t.id === 'search' && (k === 'Escape' || k === 'ArrowDown')) { e.preventDefault(); if (k === 'Escape') { search = t.value = ''; redrawCases(); } return document.querySelector('tr.on [data-leaf]')?.focus(); }
   if (typing) return;
   if (k === '/') { e.preventDefault(); return $('search') ? $('search').focus() : openFinder(); }
   if (k === '?') return openKeys();
-  if (k === 'n' || k === 'N') { e.preventDefault(); go('log'); setTimeout(() => $('proc')?.focus({ preventScroll: true }), 60); return; }
+  if (k === 'n' || k === 'N') { e.preventDefault(); newCase(); setTimeout(() => $('proc')?.focus({ preventScroll: true }), 60); return; }
   if (k === 'l' || k === 'L' || k === 'b' || k === 'B') { e.preventDefault(); return go(k.toLowerCase() === 'l' ? 'theatre' : 'read'); }
   if (lastDesk !== 'cases' || !$('leaf')) return;
   const by = move || { j: 1, k: -1 }[k];
