@@ -40,11 +40,13 @@ function marksAt(find) {
 const TRAVEL = 520, SPREAD = 150, LATER = 200; // how long one stitch is under way, how far apart the first and the last leave, and when the gather after saving is over
 const teal = () => document.querySelector('main>.cloth,main>.top');
 let lifted = null, frame = 0, air = null, pageWas = null, tall = 0, hush = false;
+// A tablet held upright has no room for the line of stitches beside the form: there the stitch leaves from the save button.
+const fromSave = (n) => { const b = $('saveit')?.getBoundingClientRect(); return b?.width ? [{ k: 'seam', side: false, x: b.left + b.width / 2, y: b.top + b.height / 2, r: 6, w: 2.4, ink: [242, 168, 29], of: [n] }] : []; };
 // Just before a page is replaced: where every stitch is now, also those that are still moving.
 function lift() {
   if (hush || lifted || !pageWas || calm.matches || document.hidden) return;
   tall = teal()?.offsetHeight || 0;
-  if (sewnNow) { const n = caseNo(sewnNow); lifted = marksAt('#seam svg').map((m) => ({ ...m, of: [n], k: 'seam' })); } else lifted = air ? air.now() : marksAt('main [data-sewn]');
+  if (sewnNow) { const n = caseNo(sewnNow); lifted = marksAt('#seam svg').map((m) => ({ ...m, of: [n], k: 'seam' })); if (!lifted.length) lifted = fromSave(n); } else lifted = air ? air.now() : marksAt('main [data-sewn]');
 }
 // Just after it: the page is drawn, and before it is first seen the stitches are put back to where they were, to set off from there.
 function land(page) {

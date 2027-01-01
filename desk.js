@@ -501,6 +501,7 @@ function paper() {
 }
 
 /* ---------- The first steps: the cover fills in on the left while the questions are asked on the right ---------- */
+let edgeWas = 0; // how many of the five answers were sewn into the cover's edge when it was last drawn
 function deskFirst(first) {
   const plate = (o) => { const row = (v, blank) => `<span class="${v ? '' : 'blank'}">${v ? esc(v) : blank}</span>`; return `<div class="cover-plate live"><p>This logbook belongs to</p><b id="platename" class="${o.name ? '' : 'blank'}">${esc(o.name) || 'Name'}</b>${row(o.level && LEVELS[o.level] + (o.level === 'resident' && o.year ? `, year ${o.year}` : ''), 'Cadre')}${row(o.rotation, FIELDED.includes(o.level) ? 'Specialty' : 'Firm')}${row(o.hospital, 'Hospital')}${row(o.start && `Since ${nice(o.start)}`, 'Start date')}</div>`; };
   if (first === 'welcome') {
@@ -512,7 +513,8 @@ function deskFirst(first) {
   else if (first === 'name') body = body.replace('>This logbook belongs to</label>', '>Name</label>');
   else if (!STEPS.includes(first)) left = `<div class="brand">${LOGO}</div>`;
   if (first === 'restore') body = body.replace('Choose the backup file you saved from your Profile page.', `On your phone, open Profile, then Backup, and save a backup file. Send it to this ${DEVICE}, then drop it here.`).replace('<div class="plate filed">', '<div class="plate filed drop">');
-  return `<div class="fold"><section class="inside">${left}</section><section class="page">${body}</section></div>`;
+  const was = edgeWas; edgeWas = first === 'ready' ? 5 : [ob.name, ob.level, ob.rotation, ob.hospital, ob.start].filter(Boolean).length;
+  return `<div class="fold"><section class="inside" style="--r0:${was * 72}deg;--r1:${edgeWas * 72}deg">${left}</section><section class="page">${body}</section></div>`;
 }
 function firstDrawn(first) {
   $('spine')?.remove();

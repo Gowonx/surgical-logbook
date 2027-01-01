@@ -325,7 +325,7 @@ details{interpolate-size:allow-keywords}details::details-content{block-size:0;ov
 /* A goal gets the stitch of the case that was just saved, once that stitch has landed on the chart */
 .fresh{stroke-dasharray:1;animation:sew .32s .98s ease-out both}.join.fresh{animation-duration:.2s;animation-delay:.84s}
 .err{animation:hint .2s ease-out}@keyframes hint{from{opacity:0;transform:translateY(-5px)}}
-.rings svg{transform-origin:50% 12%;animation:ring .9s .35s ease-in-out}@keyframes ring{20%{transform:rotate(14deg)}40%{transform:rotate(-11deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
+.rings svg{transform-origin:50% 12%;animation:ring .9s .8s ease-in-out}@keyframes ring{20%{transform:rotate(14deg)}40%{transform:rotate(-11deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
 .picked{animation:tug .3s ease-out}@keyframes tug{40%{transform:scale(.98)}}
 }
 /* The numbers for a rotation */
