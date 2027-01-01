@@ -166,11 +166,11 @@ const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => case
 const exampleNote = () => (!tester && cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
 
-// A case that was started and not saved: its name over the line of stitches from the foot of the form, so the gaps show what is missing.
+// A case that was started and not saved is one line on Home: its name, what is left, and the way back to it.
 function draftNote() {
   if (!form || form.id || !(form.proc || form.dx)) return '';
-  const left = problems(form), done = fieldOrder(form, left).map((k) => !left[k]), n = Object.keys(left).length, at = (i) => 9 + i * 22, w = done.length * 22;
-  return `<section class="draft"><div class="head"><h2>Unfinished case</h2><button class="link" data-go="log">Finish</button></div><button class="goal" data-go="log"><span class="line"><b>${esc(form.proc || form.dx)}</b><span>${n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save'}</span></span><svg class="sew op" viewBox="0 0 ${w} 18" width="${w}" height="18" aria-hidden="true">${done.map((yes, i) => `${yes && done[i + 1] ? `<path class="join" d="M${at(i)} 9h22"/>` : ''}${yes ? cross(at(i), 9, '', 5.2) : `<circle cx="${at(i)}" cy="9" r="2.2"/>`}`).join('')}</svg></button></section>`;
+  const n = Object.keys(problems(form)).length;
+  return `<button class="draft" data-go="log"><span><b>${esc(form.proc || form.dx)}</b><span>${n ? `Unfinished, ${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Complete, not saved yet'}</span></span><i>Finish</i></button>`;
 }
 
 // Which specialty a case belongs to: from its procedure list, or else from the rotation it was logged under.

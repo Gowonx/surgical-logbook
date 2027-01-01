@@ -65,7 +65,7 @@ kbd{font:600 12px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px
 .begin section{max-width:380px}
 .desk .note{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px 16px;margin:0 0 30px}.desk .note p{margin:0}.desk .note button{flex:none}
 /* The unfinished case is one line above the columns */
-.desk .draft{display:flex;flex-wrap:wrap;align-items:center;gap:2px 30px;margin:0 0 30px}.desk .draft .head{display:contents}.desk .draft .head .link{order:3;font-size:14.5px}.desk main .draft button.goal{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;width:auto;flex:1;margin:0 0 0 -12px}.desk .draft .line{display:contents}.desk .draft .line span{order:3}.desk .draft svg{order:2;flex:none}
+.desk .draft{width:calc(100% + 24px);margin:-10px -12px 26px;padding:10px 12px;border-radius:4px}.desk .draft:hover{background:var(--soft)}.desk .draft>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 18px}.desk .draft b{font-size:16px}.desk .draft i{font-size:14.5px;padding:0}
 
 /* Cases */
 .desk .top.due{display:flex;align-items:center;gap:44px;padding-bottom:30px}.due .num{margin:0;gap:14px}.due .num b{font-size:72px;color:var(--amber)}.due .num span{font-size:17px;line-height:1.25;white-space:nowrap}

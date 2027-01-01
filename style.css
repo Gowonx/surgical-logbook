@@ -91,6 +91,7 @@ input[type=date]{appearance:none;-webkit-appearance:none;text-align:left;justify
 summary{cursor:pointer;font-weight:650;min-height:52px;padding:6px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;border-bottom:1px solid var(--line)}summary::-webkit-details-marker{display:none}summary>span:first-child{flex:1}
 summary::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}[open]>summary::after{transform:rotate(225deg)}
 .needs{margin:0;border:0}.needs[open]{margin-bottom:18px}.needs+p{margin-top:16px}
+.draft{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;min-height:0;padding:10px 0;margin:-8px 0 0;border:0;border-radius:0;background:none;text-align:left;line-height:1.35}.draft b{display:block;font-size:17px;font-weight:600;color:var(--ink)}.draft span span{color:var(--mute);font-size:15px;font-weight:450}.draft i{flex:none;font-style:normal;color:var(--act);padding:0 4px}.draft+.note{margin-top:14px}
 .note{background:var(--soft);border-left:4px solid var(--amber);padding:14px 16px;margin:0 0 24px}.note p:last-child{margin:0}
 
 /* Controls */
