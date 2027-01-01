@@ -323,7 +323,6 @@ html:has(body.ob){background:var(--teal)}
 
 /* Badges */
 .sewnbadge{display:block;height:auto;overflow:visible;stroke-linejoin:round}.unsewn{opacity:.38;filter:grayscale(.75)}
-.weave .stop{fill:none;stroke:#fff9;stroke-width:1.1}.weave .stop.on{fill:#fff;stroke:#fff}
 .badge-row{grid-template-columns:64px minmax(0,1fr);margin:-6px 0 6px}.badge-row .sewnbadge{width:64px}
 .shelf{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px;width:100%;border:0;border-radius:0;background:none;padding:4px 0 26px;text-align:left}.shelf .line{margin:0}.shelf .line span{color:var(--act)}.three{display:flex;gap:6px}.three .sewnbadge{width:52px}
 .lead{padding-top:2px}.newest{display:grid;grid-template-columns:116px minmax(0,1fr);align-items:center;gap:20px;width:100%;border:0;border-radius:0;background:none;color:#fff;padding:0 0 8px;text-align:left;font-weight:450}.newest .sewnbadge{width:116px}.newest b{display:block;font-size:20px;line-height:1.25;font-weight:700}.newest .pace{display:block;margin:2px 0}

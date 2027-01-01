@@ -341,7 +341,7 @@ function deskProgress() {
   CHART.big = true; CHART.w = W; const c = smallCloth(); CHART.big = false; CHART.w = 358;
   const ts = tracks(), all = earned(ts), b = all[0], t = ahead(ts)[0], n = t && nextIn(t);
   const badges = cases.length ? `<button class="lately" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span>${b ? 'Newest badge' : 'First badge'}</span><b>${esc((b?.t || t).name)}</b><span>${b ? words(b.t, b.n) : `${n - t.total} to go`}${b && t ? `. ${n - t.total} more to your ${n} badge` : ''}</span></span></button>` : '';
-  return `<section class="top vis"><div class="calhead"><div><p class="sum">${c.sum}</p><p class="pace">One stitch is one case.${cases.length ? ' Each diamond is a badge.' : ''}</p></div>${badges}</div>${c.svg}</section>
+  return `<section class="top vis"><div class="calhead"><div><p class="sum">${c.sum}</p><p class="pace">One stitch is one case.</p></div>${badges}</div>${c.svg}</section>
     <section class="sheet">${cases.length ? `<div class="angles6">${Object.keys(ANGLES).map(angleCard).join('')}</div>` : `<div class="three begin"><section><h2>Your charts start with the first case</h2><p class="mute">Your role, your pace and the range of what you have done are worked out as you log.</p><button class="amber" data-go="log">Log a case</button></section></div>`}</section>`;
 }
 

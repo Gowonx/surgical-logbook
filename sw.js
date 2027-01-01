@@ -1,5 +1,5 @@
 // Keeps the app working offline. Raise VERSION with every release.
-const VERSION = 'logbook-34';
+const VERSION = 'logbook-35';
 const FILES = ['./', 'index.html', 'style.css', 'desk.css', 'desk.js', 'cloth.svg', 'config.js', 'lists.js', 'specialties.js', 'store.js', 'accounts.js', 'details.js', 'progress.js', 'badges.js', 'recap.js', 'notices.js', 'profile.js', 'report.js', 'sign.js', 'goals.js', 'target.js', 'volumes.js', 'institution.js', 'onboard.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'tissue/cells-tile.png',
   'vendor/qrcode.min.js', 'vendor/jsqr.min.js', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/figtree-latin-wght-normal.woff2'];
