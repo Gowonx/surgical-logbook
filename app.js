@@ -781,7 +781,7 @@ document.addEventListener('input', (e) => {
 $('nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { openCase = null; filter.proc = ''; angle = ''; if (a.hash === location.hash) show(); } });
 addEventListener('hashchange', () => { show(); });
 addEventListener('scroll', drawBar, { passive: true });
-// The thread along the menu has one stitch, at the page that is open: across on a phone, down in a wide window.
+// The menu has one stitch, at the page that is open: it floats over the name on a phone, and sits on the thread in a wide window.
 function placeStitch() {
   const wide = document.documentElement.classList, a = document.querySelector(`#nav [aria-current]${wide.contains('narrow') ? ':not(.plus)' : ''}`), r = a?.getBoundingClientRect(); if (r && !r.width) return;
   $('nav').style.setProperty('--at', !r ? '-40px' : `${wide.contains('desk') ? r.top + r.height / 2 : r.left + r.width / 2}px`);

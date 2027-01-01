@@ -9,9 +9,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-:focus-visible{outline:2px solid var(--act);outline-offset:2px}:is(header,.cloth,nav,.ob,.ph .top) :focus-visible{outline-color:#fff}main:focus-visible{outline:0}.touch :is(:focus-visible,:focus-visible+*,:focus-within){outline:0!important}input,textarea{caret-color:var(--full)}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}:is(header,.cloth,.ob,.ph .top) :focus-visible{outline-color:#fff}main:focus-visible{outline:0}.touch :is(:focus-visible,:focus-visible+*,:focus-within){outline:0!important}input,textarea{caret-color:var(--full)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* Cloth: the teal header, hemmed with a stitched border */
@@ -39,9 +39,9 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
    The page you type a case into, and the first run, stay plain. */
 main{isolation:isolate}header,.cloth,.ph .top{isolation:isolate;--out:30px;--melt:52px;background:none;border-image:linear-gradient(var(--teal) calc(100% - var(--melt)),color-mix(in srgb,var(--teal) 95.7%,#0000) calc(100% - var(--melt)*0.875),color-mix(in srgb,var(--teal) 84.4%,#0000) calc(100% - var(--melt)*0.75),color-mix(in srgb,var(--teal) 68.4%,#0000) calc(100% - var(--melt)*0.625),color-mix(in srgb,var(--teal) 50%,#0000) calc(100% - var(--melt)*0.5),color-mix(in srgb,var(--teal) 31.6%,#0000) calc(100% - var(--melt)*0.375),color-mix(in srgb,var(--teal) 15.6%,#0000) calc(100% - var(--melt)*0.25),color-mix(in srgb,var(--teal) 4.3%,#0000) calc(100% - var(--melt)*0.125),#0000) fill 0/0/0 0 var(--out)}
 .cloth{border-image-outset:0 100vmax var(--out);--edge:calc(50% - 50vw)}.cloth,.ph .top{z-index:-1}
-:is(header,.cloth,.ph .top)::before,body::before{content:"";pointer-events:none;z-index:-1;-webkit-mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat;mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat}
+:is(header,.cloth,.ph .top)::before,body::before,.navfade::before{content:"";pointer-events:none;z-index:-1;-webkit-mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat;mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat}
 :is(header,.cloth,.ph .top)::before{position:absolute;inset:0 var(--edge,0px) calc(var(--out)*-1);background:linear-gradient(#fff calc(100% - var(--melt)),#fff0);opacity:.042}
-body::before{position:fixed;inset:0;background:light-dark(rgb(11 93 102/.028),rgb(108 197 203/.042))}body:is(.logging,.ob)::before{display:none}
+body::before{position:fixed;inset:0}body::before,.navfade::before{background:light-dark(rgb(11 93 102/.028),rgb(108 197 203/.042))}body:is(.logging,.ob)::before{display:none}
 :is(.home,.tosign,.progress,.profile,.badges) header{background:var(--teal);border-image:none}
 /* On the teal pages the cloth carries on from the header: the header's tile ends where the cloth's begins. */
 :root body:is(.home,.tosign,.progress,.profile,.badges) header::before{bottom:2px;background:#fff;-webkit-mask-position:50% 100%;mask-position:50% 100%}
@@ -122,12 +122,14 @@ textarea{min-height:92px;resize:vertical;display:block}
 /* Tab bar, with a round button for logging, sewn onto the thread. A diamond always means a badge. One thread runs along it, and its only stitch marks the page that is open.
    --at is where that page's button is (app.js), so the stitch slides there. */
 @property --at{syntax:"<length>";inherits:true;initial-value:-40px}
-nav{position:fixed;inset:auto 0 0;z-index:5;display:flex;justify-content:center;background:var(--teal);padding:16px 4px calc(2px + env(safe-area-inset-bottom,0px))}
-nav::before{content:"";position:absolute;inset:2px 0 auto;height:14px;pointer-events:none;background:var(--stitch) calc(var(--at,-40px) - 6.5px) 50%/13px no-repeat,linear-gradient(90deg,var(--amber) calc(var(--at,-40px) - 12px),#0000 0 calc(var(--at,-40px) + 12px),var(--amber) 0) 0 50%/100% 1.5px no-repeat}
-nav a{flex:1;max-width:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:#cfe5e5;text-decoration:none;font-weight:550;font-size:13px}
+nav{position:fixed;inset:auto 0 0;z-index:5;display:flex;justify-content:center;padding:16px 4px calc(2px + env(safe-area-inset-bottom,0px))}
+/* There is no bar: what scrolls down fades out behind the menu, and the page with its print goes on. So this is a second copy of the page, print in the same place, that shows more and more towards the bottom. */
+.navfade,.navfade::before{position:fixed;inset:0;pointer-events:none}.navfade{--h:calc(72px + env(safe-area-inset-bottom,0px));z-index:-1;background:var(--bg);-webkit-mask:var(--fade);mask:var(--fade);--fade:linear-gradient(to top,#000 var(--h),#000000f4 calc(var(--h) + 6px),#000000d7 calc(var(--h) + 12px),#000000ae calc(var(--h) + 18px),#00000080 calc(var(--h) + 24px),#00000051 calc(var(--h) + 30px),#00000028 calc(var(--h) + 36px),#0000000b calc(var(--h) + 42px),#0000 calc(var(--h) + 48px))}
+nav::before{content:"";position:absolute;inset:2px 0 auto;height:14px;pointer-events:none;background:var(--stitch) calc(var(--at,-40px) - 7px) 50%/14px no-repeat}
+nav a{flex:1;max-width:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:var(--mute);text-decoration:none;font-weight:550;font-size:13px}
 nav svg{width:24px;height:24px;stroke-width:1.8}
-nav a[aria-current]{color:#ffd27d;font-weight:700}
-nav .plus{position:relative}.plus i{position:absolute;top:-38px;width:62px;height:62px;display:grid;place-items:center;background:var(--amber);color:var(--onamber);border-radius:50%;box-shadow:0 0 0 5px var(--teal)}.plus i::after{content:"";position:absolute;inset:4.5px;border:1.5px dashed;border-radius:50%}.plus svg{width:28px;height:28px;stroke-width:2.6}
+nav a[aria-current]{color:var(--act);font-weight:700}
+nav .plus{position:relative}.plus i{position:absolute;top:-38px;width:62px;height:62px;display:grid;place-items:center;background:var(--amber);color:var(--onamber);border-radius:50%}.plus i::after{content:"";position:absolute;inset:4.5px;border:1.5px dashed;border-radius:50%}.plus svg{width:28px;height:28px;stroke-width:2.6}
 
 /* Plain words to tap, and ordered choices on a line of thread */
 .words{gap:0 22px}.r .words{padding-left:14px}
