@@ -7,6 +7,7 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `specialties.js`: every other specialty and its procedures, and the general procedures
 - `app.js`: screens, case form, progress, backup and restore
 - `desk.js`, `desk.css`: the layout for laptops, desktops and tablets, used in windows at least 760 px wide. A phone does not load `desk.css`. The data, the rules and most of the wording stay in the other files, so a change there reaches both
+- `flow.js`: the stitches that travel. Every chart says with `stands()` which cases each of its stitches stands for, and when a page or chart changes the stitches move to where the same cases are now. Without it every page is still complete. Text sizes, weights and spacing are tokens at the top of `style.css`.
 - `report.js`: the PDF
 - `onboard.js`: the STITCH setup steps (one question to a screen) and the sign-in screens. The hospital and firm lists are in `lists.js`
 - `sign.js`: supervisor sign-off. Signatures are pen strokes kept inside each case, and go when the signed details change
