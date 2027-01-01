@@ -245,7 +245,7 @@ function calendarCloth() {
   const view = calendar === 'week' || (!calendar && long === 'month') ? 'week' : calendar === 'last' && lastYear ? 'last' : long, plainView = view === 'week' || view === 'month', deep = zoomsIn(view);
   const kinds = heatKinds(), pages = kinds.map((k) => (deep ? zoomCloth(k, view) : plainView ? plainCloth(view === 'week', k) : view === 'rotation' ? rotationCloth(k) : yearCloth(view === 'last' ? 1 : 0, k))), { head, pace } = plainView ? {} : view === 'rotation' ? rotationHead() : yearHead(view === 'last' ? 1 : 0);
   if (!kinds.includes(heatKind)) heatKind = kinds[0];
-  const tabs = [['week', 'Week'], ...(lastYear ? [['last', 'Last year']] : []), [long, { year: 'Year', rotation: 'Rotation', month: 'Months' }[long]]], shape = deep ? (zoom.length === 7 ? 'rotation' : 'span') : { week: 'days', month: 'months', rotation: 'rotation' }[view] || 'year12';
+  const tabs = [['week', 'Week'], ...(lastYear ? [['last', `${thisYear() - 1}`]] : []), [long, { year: `${thisYear()}`, rotation: 'Rotation', month: 'Months' }[long]]], shape = deep ? (zoom.length === 7 ? 'rotation' : 'span') : { week: 'days', month: 'months', rotation: 'rotation' }[view] || 'year12';
   const name = { procedure: view === 'year' || view === 'last' ? (kinds.length > 1 ? 'Procedures' : 'Procedures assisted or performed') : 'Procedures', clerked: 'Clerkships' }, tag = (k) => `<svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k === 'procedure' ? 'op' : 'cl')}</svg>${name[k]}`;
   return `<p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}
     ${deep ? zoomBar(view, '<span id="side"></span>') : `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}<span id="side"></span></div>`}
@@ -280,11 +280,12 @@ function yearCloth(back, kind) {
   const { t, cols } = yearCols(back, kind), min = kind === 'procedure' ? t.month : 0;
   return { ...lineCloth(cols, min, 2, 13, 4.3, kind), n: 12, side: least(min) || count(cols.reduce((a, c) => a + c.list.length, 0)) };
 }
+const thisYear = () => new Date().getFullYear();
 // Written short, and read out in full.
 const outOf = (done, n, when) => `<span aria-hidden="true"><b>${done}</b>/${n}</span><span class="sr">${done} of ${n} ${when}</span>`;
 function yearHead(back) {
   const { y, t, cols } = yearCols(back, 'procedure'), done = cols.reduce((a, c) => a + c.list.length, 0), months = cols.filter((c) => c.min).length;
-  const when = back ? `in ${y}` : 'this year';
+  const when = `in ${y}`;
   return { head: months ? outOf(done, Math.round(target.n / t.span * months), when) : `<b>${done}</b> ${when}`, pace: back ? '' : paceText() };
 }
 function rotationCloth(kind) {

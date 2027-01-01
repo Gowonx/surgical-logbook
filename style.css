@@ -40,8 +40,8 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
 main{isolation:isolate}header,.cloth,.ph .top{isolation:isolate;--out:30px;--melt:52px;background:none;border-image:linear-gradient(var(--teal) calc(100% - var(--melt)),color-mix(in srgb,var(--teal) 95.7%,#0000) calc(100% - var(--melt)*0.875),color-mix(in srgb,var(--teal) 84.4%,#0000) calc(100% - var(--melt)*0.75),color-mix(in srgb,var(--teal) 68.4%,#0000) calc(100% - var(--melt)*0.625),color-mix(in srgb,var(--teal) 50%,#0000) calc(100% - var(--melt)*0.5),color-mix(in srgb,var(--teal) 31.6%,#0000) calc(100% - var(--melt)*0.375),color-mix(in srgb,var(--teal) 15.6%,#0000) calc(100% - var(--melt)*0.25),color-mix(in srgb,var(--teal) 4.3%,#0000) calc(100% - var(--melt)*0.125),#0000) fill 0/0/0 0 var(--out)}
 .cloth{border-image-outset:0 100vmax var(--out);--edge:calc(50% - 50vw)}.cloth,.ph .top{z-index:-1}
 :is(header,.cloth,.ph .top)::before,body::before{content:"";pointer-events:none;z-index:-1;-webkit-mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat;mask:var(--tissue,linear-gradient(#0000,#0000)) 50% 0/390px 300px repeat}
-:is(header,.cloth,.ph .top)::before{position:absolute;inset:0 var(--edge,0px) calc(var(--out)*-1);background:linear-gradient(#fff calc(100% - var(--melt)),#fff0);opacity:.06}
-body::before{position:fixed;inset:0;background:light-dark(rgb(11 93 102/.04),rgb(108 197 203/.06))}body:is(.logging,.ob)::before{display:none}
+:is(header,.cloth,.ph .top)::before{position:absolute;inset:0 var(--edge,0px) calc(var(--out)*-1);background:linear-gradient(#fff calc(100% - var(--melt)),#fff0);opacity:.042}
+body::before{position:fixed;inset:0;background:light-dark(rgb(11 93 102/.028),rgb(108 197 203/.042))}body:is(.logging,.ob)::before{display:none}
 :is(.home,.tosign,.progress,.profile,.badges) header{background:var(--teal);border-image:none}
 /* On the teal pages the cloth carries on from the header: the header's tile ends where the cloth's begins. */
 :root body:is(.home,.tosign,.progress,.profile,.badges) header::before{bottom:2px;background:#fff;-webkit-mask-position:50% 100%;mask-position:50% 100%}
