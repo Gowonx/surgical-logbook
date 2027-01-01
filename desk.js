@@ -78,14 +78,15 @@ const deskCal = () => { const long = longView(); return calendar === 'week' ? 'w
 // The columns of the calendar, each with the days it covers, so that a click can open exactly those cases.
 function calCols(view, kind) {
   const now = new Date();
+  if (zoom) return { min: 0, cols: zoomCols(kind, view) };
   if (view === 'year' || view === 'last') { const { y, t, cols } = yearCols(view === 'last' ? 1 : 0, kind); return { min: kind === 'procedure' ? t.month : 0, cols: cols.map((c, i) => ({ ...c, label: MON[i], from: `${y}-${String(i + 1).padStart(2, '0')}-01`, to: `${y}-${String(i + 1).padStart(2, '0')}-31` })) }; }
   if (view === 'rotation') { const { min, cols } = rotationCols(kind), from = rotationFrom(); return { min, cols: cols.map((c) => { const w = +c.full.replace(/\D/g, '') - 1; return { ...c, label: `Week ${w + 1}`, from: addDays(from, w * 7), to: addDays(from, w * 7 + 6) }; }) }; }
   const made = (from, to, label, full) => ({ label, full, from, to, min: 0, list: cases.filter((c) => c.kind === kind && c.date >= from && c.date <= to) });
   if (view === 'week') return { min: 0, cols: [...Array(7)].map((_, i) => { const d = daysAgo(6 - i), w = new Date(`${d}T12:00`); return made(d, d, i === 6 ? 'Today' : DAYS[w.getDay()].slice(0, 3), `${DAYS[w.getDay()]} ${nice(d).slice(0, -5)}`); }) };
-  return { min: 0, cols: [...Array(12)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k = day(d).slice(0, 7); return made(`${k}-01`, `${k}-31`, MON[d.getMonth()], `${FULL[d.getMonth()]} ${d.getFullYear()}`); }) };
+  return { min: 0, cols: [...Array(12)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k = day(d).slice(0, 7); return { ...made(`${k}-01`, `${k}-31`, MON[d.getMonth()], `${FULL[d.getMonth()]} ${d.getFullYear()}`), zoom: k }; }) };
 }
 function deskCalendar() {
-  const view = deskCal(), long = longView(), kinds = heatKinds(), sets = kinds.map((k) => calCols(view, k)), W = roomW(), GAP = 60, TALL = Math.min(240, Math.max(150, innerHeight * .235));
+  const view = deskCal(), deep = zoomsIn(view), long = longView(), kinds = heatKinds(), sets = kinds.map((k) => calCols(view, k)), W = roomW(), GAP = 60, TALL = Math.min(240, Math.max(150, innerHeight * .235));
   const left = unsigned().length, { head, pace } = view === 'rotation' ? rotationHead() : view === 'year' || view === 'last' ? yearHead(view === 'last' ? 1 : 0) : {};
   // The largest stitch with which every column still fits, side by side and no taller than the page can spare.
   const colW = (a, step) => Math.max(34, a * step + 13), stack = sets.length > 1 && W < 860, fit = (some) => {
@@ -97,13 +98,13 @@ function deskCalendar() {
     }
     return across.map((x) => ({ step, across: x }));
   }, sizes = stack ? sets.flatMap((x) => fit([x])) : fit(sets);
-  const tabs = [['week', 'Week'], [long, { year: 'This year', rotation: 'Rotation', month: '12 months' }[long]], ...(lastYearToo() ? [['last', 'Last year']] : [])];
+  const tabs = [['week', 'Week'], ...(lastYearToo() ? [['last', 'Last year']] : []), [long, { year: 'This year', rotation: 'Rotation', month: '12 months' }[long]]], z = deep && zoomed(zoom);
   const chart = ({ cols, min }, i) => {
     const kind = kinds[i], { step, across } = sizes[i], r = step * .34, { bars, each } = lineCloth(cols, min, across, step, r, kind), w = (across - 1) * step + r * 2 + 4, sum = cols.reduce((a, c) => a + c.list.length, 0); let k = 0;
     return `<figure class="heat" style="flex:${(cols.length * colW(across, step)).toFixed(0)} 1 0"><figcaption>${x12(kind)}<b>${kind === 'procedure' ? 'Procedures' : 'Clerkships'}</b><span>${min ? `minimum ${min}` : sum}${each > 1 ? `, one stitch is ${each} cases` : ''}</span></figcaption><div class="year" style="--cols:${cols.length};--w:${w.toFixed(1)}px">${bars.replace(/<button /g, () => { const c = cols[k++]; return `<button data-from="${c.from}" data-to="${c.to}" data-kind="${kind}" data-label="${esc(c.full)}" `; })}</div></figure>`;
   };
   return `<div class="calhead"><div><p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}</div>
-    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div></div><div class="heats ${stack ? 'piled' : ''}">${sets.map(chart).join('')}</div>`;
+    ${deep ? zoomBar(view, `<button data-from="${z.from}" data-to="${z.to}" data-kind="" data-label="${z.name}${z.up || zoom[0] === 'w' ? '' : ` ${zoom.slice(0, 4)}`}">See the cases</button>`) : `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>`}</div><div class="heats ${stack ? 'piled' : ''}">${sets.map(chart).join('')}</div>`;
 }
 // The three goals nearest to done, from the ones this person has to reach.
 const closest = (list, n) => [...list].sort((a, b) => (a.done >= a.n) - (b.done >= b.n) || !!b.here - !!a.here || !!b.week - !!a.week || b.done / b.n - a.done / a.n).slice(0, n);
@@ -121,8 +122,7 @@ function deskHome() {
   cols.push(`${headLine('Your goals', mine.length ? `<button class="link" data-goal="new">Set a goal</button>` : '')}${closest(mine, 4).map(ownRow).join('') || '<p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button>'}`);
   if (left.length) { const rows = bySupervisor(left); cols.push(`${headLine('Waiting for a signature')}<div class="waiting">${rows.slice(0, 5).map(supRow).join('')}</div><button class="amber" data-do="sign">Get signatures</button>`); }
   if (cols.length < 3) cols.push(`${headLine('Latest', '<button class="link" data-go="cases">See all</button>')}${caseRows(sorted().slice(0, 5), true)}`);
-  const half = form && !form.id && (form.proc || form.dx);
-  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${half ? '<div class="note draft"><p><b>You have an unfinished case.</b></p><button data-go="log">Finish it</button></div>' : ''}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
+  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
 }
 const supRow = ([k, g], i) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span><svg viewBox="0 0 ${Math.min(6, g.length) * 17} 16" width="${Math.min(6, g.length) * 17}" height="16" aria-hidden="true">${g.slice(0, 6).map((c, j) => cross(8.5 + j * 17, 8, c.kind === 'procedure' ? 'op' : 'cl', 5)).join('')}</svg><b>${g.length}</b></button>`;
 
@@ -276,7 +276,7 @@ function deskLog() {
 function deskCount() {
   oneStop();
   const left = problems(form), n = Object.keys(left).length, seamBox = $('seam');
-  const order = (form.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'urgency', 'size', 'age', 'sex', 'setting'] : ['dx', 'age', 'sex', 'setting']).concat(['date', 'hospital', 'rotation', 'notes'].filter((k) => left[k]));
+  const order = fieldOrder(form, left);
   $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save'; $('togo').classList.toggle('ready', !n);
   const now = order.map((k) => k + !left[k]).join(); if (seamBox.dataset.now === now) return; seamBox.dataset.now = now;
   seamBox.innerHTML = order.map((k) => `<button type="button" tabindex="-1" data-to="${k}" data-tip="${ASKED[k]}${left[k] ? '' : ', filled in'}" aria-label="${ASKED[k]}, ${left[k] ? 'still to fill in' : 'filled in'}"><svg viewBox="0 0 20 20" aria-hidden="true">${left[k] ? '<circle cx="10" cy="10" r="3"/>' : cross(10, 10, '', 5.4)}</svg></button>`).join('');
@@ -462,6 +462,7 @@ document.addEventListener('click', (e) => {
   else if (t.closest('#pop') && (d.pick || d.fav)) { stop(); comboPick(b); }
   else if (d.fav && t.closest('.often')) { stop(); useProc(favourites(4)[d.fav]); $('dx').focus({ preventScroll: true }); }
   else if (d.to && !d.from) { stop(); const f = document.querySelector(`#case [data-f="${d.to}"]`), box = f.closest('details'); if (box) box.open = true; (f.querySelector('input:checked') || f.querySelector('input,textarea')).focus(); f.scrollIntoView({ block: 'nearest' }); }
+  else if (d.zoom !== undefined) { stop(); hideTip(); zoomTo(d.zoom); }
   else if (d.from) { stop(); search = ''; filter = { kind: d.kind, proc: '' }; only = { ...NOF, when: 'own', from: d.from, to: d.to, label: d.label }; openCase = null; go('cases'); }
   else if (d.logday) { stop(); logProc(null, null, d.logday); }
   else if (d.leaf) { stop(); readCase(d.leaf); }

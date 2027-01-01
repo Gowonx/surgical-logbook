@@ -85,10 +85,8 @@ const chooser = (name, title, value, shownAs = value) => `<div data-f="${name}">
 /* ---------- views ---------- */
 const views = {
   home() {
-    const half = form && !form.id && (form.proc || form.dx);
     return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}
-      ${half ? '<div class="note draft"><p><b>You have an unfinished case.</b></p><button data-go="log">Finish it</button></div>' : ''}
-      ${backupNote()}
+      ${draftNote()}${backupNote()}
       ${cases.length ? `${homeExam()}${homeGoals()}`
         : `<h2>Your goals will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
@@ -168,6 +166,13 @@ const caseRows = (list, month) => `<div class="thread">${list.map((c, i) => case
 const exampleNote = () => (!tester && cases.some((c) => c.example) ? '<div class="note"><p>This logbook contains example cases.</p><button data-do="noexamples">Remove example cases</button></div>' : '');
 const backupNote = () => (!tester && backupDue() ? `<div class="note"><p><b>Save a backup.</b> ${lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}.` : 'You have not saved one yet.'} Your entries exist only on this device.</p><button data-do="backup">Save backup file</button></div>` : '');
 
+// A case that was started and not saved: its name over the line of stitches from the foot of the form, so the gaps show what is missing.
+function draftNote() {
+  if (!form || form.id || !(form.proc || form.dx)) return '';
+  const left = problems(form), done = fieldOrder(form, left).map((k) => !left[k]), n = Object.keys(left).length, at = (i) => 9 + i * 22, w = done.length * 22;
+  return `<section class="draft"><div class="head"><h2>Unfinished case</h2><button class="link" data-go="log">Finish</button></div><button class="goal" data-go="log"><span class="line"><b>${esc(form.proc || form.dx)}</b><span>${n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save'}</span></span><svg class="sew op" viewBox="0 0 ${w} 18" width="${w}" height="18" aria-hidden="true">${done.map((yes, i) => `${yes && done[i + 1] ? `<path class="join" d="M${at(i)} 9h22"/>` : ''}${yes ? cross(at(i), 9, '', 5.2) : `<circle cx="${at(i)}" cy="9" r="2.2"/>`}`).join('')}</svg></button></section>`;
+}
+
 // Which specialty a case belongs to: from its procedure list, or else from the rotation it was logged under.
 function specialty(c) {
   if (c.list === 'intern') return FIELDS.find((f) => f.name === c.group)?.key || '';
@@ -207,15 +212,43 @@ const needRow = (n) => {
 // exam target see the year, students see their rotation by week, and everyone else sees the last six months.
 let calendar = ''; // what the person chose. Until then: the view with a minimum line if there is one, or else the week
 const longView = () => (hasTarget() ? 'year' : me.level === 'student' && department() ? 'rotation' : 'month');
+// A month on Home opens into its weeks, and a week into its days. Every month has four weeks, numbered through the year: January has 1 to 4,
+// February 5 to 8, December 45 to 48. The fourth also holds the days from the 29th on. On a rotation, its own weeks open.
+let zoom = ''; // '2026-12' is a month, '2026-12/3' its last week, 'w0' the first week of a rotation, '' the whole chart
+function zoomed(id) {
+  const two = (n) => String(n).padStart(2, '0');
+  if (id[0] === 'w') { const from = addDays(rotationFrom(), id.slice(1) * 7); return { name: `Week ${+id.slice(1) + 1}`, from, to: addDays(from, 6), up: '' }; }
+  const [k, w] = id.split('/'), m = +k.slice(5), end = new Date(+k.slice(0, 4), m, 0).getDate();
+  return w ? { name: `Week ${(m - 1) * 4 + +w + 1}`, from: `${k}-${two(w * 7 + 1)}`, to: `${k}-${w === '3' ? end : two(w * 7 + 7)}`, up: k } : { name: FULL[m - 1], from: `${k}-01`, to: `${k}-${end}`, up: '' };
+}
+// The same cases are counted as in the chart it was opened from, so the numbers add up.
+function zoomCols(kind, view) {
+  const z = zoomed(zoom), all = (view === 'rotation' ? rotationCases() : cases).filter((c) => (kind === 'procedure' && (view === 'year' || view === 'last') ? counts(c) : c.kind === kind) && c.date >= z.from && c.date <= z.to);
+  const made = (x) => ({ ...x, list: all.filter((c) => c.date >= x.from && c.date <= x.to), min: 0, ahead: x.from > day() }), on = (d) => `${+d.slice(8)} ${FULL[d.slice(5, 7) - 1]}`;
+  if (/^\d{4}-\d\d$/.test(zoom)) return [0, 1, 2, 3].map((i) => { const x = zoomed(`${zoom}/${i}`); return made({ ...x, label: x.name, full: `${x.name}, ${+x.from.slice(8)} to ${on(x.to)}`, zoom: x.from > day() ? '' : `${zoom}/${i}` }); });
+  const days = []; for (let d = z.from; d <= z.to; d = addDays(d, 1)) { const name = DAYS[new Date(`${d}T12:00`).getDay()]; days.push(made({ from: d, to: d, label: `${name.slice(0, 3)}<i>${+d.slice(8)}</i>`, full: `${name} ${on(d)}` })); }
+  return days;
+}
+// The way back out, in the place of the choices above the chart.
+const zoomBar = (view, more = '') => { const z = zoomed(zoom), up = z.up ? zoomed(z.up).name : { rotation: 'Rotation', month: 'Months' }[view] || zoom.slice(0, 4); return `<div class="by out"><button data-zoom="${z.up}" aria-label="Back to ${up}">${icon('back')}${up}</button><b>${z.name}</b>${more}</div>`; };
+const zoomsIn = (view) => { if (zoom && (view === 'week' || (zoom[0] === 'w') !== (view === 'rotation'))) zoom = ''; return !!zoom; };
+function zoomTo(id) {
+  const was = zoom, into = id.length > was.length, y = scrollY, spot = (x) => { const b = document.querySelector(`.year [data-zoom="${x}"]`), r = b?.getBoundingClientRect(), p = b?.closest('.year').getBoundingClientRect(); return r ? (r.left + r.width / 2 - p.left) / p.width * 100 : 50; };
+  const from = into ? spot(id) : 0;
+  zoom = id; show(false); scrollTo(0, y);
+  const x = into ? from : spot(was);
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.querySelectorAll('.cloth .year,.top .year').forEach((el) => { el.style.transformOrigin = `${x}% 100%`; el.animate([{ transform: `scaleX(${into ? .2 : 1.6})`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' }); });
+  document.querySelector('.by [data-zoom],.by [aria-pressed=true]')?.focus({ preventScroll: true });
+}
 function calendarCloth() {
   const now = new Date(), left = unsigned().length, long = longView(), lastYear = hasTarget() && cases.some((c) => counts(c) && c.date.startsWith(String(now.getFullYear() - 1)));
-  const view = calendar === 'week' || (!calendar && long === 'month') ? 'week' : calendar === 'last' && lastYear ? 'last' : long, plainView = view === 'week' || view === 'month';
-  const kinds = heatKinds(), pages = kinds.map((k) => (plainView ? plainCloth(view === 'week', k) : view === 'rotation' ? rotationCloth(k) : yearCloth(view === 'last' ? 1 : 0, k))), { head, pace } = plainView ? {} : view === 'rotation' ? rotationHead() : yearHead(view === 'last' ? 1 : 0);
+  const view = calendar === 'week' || (!calendar && long === 'month') ? 'week' : calendar === 'last' && lastYear ? 'last' : long, plainView = view === 'week' || view === 'month', deep = zoomsIn(view);
+  const kinds = heatKinds(), pages = kinds.map((k) => (deep ? zoomCloth(k, view) : plainView ? plainCloth(view === 'week', k) : view === 'rotation' ? rotationCloth(k) : yearCloth(view === 'last' ? 1 : 0, k))), { head, pace } = plainView ? {} : view === 'rotation' ? rotationHead() : yearHead(view === 'last' ? 1 : 0);
   if (!kinds.includes(heatKind)) heatKind = kinds[0];
-  const tabs = [['week', 'Week'], [long, { year: 'Year', rotation: 'Rotation', month: 'Months' }[long]], ...(lastYear ? [['last', 'Last year']] : [])], shape = { week: 'days', month: 'months', rotation: 'rotation' }[view] || 'year12';
+  const tabs = [['week', 'Week'], ...(lastYear ? [['last', 'Last year']] : []), [long, { year: 'Year', rotation: 'Rotation', month: 'Months' }[long]]], shape = deep ? (zoom.length === 7 ? 'rotation' : 'span') : { week: 'days', month: 'months', rotation: 'rotation' }[view] || 'year12';
   const name = { procedure: view === 'year' || view === 'last' ? (kinds.length > 1 ? 'Procedures' : 'Procedures assisted or performed') : 'Procedures', clerked: 'Clerkships' }, tag = (k) => `<svg viewBox="0 0 12 12" aria-hidden="true">${cross(6, 6, k === 'procedure' ? 'op' : 'cl')}</svg>${name[k]}`;
   return `<p class="sum">${head || `<b>${cases.length}</b> ${cases.length === 1 ? 'case' : 'cases'}`}${left ? `, <button data-go="cases"><b>${left}</b> not signed</button>` : cases.length && cases.every((c) => c.sign || verified(c)) ? ', all signed' : ''}</p>${pace ? `<p class="pace">${pace}</p>` : ''}
-    <div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}<span id="side"></span></div>
+    ${deep ? zoomBar(view, '<span id="side"></span>') : `<div class="by" role="group" aria-label="Show cases by">${tabs.map(([k, t]) => `<button data-cal="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}<span id="side"></span></div>`}
     <div class="pages" id="pages">${pages.map((x, i) => `<div class="page" role="group" aria-label="${name[kinds[i]]}" data-kind="${kinds[i]}" data-side="${x.side}"><div class="year ${shape}" style="--cols:${x.n}">${x.bars}</div>${x.each > 1 ? `<p class="each">One stitch is about ${x.each} cases</p>` : ''}</div>`).join('')}</div>
     <div class="legend">${kinds.length > 1 ? kinds.map((k) => `<button data-heat="${k}">${tag(k)}</button>`).join('') : `<span>${tag(kinds[0])}</span>`}</div>`;
 }
@@ -239,13 +272,20 @@ document.addEventListener('scroll', (e) => { if (e.target.id === 'pages') drawHe
 
 const kindCount = (n, kind) => `${n} ${kind === 'procedure' ? 'procedure' : 'clerkship'}${n === 1 ? '' : 's'}`;
 const least = (n) => (n ? `minimum ${n}` : '');
+function zoomCloth(kind, view) {
+  const cols = zoomCols(kind, view), weeks = zoom.length === 7;
+  return { ...(weeks ? lineCloth(cols, 0, 4, 18, 5.6, kind) : lineCloth(cols, 0, 2, 20, 6.3, kind)), n: cols.length, side: kindCount(cols.reduce((a, c) => a + c.list.length, 0), kind) };
+}
 function yearCloth(back, kind) {
   const { t, cols } = yearCols(back, kind), min = kind === 'procedure' ? t.month : 0;
   return { ...lineCloth(cols, min, 2, 13, 4.3, kind), n: 12, side: least(min) || count(cols.reduce((a, c) => a + c.list.length, 0)) };
 }
+// Written short, and read out in full.
+const outOf = (done, n, when) => `<span aria-hidden="true"><b>${done}</b>/${n}</span><span class="sr">${done} of ${n} ${when}</span>`;
 function yearHead(back) {
   const { y, t, cols } = yearCols(back, 'procedure'), done = cols.reduce((a, c) => a + c.list.length, 0), months = cols.filter((c) => c.min).length;
-  return { head: `<b>${done}</b>${months ? ` of ${Math.round(target.n / t.span * months)}` : ''} ${back ? `in ${y}` : 'this year'}`, pace: back ? '' : paceText() };
+  const when = back ? `in ${y}` : 'this year';
+  return { head: months ? outOf(done, Math.round(target.n / t.span * months), when) : `<b>${done}</b> ${when}`, pace: back ? '' : paceText() };
 }
 function rotationCloth(kind) {
   const { min, cols } = rotationCols(kind);
@@ -253,7 +293,7 @@ function rotationCloth(kind) {
 }
 function rotationHead() {
   const { past } = rotationCols('procedure'), goals = once(deptGoals()), need = goals.reduce((a, g) => a + g.n, 0), done = goals.reduce((a, g) => a + Math.min(g.done, g.n), 0), weeks = (department().weeks || ROTATION) - past;
-  return { head: `<b>${done}</b> of ${need} this rotation`, pace: done >= need ? 'Every rotation goal is done.' : `${need - done} to go${weeks > 1 ? `, with ${weeks} weeks left` : weeks === 1 ? ' in the last week' : ''}.` };
+  return { head: outOf(done, need, 'this rotation'), pace: done >= need ? 'Every rotation goal is done.' : `${need - done} to go${weeks > 1 ? `, with ${weeks} weeks left` : weeks === 1 ? ' in the last week' : ''}.` };
 }
 // Without a minimum the cloth grows upwards to make room. Past its limit, one stitch stands for a few cases and the page says so.
 function plainCloth(weekly, kind) {
@@ -261,14 +301,14 @@ function plainCloth(weekly, kind) {
   const cols = [...Array(weekly ? 7 : 6)].map((_, i) => {
     const d = weekly ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i) : new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
     const n = cases.filter((c) => c.kind === kind && (weekly ? c.date === day(d) : c.date.startsWith(day(d).slice(0, 7)))).length;
-    return { label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n };
+    return { zoom: weekly ? '' : day(d).slice(0, 7), label: weekly ? (i === 6 ? 'Today' : DAYS[d.getDay()].slice(0, 3)) : MON[d.getMonth()], full: weekly ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : `${FULL[d.getMonth()]} ${d.getFullYear()}`, n };
   });
   const top = Math.max(...cols.map((x) => x.n)), each = Math.max(1, Math.ceil(top / (ACROSS * MOST))), rows = Math.max(LEAST, Math.ceil(top / each / ACROSS));
   const say = (x) => `${x.full}: ${kindCount(x.n, kind)}`;
   const w = weekly ? 46 : 52, edge = (w - (ACROSS - 1) * STEP) / 2;
   const bars = cols.map((x) => {
     const all = Math.ceil(x.n / each);
-    return `<button data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 ${w} ${rows * STEP}" aria-hidden="true">${[...Array(Math.max(all, ACROSS * LEAST))].map((_, k) => {
+    return `<button ${opens(x)} data-month="${say(x)}" aria-label="${say(x)}"><svg viewBox="0 0 ${w} ${rows * STEP}" aria-hidden="true">${[...Array(Math.max(all, ACROSS * LEAST))].map((_, k) => {
       const cx = edge + (k % ACROSS) * STEP, cy = (rows - Math.floor(k / ACROSS)) * STEP - STEP / 2;
       return k < all ? cross(cx, cy, kind === 'procedure' ? 'op' : 'cl', weekly ? 6.3 : 5.5) : `<circle cx="${cx}" cy="${cy}" r="1.3"/>`;
     }).join('')}</svg>${x.label}<b>${x.n}</b></button>`;
@@ -323,6 +363,7 @@ function show(focus = true) {
   if (v !== 'sign') signing = null; else if (!signing) signing = { step: 1, ids: new Set() };
   $('nav').hidden = !me || !!first;
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  if (v !== 'home') zoom = '';
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
   $('title').textContent = { home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
@@ -370,6 +411,8 @@ function mark(root, errors) {
   return !first;
 }
 
+// The fields in the order of the form. The date, place and notes start out fine, so they only take a spot when they need fixing.
+const fieldOrder = (f, left) => (f.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'urgency', 'size', 'age', 'sex', 'setting'] : ['dx', 'age', 'sex', 'setting']).concat(['date', 'hospital', 'rotation', 'notes'].filter((k) => left[k]));
 // What still has to be filled in or fixed, by field.
 function problems(f) {
   const e = {}, op = f.kind === 'procedure', has = (k) => String(f[k] || '').trim();
@@ -392,9 +435,8 @@ function countLeft() {
   if (!$('togo')) return;
   if (wide()) return deskCount();
   // One stitch for each field, in the order they appear, so a gap in the line points to the field that is missing.
-  // The date, place and notes start out fine, so they only take a spot when they need fixing.
   const left = problems(form), n = Object.keys(left).length;
-  const order = (form.kind === 'procedure' ? ['proc', 'dx', 'ind', 'role', 'urgency', 'size', 'age', 'sex', 'setting'] : ['dx', 'age', 'sex', 'setting']).concat(['date', 'hospital', 'rotation', 'notes'].filter((k) => left[k]));
+  const order = fieldOrder(form, left);
   $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save';
   $('seam').innerHTML = stitches(order.map((k) => !left[k]));
 }
@@ -519,8 +561,10 @@ function pick(b) {
   }
   $('picker').close();
   keepDraft();
-  const y = scrollY; show(false); scrollTo(0, y); $('proc').focus({ preventScroll: true });
+  const y = scrollY; show(false); scrollTo(0, y); nextField();
 }
+// Once the procedure is chosen, the cursor waits in the next empty line.
+const nextField = () => $(['dx', 'ind'].find((k) => !form[k]) || 'proc').focus({ preventScroll: true });
 
 /* ---------- files ---------- */
 async function deliver(blob, filename) {
@@ -636,8 +680,14 @@ function examples() {
 }
 
 /* ---------- events ---------- */
+// The ring around what is chosen is for people who move with the keyboard. A tap or a click shows none: in a line of text the cursor is enough.
+const byTouch = (on) => document.documentElement.classList.toggle('touch', on);
+byTouch(matchMedia('(pointer:coarse)').matches);
+document.addEventListener('pointerdown', () => byTouch(true), true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) byTouch(false); }, true);
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
+  if (zoom && e.target.closest('#nav a[href="#home"]')) zoomTo('');
   if (!b) return;
   const d = b.dataset;
   if (b.id === 'proc') openPicker();
@@ -646,9 +696,10 @@ document.addEventListener('click', async (e) => {
   else if (d.pick) pick(b);
   else if (d.go) { openCase = null; go(d.go); }
   else if (d.open) { openCase = d.open; go('cases'); }
-  else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); $('proc').focus({ preventScroll: true }); }
+  else if (d.fav) { $('picker').close(); useProc(favourites(4)[d.fav]); nextField(); }
   else if (d.filter) { filter[d.filter] = filter[d.filter] === d.v ? '' : d.v; shown = 50; document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', filter[x.dataset.filter] === x.dataset.v)); $('list').innerHTML = caseList(); }
   else if (d.skill) { filter = { kind: '', proc: d.skill }; search = ''; openCase = null; go('cases'); }
+  else if (d.zoom !== undefined) zoomTo(d.zoom);
   else if (d.month) toast(d.month);
   else if (d.heat) showHeat(d.heat, true);
   else if (d.cal) { calendar = ['week', 'last'].includes(d.cal) ? d.cal : 'long'; Store.set('calendar', calendar).catch(() => {}); show(false); document.querySelector(`[data-cal=${d.cal}]`).focus({ preventScroll: true }); }

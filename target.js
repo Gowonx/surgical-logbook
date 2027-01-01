@@ -113,6 +113,7 @@ const rotationCases = () => { const from = me.start ? rotationFrom() : ''; retur
 // Columns are { label, full, list, min, ahead }. Holes stop at the minimum, and extra cases start again above the line.
 // With no minimum there is no line, and a few holes show where stitches will go.
 const EXTRA = 8; // rows above the line before the rest is written as a number
+const opens = (c) => (c.zoom ? `data-zoom="${c.zoom}" aria-description="Shows its ${c.zoom.length === 7 ? 'weeks' : 'days'}"` : '');
 function lineCloth(cols, min, across, step, r, kind) {
   const each = Math.max(1, Math.ceil(min / (across * 10))), m = Math.ceil(min / each), line = Math.ceil(m / across), over = (c) => Math.max(0, Math.ceil(c.list.length / each) - m);
   const up = Math.min(EXTRA, Math.max(min ? 1 : 3, ...cols.map((c) => Math.ceil(over(c) / across)))), more = cols.some((c) => over(c) > EXTRA * across), w = (across - 1) * step + r * 2 + 4, edge = r + 2, gap = min ? 7 : 0, tall = (line + up) * step + gap + (more ? 14 : 0), lineY = tall - line * step - gap / 2;
@@ -120,16 +121,16 @@ function lineCloth(cols, min, across, step, r, kind) {
   const bars = cols.map((c, k) => {
     const n = Math.ceil(c.list.length / each), holes = min ? (c.min ? m : 0) : across * 3, shown = Math.min(n, m + EXTRA * across);
     const at = (i) => { const j = i < m ? i : i - m, row = Math.floor(j / across); return [edge + (j % across) * step, tall - row * step - step / 2 - (i < m ? 0 : line * step + gap)]; };
-    return `<button data-month="${esc(say(c))}" aria-label="${esc(say(c))}"><svg viewBox="0 0 ${w} ${tall}" aria-hidden="true">${[...Array(Math.max(shown, holes))].map((_, i) => { const [x, y] = at(i); return i < shown ? cross(x, y, kind === 'procedure' ? 'op' : 'cl', r) : `<circle cx="${x}" cy="${y}" r="1.5"/>`; }).join('')}${n > shown ? `<text x="${w / 2}" y="10">+${(n - shown) * each}</text>` : ''}${k || !min ? '' : `<path class="min" d="M${-w} ${lineY}H${w * cols.length * 9}"/>`}</svg>${c.label}<b class="${c.min && c.list.length >= c.min ? 'met' : ''}">${c.ahead ? '–' : c.list.length}</b></button>`;
+    return `<button ${opens(c)} data-month="${esc(say(c))}" aria-label="${esc(say(c))}"><svg viewBox="0 0 ${w} ${tall}" aria-hidden="true">${[...Array(Math.max(shown, holes))].map((_, i) => { const [x, y] = at(i); return i < shown ? cross(x, y, kind === 'procedure' ? 'op' : 'cl', r) : `<circle cx="${x}" cy="${y}" r="1.5"/>`; }).join('')}${n > shown ? `<text x="${w / 2}" y="10">+${(n - shown) * each}</text>` : ''}${k || !min ? '' : `<path class="min" d="M${-w} ${lineY}H${w * cols.length * 9}"/>`}</svg>${c.label}<b class="${c.min && c.list.length >= c.min ? 'met' : ''}">${c.ahead ? '–' : c.list.length}</b></button>`;
   }).join('');
   return { bars, each };
 }
 function yearCols(back, kind) {
   const now = new Date(), y = now.getFullYear() - back, t = targetNow();
-  return { y, t, cols: MON.map((name, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return { label: name[0], full: `${FULL[i]} ${y}`, list: cases.filter((c) => c.date.startsWith(k) && (kind === 'procedure' ? counts(c) : c.kind === kind)), min: kind === 'procedure' && k >= target.from.slice(0, 7) && k <= target.by.slice(0, 7) ? t.month : 0, ahead: !back && i > now.getMonth() }; }) };
+  return { y, t, cols: MON.map((name, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return { zoom: !back && i > now.getMonth() ? '' : k, label: name[0], full: `${FULL[i]} ${y}`, list: cases.filter((c) => c.date.startsWith(k) && (kind === 'procedure' ? counts(c) : c.kind === kind)), min: kind === 'procedure' && k >= target.from.slice(0, 7) && k <= target.by.slice(0, 7) ? t.month : 0, ahead: !back && i > now.getMonth() }; }) };
 }
 function rotationCols(kind) {
   const weeks = department().weeks || ROTATION, from = rotationFrom(), list = rotationCases().filter((c) => c.kind === kind), d = department(), at = (n) => { const x = new Date(`${from}T12:00`); x.setDate(x.getDate() + n); return day(x); };
   const past = Math.max(0, Math.floor((new Date(`${day()}T12:00`) - new Date(`${from}T12:00`)) / 864e5 / 7 + 0.01)), all = Math.max(weeks, past + 1), first = Math.max(0, Math.min(all - 6, past - 4)), last = Math.min(all, first + 6), min = Math.ceil(once(d.goals.map((g) => ({ what: g[1], n: g[2] }))).filter((g) => isClerking(g.what) === (kind === 'clerked')).reduce((a, g) => a + g.n, 0) / weeks);
-  return { min, past, cols: [...Array(last - first)].map((_, i) => { const w = first + i; return { label: all > 4 ? `Wk ${w + 1}` : `Week ${w + 1}`, full: `Week ${w + 1}`, list: list.filter((c) => c.date >= at(w * 7) && c.date < at(w * 7 + 7)), min: w < weeks ? min : 0, ahead: w > past }; }) };
+  return { min, past, cols: [...Array(last - first)].map((_, i) => { const w = first + i; return { zoom: w > past ? '' : `w${w}`, label: all > 4 ? `Wk ${w + 1}` : `Week ${w + 1}`, full: `Week ${w + 1}`, list: list.filter((c) => c.date >= at(w * 7) && c.date < at(w * 7 + 7)), min: w < weeks ? min : 0, ahead: w > past }; }) };
 }
