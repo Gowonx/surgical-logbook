@@ -316,8 +316,14 @@ function deskSign() {
     const [sets] = split(chooseView(), 'fieldset');
     return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-go="${signing.back || 'cases'}">${icon('back')}${signing.back ? 'Back' : 'Cases'}</button><h2>Which cases will be signed?</h2>${sets}</div><aside class="leaf one"><div class="stay"><h2 id="tkn"></h2><p class="mute">Tick the cases one supervisor will sign. ${SRV && trains().length ? 'Next, you choose who that is. They do not have to be with you.' : `Next, they check the list and sign on this screen with ${matchMedia('(any-pointer:coarse)').matches ? 'a finger, the mouse or the trackpad' : 'the mouse or trackpad'}.`}</p><button class="amber wide" data-do="signnext"></button></div></aside></section>`;
   }
-  const [form] = split(padView(), '#signform'), [checks, rest] = split(padView(), '.check'), t = parts(rest);
-  return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-do="signback">${icon('back')}Back</button>${t.querySelector('h2').outerHTML}${t.querySelector('.mute').outerHTML}<div class="checks">${checks}</div></div><aside class="leaf one"><div class="stay">${form.replace('with a finger', 'with a finger, the mouse or the trackpad')}</div></aside></section>`;
+  const [form] = split(padView(), '#signform'), list = toCheck(), n = list.length;
+  return padPage(`<h2>${n === 1 ? 'Check this case' : `Check these ${n} cases`}</h2><p class="mute">${n === 1 ? 'If something is wrong, hand it back and ask for it to be corrected first.' : 'Open a line to read the whole case, or to leave it out.'}</p>
+    <div class="siglines">${list.map((c) => `<details class="sigline" ${n === 1 ? 'open' : ''}><summary><span><b>${esc(caseTitle(c))}</b>${c.kind === 'procedure' ? `<span class="mute">${esc(c.dx)}</span>` : ''}</span><span class="mute">${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkship'}<i>, </i><br>${nice(c.date)}</span></summary><div class="check"><dl>${checkRows(c)}</dl>${n > 1 ? leaveOut(c) : ''}</div></details>`).join('')}</div>`, form.replace('with a finger', 'with a finger, the mouse or the trackpad'), 'data-do="signback"');
+}
+// A supervisor signs on a page of their own: whose logbook it is, what they sign for, and the pad. The menu of the trainee is not on it.
+function padPage(left, form, back) {
+  const place = me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital;
+  return `<section class="padpage"><div class="padtop"><p><b>${esc(me.name || 'Your trainee')}</b><span>${esc(levelText(me))}, ${esc(place)}</span></p><button class="ghost" ${back}>Hand back</button></div><div class="padgrid"><div class="padlist">${left}<button class="amber padjump" data-desk="topad">Go to the signature</button></div><aside class="padform"><div>${form}</div></aside></div></section>`;
 }
 
 /* ---------- Logging a case: the operation on the left page, the patient and the place on the right ---------- */
@@ -531,7 +537,7 @@ const DO = {
   noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
   closeleaf() { leafOpen = false; document.querySelector('.sheet.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
   tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { askDelete(); }, delno() { $('askdel').close(); }, delyes() { $('askdel').close(); deleteTicked(); }, async delbackup(b) { const was = lastBackup; await actions.backup(); if (lastBackup !== was) { b.textContent = 'Backup saved'; b.disabled = true; } }, tknone() { ticked.clear(); drawTicks(); },
-  another() { another = true; saveCase(); },
+  another() { another = true; saveCase(); }, topad() { document.querySelector('.padform').scrollIntoView({ block: 'start' }); document.querySelector('.padform input').focus({ preventScroll: true }); },
 };
 document.addEventListener('click', (e) => {
   if (!wide()) return;

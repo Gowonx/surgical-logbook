@@ -686,6 +686,7 @@ const actions = {
   signnext() { if (SRV && trains().length) return openSend([...signing.ids], 'sign'); signing.step = 2; signing.chose = true; guessSigner(); show(); },
   signback() { if (signing.back && !signing.chose) go(signing.back); else if (signing.single) { openCase = [...signing.ids][0]; go('cases'); } else { signing.step = 1; show(); } },
   inkclear() { signing.ink = ''; drawInk(); },
+  signwait() { $('others').close(); }, signall() { $('others').close(); return saveSign('all'); }, signthese() { $('others').close(); return saveSign('these'); },
   keepsign() { $('unsign').close(); },
   async unsignsave() { $('unsign').close(); await saveCase(true); },
   noproc() { filter.proc = ''; show(false); },
@@ -780,7 +781,9 @@ document.addEventListener('click', async (e) => {
   else if (d.by) { groupBy = d.by; Store.set('groupBy', groupBy).catch(() => {}); show(false); document.querySelector('[data-by]').focus({ preventScroll: true }); }
   else if (d.sign) startSign([d.sign]);
   else if (d.unsign) removeSign(d.unsign);
-  else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); signing.ink = ''; const y = scrollY; show(false); scrollTo(0, y); }
+  else if (d.leave) { signing.name = $('sname').value; signing.post = $('spost').value; signing.ids.delete(d.leave); const y = scrollY, at = signing, ink = at.ink; show(false); scrollTo(0, y); document.querySelector('.sigline summary')?.focus({ preventScroll: true });
+    // Once it is back, a signature drawn without it no longer stands.
+    toast('Left out. It stays unsigned.', 'Undo', () => { if (signing !== at || !$('signform')) return; at.name = $('sname').value; at.post = $('spost').value; if (at.ink !== ink) at.ink = ''; at.ids.add(d.leave); show(false); scrollTo(0, y); }); }
   else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); }
   else if (d.edit) editCase(d.edit);
   else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }

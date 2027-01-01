@@ -70,14 +70,19 @@ function tickCount() {
   if ($('tkn')) $('tkn').textContent = n ? `${count(n)} ticked` : 'Nothing ticked yet';
   document.querySelectorAll('[data-tickall]').forEach((x) => { x.textContent = [...document.querySelectorAll(`[data-g="${x.dataset.tickall}"]`)].every((t) => t.checked) ? 'Untick all' : 'Tick all'; });
 }
+const caseTitle = (c) => (c.kind === 'procedure' ? c.proc : c.dx);
+// Everything a supervisor signs for in one case.
+function checkRows(c) {
+  const op = c.kind === 'procedure', rows = [['Diagnosis', c.dx], op && asks('ind') && ['Indication', c.ind], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], ...detailRows(c), ['Patient', whoText(c)], ['Place', placeText(c)], ['Supervisor', c.sup]];
+  return rows.filter((r) => r && r[1]).map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('');
+}
+const leaveOut = (c) => `<button type="button" class="link" data-leave="${esc(c.id)}" aria-label="Leave out ${esc(caseTitle(c))}">Leave out</button>`;
+const toCheck = () => sorted().filter((c) => signing.ids.has(c.id));
 function padView() {
-  const list = sorted().filter((c) => signing.ids.has(c.id)), n = list.length;
+  const list = toCheck(), n = list.length;
   return `<button class="link back" data-do="signback">${icon('back')}Back</button>
     <h2>${n === 1 ? 'Check this case' : `Check these ${n} cases`}</h2><p class="mute">For the supervisor. If something is wrong, go back${n > 1 ? ' or leave that case out' : ''} and ask for it to be corrected first.</p>
-    ${list.map((c) => {
-      const op = c.kind === 'procedure', rows = [['Diagnosis', c.dx], op && asks('ind') && ['Indication', c.ind], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], ...detailRows(c), ['Patient', whoText(c)], ['Place', placeText(c)], ['Supervisor', c.sup]];
-      return `<section class="check"><div class="gh"><h3 class="cap">${esc(op ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${rows.filter((r) => r && r[1]).map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${n > 1 ? `<button type="button" class="link" data-leave="${esc(c.id)}" aria-label="Leave out ${esc(op ? c.proc : c.dx)}">Leave out</button>` : ''}</section>`;
-    }).join('')}
+    ${list.map((c) => `<section class="check"><div class="gh"><h3 class="cap">${esc(c.kind === 'procedure' ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${checkRows(c)}</dl>${n > 1 ? leaveOut(c) : ''}</section>`).join('')}
     <form id="signform" novalidate>${card(field('sname', 'Name', signing.name, 'maxlength="80" placeholder="Supervisor’s name"') + field('spost', 'Position', signing.post, 'maxlength="60" list="posts" placeholder="Such as Consultant"'), 'Supervisor')}
     <datalist id="posts"><option value="Consultant"><option value="Specialist"><option value="Registrar"><option value="Senior resident"></datalist>
     <div data-f="ink"><div class="gh"><h3 class="cap">Signature</h3><button type="button" class="link" data-do="inkclear">Clear</button></div>
@@ -86,7 +91,15 @@ function padView() {
     <button class="amber wide">Sign ${count(n)}</button></form>`;
 }
 
-async function saveSign() {
+// The same person, however the title or the first name is written: "Dr A. Kilima" and "Kilima".
+const samePerson = (a, b) => { const [x, y] = [a, b].map((s) => noTitle(s).split(' ')); return x.join(' ') === y.join(' ') || x[x.length - 1] === y[y.length - 1]; };
+// When some of the cases name another supervisor, that is said once before the signature is saved.
+function askOthers(list, others) {
+  const n = list.length, k = others.length, who = esc(signing.name), named = bySupervisor(others), rest = named.slice(3).reduce((a, [, g]) => a + g.length, 0);
+  $('others').innerHTML = `<h2 id="othersTitle">${n === 1 ? 'This case names' : k === n ? `All ${n} cases name` : k === 1 ? 'One of these cases names' : `${k} of these ${n} cases name`} another supervisor</h2><p>${n === 1 ? esc(others[0].sup) : named.slice(0, 3).map(([, g]) => `${esc(g[0].sup)} on ${g.length}`).join(', ')}${rest ? ` and others on ${rest}` : ''}.</p>${k < n ? `<button class="wide" data-do="signthese">Sign only the other ${n - k === 1 ? 'one' : n - k}</button>` : ''}<button class="wide" data-do="signall">${who} signs ${n === 1 ? 'it' : `all ${n}`}</button><button class="wide main" data-do="signwait" autofocus>Go back</button>`;
+  $('others').showModal();
+}
+async function saveSign(sure) {
   const v = (id) => $(id).value.trim(), e = {};
   signing.name = v('sname'); signing.post = v('spost');
   if (!signing.name) e.sname = 'Enter the supervisor’s name.';
@@ -94,6 +107,9 @@ async function saveSign() {
   if (!signing.post) e.spost = 'Enter their position.';
   if (inkLength(signing.ink) < 60) e.ink = 'Sign in the box above.';
   if (!mark($('signform'), e)) return;
+  const list = toCheck(), others = list.filter((c) => c.sup.trim() && !samePerson(c.sup, signing.name));
+  if (others.length && !sure) return askOthers(list, others);
+  if (sure === 'these') others.forEach((c) => signing.ids.delete(c.id));
   const sign = cleanSign({ id: uid(), name: signing.name, post: signing.post, at: Date.now(), ink: signing.ink });
   const done = cases.filter((c) => signing.ids.has(c.id) && !c.sign).map((c) => ({ ...c, sign }));
   if (!done.length) return;
@@ -102,7 +118,10 @@ async function saveSign() {
   cases = cases.map((c) => now.get(c.id) || c);
   openCase = signing.single && !signing.back ? done[0].id : null;
   go(signing.back || 'cases');
-  toast(`${count(done.length)} signed by ${sign.name}`);
+  toast(`${count(done.length)} signed by ${sign.name}`, 'Undo', async () => {
+    const back = cases.filter((c) => c.sign?.id === sign.id).map(({ sign: gone, ...c }) => c), was = new Map(back.map((c) => [c.id, c]));
+    try { await Store.put(back); cases = cases.map((c) => was.get(c.id) || c); show(false); } catch (x) { failed(x); }
+  }, 20000);
 }
 async function removeSign(id) {
   const c = cases.find((x) => x.id === id), { sign, ...rest } = c;

@@ -31,7 +31,7 @@ function reviewRow(r, i) {
   const counted = r.lines.filter((l) => l.what), met = counted.filter((l) => lineNow(l) >= l.n).length;
   return `<details class="mtrev" ${i ? '' : 'open'}><summary><span><b>${nice(r.date)}</b> ${esc(r.who)}</span><span class="mute">${!counted.length ? '' : r.date === day() ? `${pl(counted.length, 'new goal')}` : `${met} of ${counted.length} done`}</span></summary><div>
     <p class="mute">${count(r.sum.n)} from ${nice(r.since)}${r.sum.ops ? `, ${r.sum.own} of ${r.sum.ops} procedures done yourself` : ''}.</p>${r.lines.length ? linesNow(r.lines) : '<p>Nothing was written down.</p>'}
-    <div class="mtsig">${r.sign ? `${inkSvg(r.sign.ink, `role="img" aria-label="Signature of ${esc(r.sign.name)}"`)}<p><b>${esc(r.sign.name)}</b><br><span class="mute">${esc(r.sign.post)}, signed ${signedOn(r.sign)}</span></p>` : '<p class="mute">Not signed</p>'}</div>
+    <div class="mtsig">${r.sign ? `${inkSvg(r.sign.ink, `role="img" aria-label="Signature of ${esc(r.sign.name)}"`)}<p><b>${esc(r.sign.name)}</b><br><span class="mute">${esc(r.sign.post)}, signed ${signedOn(r.sign)}</span></p>` : `<p class="mute">Not signed</p><button data-mt="late" data-id="${esc(r.id)}">Sign now</button>`}</div>
     ${r.next && r.next >= day() ? `<p class="mute">Next review: ${nice(r.next)}</p>` : ''}<p class="mtdo"><button data-mt="print" data-id="${esc(r.id)}">Print</button><button class="link danger" data-mt="del" data-id="${esc(r.id)}">Delete</button></p></div></details>`;
 }
 const ABOUT = ['Your cases since the last review', 'From watching to working alone', 'Where you stand on the way to your number', 'What you have done, group by group', 'What you have never done', 'Who still has to sign'];
@@ -96,7 +96,7 @@ function signPage() {
 }
 
 /* ---------- the meeting itself ---------- */
-DESK.meeting = () => { if (!meet?.on) { signing = null; return beforeMeeting(); } return meetingPage(); };
+DESK.meeting = () => { const r = !meet?.on && signing?.late && reviews.find((x) => x.id === signing.late && !x.sign); if (r) return latePage(r); if (!meet?.on) { signing = null; return beforeMeeting(); } return meetingPage(); };
 AFTER.meeting = () => { if (!inMeetingNow()) return; drawBig(); drawSug(); $('mtfull') && fullWord(); };
 const inMeetingNow = () => !!document.querySelector('.mt');
 let asking = false, mtText = '', mtPool = null, mtHit = [], mtOn = -1;
@@ -160,17 +160,29 @@ function takeHit(i) {
 /* ---------- signing and saving ---------- */
 function askHtml() {
   return `<button class="link back" data-mt="unask">${icon('back')}Back</button><h3>Sign the review</h3>${meet.lines.length ? `<ul class="mtsum">${meet.lines.map((l) => `<li>${esc(l.text || `${goalName(l.what)}, ${l.n} by ${nice(l.by)}`)}</li>`).join('')}</ul>` : '<p class="mute">Nothing is agreed yet. You can go back and write it.</p>'}
-    <form id="mtform" novalidate>${card(field('mwho', 'Name', signing.name, 'maxlength="80"') + field('mpost', 'Position', signing.post, 'maxlength="60" list="mposts" placeholder="Such as Consultant"'))}${postsList}
+    ${reviewPad('mtform', 'We went through this logbook together and agreed on the above.', '<button class="amber wide">Sign and finish</button><button type="button" class="link wide" data-mt="nosign">Finish without a signature</button>')}`;
+}
+const reviewPad = (id, vow, buttons) => `<form id="${id}" novalidate>${card(field('mwho', 'Name', signing.name, 'maxlength="80"') + field('mpost', 'Position', signing.post, 'maxlength="60" list="mposts" placeholder="Such as Consultant"'), id === 'lateform' ? 'Supervisor' : '')}${postsList}
     <div data-f="ink"><div class="gh"><h3 class="cap">Signature</h3><button type="button" class="link" data-do="inkclear">Clear</button></div><div id="pad">${inkSvg(signing.ink, 'role="img" aria-label="Sign here with a finger, the mouse or the trackpad"')}</div></div>
-    <p class="mute vow">We went through this logbook together and agreed on the above.</p><button class="amber wide">Sign and finish</button><button type="button" class="link wide" data-mt="nosign">Finish without a signature</button></form>`;
+    <p class="mute vow">${vow}</p>${buttons}</form>`;
+// A review that was finished without a signature is signed on the supervisor's page (padPage in desk.js).
+const latePage = (r) => padPage(`<h2>Review on ${nice(r.date)}</h2><p class="mute">${count(r.sum.n)} from ${nice(r.since)}${r.sum.ops ? `, ${r.sum.own} of ${r.sum.ops} procedures done by the trainee` : ''}.</p>${r.lines.length ? `<h3 class="cap">Agreed</h3><ul class="mtsum">${r.lines.map((l) => `<li>${esc(l.text || `${goalName(l.what)}, ${l.n} by ${nice(l.by)}`)}</li>`).join('')}</ul>` : '<p>Nothing was written down.</p>'}${r.next ? `<p class="mute">Next review: ${nice(r.next)}</p>` : ''}`, reviewPad('lateform', 'We went through this logbook together and agreed on what is written here.', '<button class="amber wide">Sign the review</button>'), 'data-mt="nolate"');
+async function signLate() {
+  const e = {}, name = oneLine($('mwho').value, 80), post = oneLine($('mpost').value, 60), id = signing.late; signing.name = name; signing.post = post;
+  if (!signFits(e, name, post, $('lateform'))) return;
+  const was = reviews, put = async (l) => { try { await Store.set('reviews', l); reviews = l; } catch (x) { failed(x); return false; } return true; };
+  if (!(await put(reviews.map((r) => (r.id === id ? { ...r, sign: { id: uid(), name, post, at: Date.now(), ink: signing.ink } } : r))))) return;
+  signing = null; show(); toast('Review signed', 'Undo', async () => { if (await put(was) && location.hash === '#meeting') show(false); });
+}
+// What a signature needs: another person's name, their position, and something drawn.
+function signFits(e, name, post, form) {
+  if (!name) e.mwho = 'Enter the supervisor’s name.'; else if (name.toLowerCase() === me.name.trim().toLowerCase()) e.mwho = 'This is the name of the logbook’s owner. A supervisor has to sign.';
+  if (!post) e.mpost = 'Enter their position.'; if (inkLength(signing.ink) < 60) e.ink = 'Sign in the box above.';
+  return mark(form, e);
 }
 async function finishReview(signed) {
   const e = {}, name = oneLine($('mwho').value, 80), post = oneLine($('mpost').value, 60), today = day();
-  if (signed) {
-    if (!name) e.mwho = 'Enter the supervisor’s name.'; else if (name.toLowerCase() === me.name.trim().toLowerCase()) e.mwho = 'This is the name of the logbook’s owner. A supervisor has to sign.';
-    if (!post) e.mpost = 'Enter their position.'; if (inkLength(signing.ink) < 60) e.ink = 'Sign in the box above.';
-    if (!mark($('mtform'), e)) return;
-  }
+  if (signed && !signFits(e, name, post, $('mtform'))) return;
   const s = sinceWhen(), lines = meet.lines.map((l) => (l.text ? l : { ...l, from: today, by: l.by < today ? today : l.by }));
   const r = cleanReview({ id: uid(), made: Date.now(), date: today, who: name || meet.who, post: post || meet.post, since: s.from, sum: sumOf(cases.filter((c) => c.date >= s.from)), lines, next: meet.next, sign: signed ? { id: uid(), name, post, at: Date.now(), ink: signing.ink } : null }), all = reviews.concat(r);
   try { await Store.set('reviews', all); } catch (x) { return failed(x); } reviews = all;
@@ -199,6 +211,7 @@ const MEET = {
   ask() { if (mtText.trim()) { takeHit(mtOn); if (mtText.trim()) return; } asking = true; signing = { step: 0, ids: new Set(), name: meet.who, post: meet.post, ink: '' }; drawSide(); $('mtside').scrollTop = 0; }, unask() { asking = false; signing = null; drawSide(); }, nosign() { finishReview(false); },
   signhis() { const ids = unsigned().filter((c) => c.sup.trim() && noTitle(c.sup) === noTitle(meet.who)).map((c) => c.id); asking = false; signFor(ids); Object.assign(signing, { back: 'meeting', name: signing.name || meet.who, post: signing.post || meet.post }); show(); },
   signsome() { asking = false; signing = { step: 1, ids: new Set(), back: 'meeting', by: [meet.who, meet.post] }; go('sign'); },
+  late(b) { const r = reviews.find((x) => x.id === b.dataset.id); signing = { step: 0, ids: new Set(), name: r.who, post: r.post, ink: '', late: r.id }; show(); }, nolate() { signing = null; show(); },
   print(b) { const r = reviews.find((x) => x.id === b.dataset.id); if (r) printSheets(reviewPaper(r), 'A4 portrait'); },
   async del(b) { const was = reviews, put = async (l) => { try { await Store.set('reviews', l); reviews = l; } catch (x) { failed(x); } if (location.hash === '#meeting' && !meet?.on) show(false); }; await put(was.filter((r) => r.id !== b.dataset.id)); toast('Review deleted. Its goals stay', 'Undo', () => put(was)); },
 };
@@ -212,7 +225,7 @@ document.addEventListener('submit', (e) => {
     e.preventDefault(); e.stopImmediatePropagation(); const who = oneLine($('mwho').value, 80), er = {};
     if (!who) er.mwho = 'Enter who is with you.'; else if (who.toLowerCase() === me.name.trim().toLowerCase()) er.mwho = 'This is your own name. Enter the supervisor’s.'; if (!mark(e.target, er)) return;
     meet = { on: true, who, post: oneLine($('mpost').value, 60) || postOf(who), at: 0, next: addDays(day(), 91), lines: [] }; asking = false; mtText = ''; mtPool = null; keepMeet(); show();
-  } else if (e.target.id === 'mtform') { e.preventDefault(); e.stopImmediatePropagation(); finishReview(true); }
+  } else if (e.target.id === 'mtform') { e.preventDefault(); e.stopImmediatePropagation(); finishReview(true); } else if (e.target.id === 'lateform') { e.preventDefault(); e.stopImmediatePropagation(); signLate(); }
 }, true);
 ['input', 'change'].forEach((kind) => document.addEventListener(kind, (e) => {
   const t = e.target, k = t.dataset?.lk; if (!wide() || !t.closest?.('.mt,#mtbegin')) return; e.stopImmediatePropagation(); t.closest('[data-f]')?.querySelector('.err')?.remove();
