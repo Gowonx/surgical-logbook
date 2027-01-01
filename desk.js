@@ -17,8 +17,8 @@ let lastDesk = '', phoneNote = '';
 function spine() {
   if (!$('spine')) document.body.insertAdjacentHTML('afterbegin', `<aside id="spine"><a class="book" href="#home" aria-label="STITCH, home">${sewnLogo}<b aria-hidden="true">STITCH</b></a><div id="foot"></div></aside>`);
   if (!$('tip')) document.body.insertAdjacentHTML('beforeend', '<div id="tip" aria-hidden="true"></div><dialog id="finder" aria-label="Find or log"></dialog><dialog id="desknews" aria-label="Notifications"></dialog><dialog id="keys" class="ask" aria-labelledby="keysTitle"></dialog><dialog id="askdel" class="ask" aria-labelledby="askdelTitle"></dialog>');
-  const real = cases.filter((c) => !c.example).length;
-  $('foot').innerHTML = me ? `<button data-go="backup" data-tip="This logbook is kept on this ${DEVICE}. Save a file to back it up or to bring in cases from your phone.">${icon('here')}<span><b>On this ${DEVICE} only</b><span>${lastBackup ? `Backed up ${nice(day(new Date(lastBackup))).slice(0, -5)}` : real || tester ? 'Not backed up yet' : 'Bring in your cases'}</span></span></button><button class="keysbtn" data-desk="keys">${icon('keys')}<span>Keyboard shortcuts</span></button>` : '';
+  const real = cases.filter((c) => !c.example).length, due = !tester && backupDue();
+  $('foot').innerHTML = me ? `<button data-go="backup" class="${due ? 'owed' : ''}" data-tip="This logbook is kept on this ${DEVICE}. Save a file to back it up or to bring in cases from your phone."><i class="pic">${icon('here')}</i><span class="short">Backup</span><span><b>On this ${DEVICE} only</b><span>${lastBackup ? `Backed up ${nice(day(new Date(lastBackup))).slice(0, -5)}` : real || tester ? 'Not backed up yet' : 'Bring in your cases'}</span></span></button><button class="keysbtn" data-desk="keys"><i class="pic">${icon('keys')}</i><span class="short">Shortcuts</span><span>Keyboard shortcuts</span></button>` : '';
 }
 function deskWho(v) {
   if (['goal', 'target', 'volumes'].includes(v)) return `<button class="patch" data-go="${cameFrom}">Cancel</button>`;
@@ -26,7 +26,7 @@ function deskWho(v) {
   if (v === 'theatre') return '<button class="patch" data-go="home">Close</button>';
   if (v === 'log') return `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`;
   // Only Cases has a search box. On the other pages the / key opens the finder.
-  const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${kbd('/')}</div>` : '';
+  const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${letters ? kbd('/') : ''}</div>` : '';
   const place = me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital;
   return `${find}${bell()}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
 }
@@ -344,7 +344,7 @@ function padPage(left, form, back) {
 }
 
 /* ---------- Logging a case: the operation on the left page, the patient and the place on the right ---------- */
-const ASKED = { proc: 'Procedure', dx: 'Diagnosis', ind: 'Indication', role: 'Role', urgency: 'Urgency', size: 'Size', age: 'Age', sex: 'Sex', setting: 'Setting', date: 'Date', hospital: 'Hospital', rotation: 'Firm', notes: 'Notes' };
+const ASKED = { proc: 'Procedure', dx: 'Diagnosis', ind: 'Indication', role: 'Your part', urgency: 'Urgency', size: 'Size', age: 'Age', sex: 'Sex', setting: 'Setting', date: 'Date', hospital: 'Hospital', rotation: 'Firm', notes: 'Notes' };
 let another = false;
 function deskLog() {
   const f = form, op = f.kind === 'procedure', favs = op && !f.proc ? favourites(4) : [];
@@ -406,7 +406,7 @@ function sections(html) {
   const out = []; [...parts(html).children].forEach((x) => { if (!out.length || x.matches('.head,.facts,.cap,.own') || (x.matches('.goal') && !out[out.length - 1].startsWith('<div class="head">'))) out.push(''); out[out.length - 1] += x.outerHTML; });
   return out.map((x) => `<section>${x}</section>`).join('');
 }
-const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { role: 'Role', pace: 'Pace', range: 'Range', technique: 'Technique', patients: 'Patients' }[k]);
+const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { role: 'Your part', pace: 'Pace', range: 'Range', technique: 'Technique', patients: 'Patients' }[k]);
 function angleCard(k) {
   const p = parts(ANGLES[k][1]()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.innerHTML || '', pic = p.querySelector('.steps:not(.names),.road,.range');
   if (k === 'range') pic?.querySelectorAll('button').forEach((b) => { const s = document.createElement('p'); s.innerHTML = b.innerHTML; b.replaceWith(s); });
@@ -435,7 +435,7 @@ function deskProgress() {
   const ts = tracks(), all = earned(ts), b = all[0], t = ahead(ts)[0], n = t && nextIn(t);
   const badges = cases.length ? `<button class="lately" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span>${b ? 'Newest badge' : 'First badge'}</span><b>${esc((b?.t || t).name)}</b><span>${b ? words(b.t, b.n) : `${n - t.total} to go`}${b && t ? `. ${n - t.total} more to your ${n} badge` : ''}</span></span></button>` : '';
   return `<section class="top vis"><div class="calhead"><div><p class="sum">${c.sum}</p><p class="pace">One stitch is one case.</p></div>${badges}</div>${c.svg}</section>
-    <section class="sheet">${cases.length ? `<div class="angles6">${Object.keys(ANGLES).map(angleCard).join('')}</div>` : `<div class="three begin"><section><h2>Your charts start with the first case</h2><p class="mute">Your role, your pace and the range of what you have done are worked out as you log.</p><button class="amber" data-go="log">Log a case</button></section></div>`}</section>`;
+    <section class="sheet">${cases.length ? `<div class="angles6">${Object.keys(ANGLES).map(angleCard).join('')}</div>` : `<div class="three begin"><section><h2>Your charts start with the first case</h2><p class="mute">Your part, your pace and the range of what you have done are worked out as you log.</p><button class="amber" data-go="log">Log a case</button></section></div>`}</section>`;
 }
 
 /* ---------- Badges, one badge, and a picture to share ---------- */
@@ -469,7 +469,7 @@ function deskBackup() {
 }
 // The PDF, drawn beside the choices so that it can be checked before it is saved: its first page, and the first lines of the list of cases.
 function deskExport() {
-  return `<div class="duo pdf"><section>${exportView().replace('Create PDF', 'Save PDF').replace('<details', '<details open')}<p class="under">It is saved to your downloads, ready to print or email.</p></section><section class="paperbox" id="paper" aria-label="How it looks">${paper()}</section></div>`;
+  return `<div class="duo pdf"><section>${exportView().replace('Create PDF', 'Save PDF').replace('<details', '<details open').replace('<button class="main wide" data-do="pdf">', '<div class="savepdf">$&')}<p class="under">It is saved to your downloads, ready to print or email.</p></div></section><section class="paperbox" id="paper" aria-label="How it looks">${paper()}</section></div>`;
 }
 // After a choice: the paper, turned to the page that shows it.
 function paperDrawn(k) {
@@ -547,7 +547,7 @@ function openNews(b) {
   document.querySelector('header .bell b')?.remove();
 }
 const KEYS = [['N', 'Log a case'], ['L', 'Log a list'], ['B', 'Open the book'], ['/', 'Find anything'], ['↑ ↓', 'Move through your cases'], ['↵', 'Go into a case, and Esc to go back'], ['X', 'Tick a case'], ['E', 'Edit the open case'], [`${CMD}↵`, 'Save the case you are writing'], [`${CMD}Z`, 'Undo, while the message shows'], ['Esc', 'Close a list or a window'], ['?', 'Show these shortcuts']];
-function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Keyboard shortcuts</h2><dl>${KEYS.map(([k, t]) => `<div><dt>${k.split(' ').map(kbd).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl><button class="main wide" data-desk="shut" autofocus>Close</button>`; d.showModal(); }
+function openKeys() { const d = $('keys'); d.innerHTML = `<h2 id="keysTitle">Keyboard shortcuts</h2>${letters ? '' : '<p class="mute">One-letter shortcuts are switched off on your Profile page.</p>'}<dl>${KEYS.filter(([k]) => letters || k.length > 1 || k === '↵').map(([k, t]) => `<div><dt>${k.split(' ').map(kbd).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl><button class="main wide" data-desk="shut" autofocus>Close</button>`; d.showModal(); }
 
 /* ---------- what the pointer and the keys do ---------- */
 const DO = {
@@ -628,7 +628,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && k.toLowerCase() === 'z' && undoLast && !typing) { e.preventDefault(); return undoLast(); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (t.id === 'search' && (k === 'Escape' || k === 'ArrowDown')) { e.preventDefault(); if (k === 'Escape') { search = t.value = ''; redrawCases(); } return document.querySelector('tr.on [data-leaf]')?.focus(); }
-  if (typing) return;
+  if (typing || (!letters && k.length === 1)) return;
   if (k === '/') { e.preventDefault(); return $('search') ? $('search').focus() : openFinder(); }
   if (k === '?') return openKeys();
   if (k === 'n' || k === 'N') { e.preventDefault(); newCase(); setTimeout(() => $('proc')?.focus({ preventScroll: true }), 60); return; }

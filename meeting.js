@@ -34,7 +34,7 @@ function reviewRow(r, i) {
     <div class="mtsig">${r.sign ? `${inkSvg(r.sign.ink, `role="img" aria-label="Signature of ${esc(r.sign.name)}"`)}<p><b>${esc(r.sign.name)}</b><br><span class="mute">${esc(r.sign.post)}, signed ${signedOn(r.sign)}</span></p>` : `<p class="mute">Not signed</p><button data-mt="late" data-id="${esc(r.id)}">Sign now</button>`}</div>
     ${r.next && r.next >= day() ? `<p class="mute">Next review: ${nice(r.next)}</p>` : ''}<p class="mtdo"><button data-mt="print" data-id="${esc(r.id)}">Print</button><button class="link danger" data-mt="del" data-id="${esc(r.id)}">Delete</button></p></div></details>`;
 }
-const ABOUT = ['Your cases since the last review', 'From watching to working alone', 'Where you stand on the way to your number', 'What you have done, group by group', 'What you have never done', 'Who still has to sign'];
+const ABOUT = ['Your cases since the last review', 'From observed to independent', 'Where you stand on the way to your number', 'What you have done, group by group', 'What you have never done', 'Who still has to sign'];
 function beforeMeeting() {
   const old = byDate(), sups = often([...old.map((r) => r.who), ...sorted().map((c) => c.sup)]).slice(0, 40), due = old[0]?.next;
   if (!cases.length && !old.length) return '<section class="sheet plainpage"><div class="column"><h2>Nothing to go through yet</h2><p class="mute">Log some cases first. Then sit down with a supervisor, go through them on a full screen, and agree what comes next.</p><button class="amber" data-go="log">Log a case</button></div></section>';
@@ -244,6 +244,6 @@ document.addEventListener('keydown', (e) => {
   if (t.matches?.('input,select,textarea')) { if (k === 'Enter' && t.closest('.mtl')) { e.preventDefault(); t.blur(); $('mttext').focus({ preventScroll: true }); } return e.stopImmediatePropagation(); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const to = { ArrowRight: meet.at + 1, PageDown: meet.at + 1, ArrowLeft: meet.at - 1, PageUp: meet.at - 1, Home: 0, End: STOPS.length - 1 }[k];
-  if (to !== undefined) { e.preventDefault(); toPage(to); } else if (k === 'Escape') { e.preventDefault(); MEET.leave(); } else if (k === 'f' || k === 'F') { e.preventDefault(); MEET.full(); }
+  if (to !== undefined) { e.preventDefault(); toPage(to); } else if (k === 'Escape') { e.preventDefault(); MEET.leave(); } else if (letters && (k === 'f' || k === 'F')) { e.preventDefault(); MEET.full(); }
   if (k.length === 1 && k !== ' ') e.stopImmediatePropagation(); // the shortcuts of the other pages do not work here
 }, true);

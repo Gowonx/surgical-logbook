@@ -151,5 +151,5 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (!wide() || lastDesk !== 'read' || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey || !$('bk')) return;
   const k = e.key, to = { ArrowRight: bookAt + (bookTwo() ? 2 : 1), PageDown: bookAt + (bookTwo() ? 2 : 1), ArrowLeft: bookAt - (bookTwo() ? 2 : 1), PageUp: bookAt - (bookTwo() ? 2 : 1), Home: 0, End: 1e6 }[k];
-  if (to !== undefined) { e.preventDefault(); turnTo(to); } else if (k === 'Escape') { e.preventDefault(); BOOK.close(); } else if (k === 'p' || k === 'P') { e.preventDefault(); askPrint(); }
+  if (to !== undefined) { e.preventDefault(); turnTo(to); } else if (k === 'Escape') { e.preventDefault(); BOOK.close(); } else if (letters && (k === 'p' || k === 'P')) { e.preventDefault(); askPrint(); }
 });
