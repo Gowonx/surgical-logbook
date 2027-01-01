@@ -15,7 +15,7 @@ const swap = (at) => { history.replaceState(null, '', `#${at}`); show(); return 
 function onboarding(at) {
   // In the test copy, #again shows the first run again. Saved cases stay, and nothing changes until the setup is finished.
   if (TESTING && at === 'again') { me = session = null; places = []; ob = {}; return swap('home'); }
-  if (at === 'restore') return me ? swap('account') : backup ? 'found' : 'restore';
+  if (at === 'restore') return me ? swap('profile') : backup ? 'found' : 'restore';
   if (SRV && !session && ['hub', 'signin', 'forgot'].includes(at)) return at !== 'hub' ? at : !hub.info ? 'code' : hub.sure ? 'account' : 'confirm';
   if (at === 'signin' || at === 'forgot') return swap('hub');
   if (me) return at.startsWith('setup-') || at === 'start' ? swap('home') : '';
@@ -108,7 +108,7 @@ const screens = {
   },
   name: () => step('name', 'Whose logbook is this?', 'Your name goes on the cover and on your PDF.', `<form id="obname" novalidate><div class="cover-plate named" data-f="name"><label for="name">This logbook belongs to</label><input id="name" name="name" maxlength="80" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}"></div><button class="amber wide">Continue</button></form>`),
   cadre: () => step('cadre', 'What is your cadre?', '', `<div>${CHOICES.level().map((h) => option('level', h, ob.level)).join('')}</div>`, callMe()),
-  year: () => step('year', 'Which year of residency?', '', `<div class="years">${[1, 2, 3, 4, 5].map((y) => `<button data-ob="year" data-v="${y}" aria-pressed="${String(y) === ob.year}" aria-label="Year ${y}">${y}</button>`).join('')}</div>`),
+  year: () => step('year', 'Which year of residency?', '', `<div class="years">${[1, 2, 3, 4, 5, 6].map((y) => `<button data-ob="year" data-v="${y}" aria-pressed="${String(y) === ob.year}" aria-label="Year ${y}">${y}</button>`).join('')}</div>`),
   field: () => step('field', FIELDED.includes(ob.level) ? 'What is your specialty?' : 'Which firm are you in now?', `Its procedures come first when you log a case.${FIELDED.includes(ob.level) ? '' : ' Change it whenever you move.'}`, finder('rotation')),
   hospital: () => step('hospital', 'Which hospital are you at?', '', finder('hospital')),
   since() {
@@ -121,7 +121,7 @@ const screens = {
     return `<section class="step">${rail('ready')}<h1>One stitch left: your first case</h1><p class="mute">Tap any line on the cover to change it.</p>
       <div class="plate cover-plate"><p>This logbook belongs to</p>${line('name', 'Name', ob.name)}${line('cadre', 'Cadre', LEVELS[ob.level] + (ob.level === 'resident' ? `, year ${ob.year}` : ''))}${line('field', FIELDED.includes(ob.level) ? 'Specialty' : 'Firm', ob.rotation)}${line('hospital', 'Hospital', ob.hospital)}${line('since', 'Start date', ob.start ? `Since ${nice(ob.start)}` : 'No start date')}</div>
       <button class="amber wide" data-ob="open" data-v="log">Log my first case</button><button class="link wide" data-ob="open" data-v="home">Look around first</button>
-      <p class="mute small">Your cases are kept on this phone only${places.length ? ', except the ones you send for sign-off' : ''}. Save a backup file now and then, in case you lose it.</p></section>`;
+      <p class="mute small">Your cases are kept on this ${DEVICE} only${places.length ? ', except the ones you send for sign-off' : ''}. Save a backup file now and then, in case you lose it.</p></section>`;
   },
   // Joining with a code
   code: () => signStep('Enter your code', 'Your program coordinator gives you a personal code of 10 letters and numbers.', `<form id="codeform" novalidate><div class="plate" data-f="jcode"><label for="jcode">Personal code</label><div class="cells">${cells(hub.code)}<input id="jcode" name="jcode" data-cells="1" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(hub.code)}"></div></div><button class="amber wide">Continue</button></form>
@@ -129,11 +129,11 @@ const screens = {
   confirm() { const i = hub.info; return signStep('Is this you?', '', `<div class="plate cover-plate badge"><p>${esc(i.institution)}</p><b>${esc(i.name)}</b><span>${GRADES[i.grade]}${i.coordinator ? ', program coordinator' : ''}</span></div><button class="amber wide" data-ob="sure">Yes, that is me</button><button class="link wide" data-ob="uncode">No, try another code</button>`, 'uncode'); },
   account: () => signStep('Create your account', `For ${esc(hub.info.name)} at ${esc(hub.info.institution)}.`, `<form id="joinform" novalidate><div class="plate lines">${EMAIL()}${secret('new-password', 'At least 8 characters')}</div><button class="amber wide">Create account</button></form><p class="mute small">Your institution sees only the cases you send for sign-off, without your notes.</p>`, 'unsure'),
   signin: () => signStep('Welcome back', 'Sign in to your institution account.', `<form id="signinform" novalidate><div class="plate lines">${EMAIL()}${secret('current-password', '')}</div><button class="amber wide">Sign in</button></form>
-    <div class="pair"><button class="link" data-ob="to" data-v="forgot">Forgot password?</button><button class="link" data-ob="to" data-v="hub">I have a code</button></div>${me ? '' : '<p class="mute small">Your cases are kept on your phone, not in your account. On a new phone, <button class="inline" data-ob="go" data-v="restore">restore your backup</button> first.</p>'}`),
+    <div class="pair"><button class="link" data-ob="to" data-v="forgot">Forgot password?</button><button class="link" data-ob="to" data-v="hub">I have a code</button></div>${me ? '' : `<p class="mute small">Your cases are kept on your ${DEVICE}, not in your account. On a new ${DEVICE}, <button class="inline" data-ob="go" data-v="restore">restore your backup</button> first.</p>`}`),
   // The institution vouches for people, so a new code from the coordinator is the way back in. No email is sent.
   forgot: () => signStep('Forgot your password?', 'Your coordinator can let you back in.', `<ol class="how nums"><li><i>1</i><span><b>Ask for a new code</b>They make one from your page in the app.</span></li><li><i>2</i><span><b>Enter the code</b>It replaces your old sign-in.</span></li><li><i>3</i><span><b>Choose a new password</b>You can use the same email. Your cases and sign-offs stay.</span></li></ol><button class="amber wide" data-ob="to" data-v="hub">Enter my new code</button>`),
   // Bringing back a backup file
-  restore: () => signStep('Bring back your logbook', 'Choose the backup file you saved from your Account page.', `<div data-f="restore"><div class="plate filed">${FILE}<span>The name starts with<b>logbook-backup</b></span></div><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><button class="amber wide" data-ob="file">Choose file</button><button class="link wide" data-ob="go" data-v="start">I have no backup file</button>
+  restore: () => signStep('Bring back your logbook', 'Choose the backup file you saved from your Profile page.', `<div data-f="restore"><div class="plate filed">${FILE}<span>The name starts with<b>logbook-backup</b></span></div><input type="file" id="restore" class="sr" accept=".json,application/json" tabindex="-1" aria-label="Backup file"></div><button class="amber wide" data-ob="file">Choose file</button><button class="link wide" data-ob="go" data-v="start">I have no backup file</button>
     <p class="mute small">Look in ${ios ? 'Files' : 'your downloads'}, or in the email or chat where you kept it.</p>`),
   found() {
     const p = backup.profile, dates = backup.cases.map((c) => c.date).filter(Boolean).sort(), n = dates.length, first = nice(dates[0] || day()), last = nice(dates[n - 1] || day()), saved = Date.parse(backup.saved);
@@ -193,7 +193,7 @@ function obClick(k, v, b) {
       const at = location.hash.slice(1), i = STEPS.indexOf(at.slice(6));
       if (at === 'forgot') return go('signin');
       if (at === 'restore' && backup) { backup = null; return show(); }
-      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'account' : 'home');
+      if (['hub', 'signin', 'restore'].includes(at)) return go(me ? 'profile' : 'home');
       if (i < 1) return go(places.length ? 'hub' : 'home');
       go(`setup-${STEPS.slice(0, i).filter((s) => ob.level === 'resident' || s !== 'year').pop()}`);
     },
@@ -208,7 +208,7 @@ function obClick(k, v, b) {
     async open() {
       const p = tidyPost({ ...ob, field: ob.rotation });
       try { await Store.set('me', p); await Store.set('setup', null); } catch (e) { return failed(e); }
-      me = p; ob = {}; go(v);
+      me = p; ob = {}; await syncTarget().catch((e) => console.error(e)); go(v);
     },
   })[k]();
 }

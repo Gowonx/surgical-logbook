@@ -5,8 +5,8 @@ const PAD = [600, 220], INK_MAX = 40000;
 let signing = null; // { step, ids, single, name, post, ink }
 
 // What the supervisor sees and signs for. Changing any of it later removes the signature. Notes are private and are not part of it.
-const COVERED = ['kind', 'date', 'proc', 'group', 'list', 'size', 'role', 'dx', 'ind', 'urgency', 'age', 'sex', 'setting', 'hospital', 'rotation', 'sup'];
-const sameCase = (a, b) => COVERED.every((k) => (a[k] ?? '') === (b[k] ?? ''));
+const COVERED = ['kind', 'date', 'proc', 'group', 'list', 'size', 'role', 'dx', 'ind', 'urgency', 'age', 'sex', 'setting', 'hospital', 'rotation', 'sup', 'approach', 'parts', 'mins', 'loss', 'comp'];
+const sameCase = (a, b) => COVERED.every((k) => String(a[k] ?? '') === String(b[k] ?? '')) && sameOwn(a, b);
 
 const goodInk = (v) => typeof v === 'string' && v.length <= INK_MAX && /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})+)+$/.test(v);
 function cleanSign(s) {
@@ -16,8 +16,30 @@ function cleanSign(s) {
 }
 const signedOn = (s) => nice(day(new Date(s.at)));
 const inkSvg = (ink, extra = 'aria-hidden="true"') => `<svg class="ink" viewBox="0 0 ${PAD.join(' ')}" ${extra}><path d="${esc(ink)}"/></svg>`;
-const unsigned = () => sorted().filter((c) => !c.sign && !verified(c) && !pending(c));
+const unsigned = () => (asks('sup') ? sorted().filter((c) => !c.sign && !verified(c) && !pending(c)) : []); // nothing is waiting in a logbook without signatures
 const count = (n) => `${n} ${n === 1 ? 'case' : 'cases'}`;
+
+// At the top of Cases: how many still need a signature, and whose they are. It shrinks to a bar as the list scrolls up.
+function bySupervisor(list) {
+  const groups = new Map();
+  list.forEach((c) => { const k = c.sup.trim().toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+  return [...groups].sort((a, b) => !a[0] - !b[0] || b[1].length - a[1].length);
+}
+function toSign() {
+  const list = unsigned(), n = list.length;
+  if (!n) return '';
+  const rows = bySupervisor(list), row = ([k, g], i) => `<button class="sup" data-signer="${i}" aria-label="${k ? esc(g[0].sup) : 'No supervisor named'}, ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor named'}</span><svg viewBox="0 0 ${Math.min(6, g.length) * 17} 16" width="${Math.min(6, g.length) * 17}" height="16" aria-hidden="true">${g.slice(0, 6).map((c, j) => cross(8.5 + j * 17, 8, c.kind === 'procedure' ? 'op' : 'cl', 5)).join('')}</svg><b>${g.length}</b></button>`;
+  return `<section class="cloth" id="tosign"><p class="num"><b>${n}</b><span>${n === 1 ? 'case' : 'cases'} not<br>signed yet</span></p>${rows.slice(0, 3).map(row).join('')}${rows.length > 3 ? `<button class="sup" data-do="sign"><span>${rows.length - 3} more</span>${icon('next')}</button>` : ''}<button class="amber wide" data-do="sign">Get signatures</button></section>
+    <div id="bar" inert><button data-do="totop">${count(n)} not signed</button><button data-do="sign">Get signatures</button></div>`;
+}
+// Opens the signing page with one supervisor's cases ticked.
+function signBy(i) { const g = bySupervisor(unsigned())[i][1]; startSign(); signing = { step: 1, ids: new Set(g.map((c) => c.id)) }; if (location.hash === '#sign') show(); }
+function drawBar() {
+  const top = $('tosign'), bar = $('bar');
+  if (!top) return;
+  const p = Math.min(1, Math.max(0, 1 - (top.getBoundingClientRect().bottom - bar.offsetHeight) / 70));
+  bar.style.opacity = p; bar.style.visibility = p ? 'visible' : 'hidden'; bar.inert = p < 1;
+}
 
 function startSign(ids) { signing = { step: ids ? 2 : 1, ids: new Set(ids || []), single: !!ids, name: '', post: '', ink: '' }; if (ids) guessSigner(); go('sign'); }
 // When every chosen case names the same supervisor, their name and position are filled in.
@@ -25,7 +47,7 @@ function guessSigner() {
   const names = [...new Set(cases.filter((c) => signing.ids.has(c.id)).map((c) => c.sup.trim().toLowerCase()))];
   const name = names.length === 1 ? cases.find((c) => signing.ids.has(c.id)).sup.trim() : '';
   const before = cases.filter((c) => c.sign && c.sign.name.toLowerCase() === name.toLowerCase()).sort((a, b) => b.sign.at - a.sign.at)[0];
-  Object.assign(signing, { name, post: before ? before.sign.post : '', ink: '' });
+  Object.assign(signing, { name: name || signing.by?.[0] || '', post: before ? before.sign.post : (!name && signing.by?.[1]) || '', ink: '' });
 }
 
 function signView() {
@@ -34,10 +56,8 @@ function signView() {
 function chooseView() {
   const list = unsigned();
   if (!list.length) return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2>Every case is signed</h2><p class="mute">Cases you log from now on will be listed here until a supervisor signs them.</p>`;
-  const groups = new Map();
-  list.forEach((c) => { const k = c.sup.trim().toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
-  const order = [...groups].sort((a, b) => !a[0] - !b[0] || b[1].length - a[1].length);
-  return `<button class="link back" data-go="cases">${icon('back')}Cases</button><p class="mute">Tick the cases your supervisor will sign, then hand them the phone.</p>
+  const order = bySupervisor(list);
+  return `<button class="link back" data-go="cases">${icon('back')}Cases</button><p class="mute">${SRV && trains().length ? 'Tick the cases that one supervisor will sign.' : 'Tick the cases your supervisor will sign, then hand them the phone.'}</p>
     ${order.map(([k, g], i) => `<fieldset class="tick"><legend class="sr">${k ? esc(g[0].sup) : 'No supervisor named'}</legend><div class="gh"><h2 class="cap">${k ? esc(g[0].sup) : 'No supervisor named'}</h2><button class="link" data-tickall="${i}" aria-label="Tick all for ${k ? esc(g[0].sup) : 'no supervisor named'}">Tick all</button></div>
       ${g.map((c) => `<label><input type="checkbox" data-tick="${esc(c.id)}" data-g="${i}" ${signing.ids.has(c.id) ? 'checked' : ''}><i aria-hidden="true"></i><span><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${nice(c.date)} · ${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkship'}</span></span></label>`).join('')}</fieldset>`).join('')}
     <div class="dock"><button class="main wide" data-do="signnext"></button></div>`;
@@ -47,6 +67,7 @@ function tickCount() {
   if (!b) return;
   const n = signing.ids.size;
   b.disabled = !n; b.textContent = n ? `Continue with ${count(n)}` : 'Tick at least one case';
+  if ($('tkn')) $('tkn').textContent = n ? `${count(n)} ticked` : 'Nothing ticked yet';
   document.querySelectorAll('[data-tickall]').forEach((x) => { x.textContent = [...document.querySelectorAll(`[data-g="${x.dataset.tickall}"]`)].every((t) => t.checked) ? 'Untick all' : 'Tick all'; });
 }
 function padView() {
@@ -54,8 +75,8 @@ function padView() {
   return `<button class="link back" data-do="signback">${icon('back')}Back</button>
     <h2>${n === 1 ? 'Check this case' : `Check these ${n} cases`}</h2><p class="mute">For the supervisor. If something is wrong, go back${n > 1 ? ' or leave that case out' : ''} and ask for it to be corrected first.</p>
     ${list.map((c) => {
-      const op = c.kind === 'procedure', rows = [['Diagnosis', c.dx], op && ['Indication', c.ind], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], op && ['Type', `${c.size}, ${c.urgency.toLowerCase()}`], ['Patient', `${c.age}, ${c.sex.toLowerCase()}`], ['Place', `${c.setting}, ${c.hospital}, ${c.rotation}`], c.sup && ['Supervisor', c.sup]];
-      return `<section class="check"><div class="gh"><h3 class="cap">${esc(op ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${rows.filter(Boolean).map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${n > 1 ? `<button type="button" class="link" data-leave="${esc(c.id)}" aria-label="Leave out ${esc(op ? c.proc : c.dx)}">Leave out</button>` : ''}</section>`;
+      const op = c.kind === 'procedure', rows = [['Diagnosis', c.dx], op && asks('ind') && ['Indication', c.ind], op && ['Role', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], ...detailRows(c), ['Patient', whoText(c)], ['Place', placeText(c)], ['Supervisor', c.sup]];
+      return `<section class="check"><div class="gh"><h3 class="cap">${esc(op ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${rows.filter((r) => r && r[1]).map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${n > 1 ? `<button type="button" class="link" data-leave="${esc(c.id)}" aria-label="Leave out ${esc(op ? c.proc : c.dx)}">Leave out</button>` : ''}</section>`;
     }).join('')}
     <form id="signform" novalidate>${card(field('sname', 'Name', signing.name, 'maxlength="80" placeholder="Supervisor’s name"') + field('spost', 'Position', signing.post, 'maxlength="60" list="posts" placeholder="Such as Consultant"'), 'Supervisor')}
     <datalist id="posts"><option value="Consultant"><option value="Specialist"><option value="Registrar"><option value="Senior resident"></datalist>
@@ -79,8 +100,8 @@ async function saveSign() {
   try { await Store.put(done); } catch (x) { return failed(x); }
   const now = new Map(done.map((c) => [c.id, c]));
   cases = cases.map((c) => now.get(c.id) || c);
-  openCase = signing.single ? done[0].id : null;
-  go('cases');
+  openCase = signing.single && !signing.back ? done[0].id : null;
+  go(signing.back || 'cases');
   toast(`${count(done.length)} signed by ${sign.name}`);
 }
 async function removeSign(id) {
@@ -113,5 +134,5 @@ document.addEventListener('pointermove', (e) => {
   if (!pen || e.pointerId !== pen.id) return;
   pen = null;
   // Cleared only now, so the box does not move under the finger.
-  $('signform')?.querySelector('[data-f=ink] .err')?.remove();
+  ($('signform') || $('mtform') || $('inkform'))?.querySelector('[data-f=ink] .err')?.remove();
 }));

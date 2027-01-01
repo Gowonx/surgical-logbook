@@ -303,3 +303,5 @@ window.HOSPITALS = Object.entries({
   Zanzibar: `Al Rahma Hospital
     Tasakhtaa Global Hospital`,
 }).flatMap(([place, list]) => list.split('\n').map((l) => { const [name, also = ''] = l.trim().split('|'); return { name, place, also }; }));
+// What this logbook is kept on, for sentences such as "Your entries stay on this phone". An iPad says that it is a Mac, but it has a touch screen.
+window.DEVICE = Math.min(screen.width, screen.height) < 600 ? 'phone' : /iPhone|iPad|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'tablet' : 'computer';

@@ -5,29 +5,41 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>STITCH TEST</title>
-<meta name="claude:search" content="STITCH, a phone-friendly medical logbook app for medical students, interns, residents and specialists in every specialty. People log clerkships and procedures, see progress charts, and collect supervisor signatures on the phone, and export a signed PDF. Entries stay on the device. Deep teal with an amber accent and a cloth pattern inspired by kanga, a needle-and-thread S as the logo, step-by-step setup, cases shown as cross-stitches, ruled logbook pages, and light and dark colours.">
-<meta name="description" content="STITCH, a medical logbook. Log your cases, see your progress and export a PDF. Entries stay on your phone.">
+<meta name="claude:search" content="STITCH, a medical logbook app for phones, tablets and computers, for medical students, interns, residents and specialists in every specialty. People log clerkships and procedures, see progress charts, and collect supervisor signatures on the screen, and export a signed PDF. Entries stay on the device. Deep teal with an amber accent and a cloth pattern inspired by kanga, a needle-and-thread S as the logo, step-by-step setup, cases shown as cross-stitches, ruled logbook pages, and light and dark colours.">
+<meta name="description" content="STITCH, a medical logbook. Log your cases, see your progress and export a PDF. Entries stay on your device.">
 <meta name="theme-color" content="#0b5058">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
-<script>try{const t=localStorage.getItem('testlog-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="desk.css" id="deskcss" media="(min-width:760px) and (min-device-width:600px) and (min-device-height:600px)">
+<script>try{const t=localStorage.getItem('testlog-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+// A wide window gets the desktop layout (desk.css and desk.js). A phone on its side does not.
+function fitWindow(){const c=document.documentElement.classList,on=matchMedia(document.getElementById('deskcss').media).matches;c.toggle('desk',on);c.toggle('narrow',on&&matchMedia('(max-width:1399px)').matches)}fitWindow()</script>
 </head>
 <body>
+<div id="testbar" hidden><span id="testname"></span><button data-acc="open">Switch</button></div>
 <header><div><span>TEST COPY, made-up cases only</span><h1 id="title"></h1></div><div id="who"></div></header>
 <main id="main" tabindex="-1"><p class="pad">Opening your logbook…</p></main>
 <nav id="nav" hidden aria-label="Main">
+  <span class="navfade" aria-hidden="true"></span>
   <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
   <a href="#cases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM9 4v16M12.5 9H17M12.5 13H17"/></svg>Cases</a>
-  <a href="#log" class="plus" aria-label="Log a case"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></a>
+  <a href="#log" class="plus" aria-label="Log a case"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="word">Log a case</span></a>
+  <a href="#theatre" class="web aslist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11.5h16M4 17h8M17.5 14.5v6M14.5 17.5h6"/></svg>Log a list</a>
   <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l5 5m0-5l-5 5M4 6l5 5m0-5l-5 5M15 15l5 5m0-5l-5 5M15 6h.01M20 11h.01M15 11h.01M20 6h.01"/></svg>Progress</a>
-  <a href="#reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>Reports</a>
+  <a href="#read" class="web"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/></svg>Book</a>
+  <a href="#meeting" class="web"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5h13v9H9.5L6 16.5v-3H4zM19.5 8.5H21v9h-2v3l-3.5-3H10"/></svg>Review</a>
+  <a href="#inbox" class="web signs" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3M12 20.5h8"/></svg>Sign off<b class="navn"></b></a>
+  <a href="#people" class="web signs" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.2 3.2 0 100-6.5 3.2 3.2 0 000 6.5zM3 19.5c.4-3.3 2.7-5 6-5s5.6 1.7 6 5M18 8.5v6M15 11.5h6"/></svg>People</a>
+  <a href="#hub" class="web signs" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V4h9v16.5M14 9h5v11.5M3 20.5h18M8 8h3M8 12h3M8 16h3"/></svg>Institution</a>
+  <a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg>Profile</a>
 </nav>
 <dialog id="picker" aria-labelledby="pickTitle"></dialog>
 <dialog id="confirm" class="ask" aria-labelledby="sureTitle"><h2 id="sureTitle">Clear this form?</h2><p>Everything you have filled in for this case will be erased.</p><button class="wide danger" data-do="clear">Clear form</button><button class="wide main" data-do="keep" autofocus>Keep editing</button></dialog>
 <dialog id="unsign" class="ask" aria-labelledby="unsignTitle"><h2 id="unsignTitle">Remove the sign-off?</h2><p id="unsignText">A supervisor signed this case as it was. If you save these changes, it will need to be signed again.</p><button class="wide danger" data-do="unsignsave">Save and remove sign-off</button><button class="wide main" data-do="keepsign" autofocus>Keep editing</button></dialog>
 <dialog id="scanner" aria-label="Scan a QR code"><video playsinline muted></video><p>Point the camera at the trainee’s QR code.</p><button class="wide" data-do="closescan">Close</button></dialog>
+<dialog id="switch" aria-labelledby="switchTitle"></dialog>
 <div id="toast" role="status"></div>
 <script src="config.js"></script>
 <script src="vendor/qrcode.min.js"></script>
@@ -36,8 +48,24 @@
 <script src="store.js"></script>
 <script src="report.js"></script>
 <script src="sign.js"></script>
+<script src="goals.js"></script>
+<script src="target.js"></script>
+<script src="volumes.js"></script>
 <script src="institution.js"></script>
 <script src="onboard.js"></script>
+<script src="details.js"></script>
+<script src="progress.js"></script>
+<script src="badges.js"></script>
+<script src="recap.js"></script>
+<script src="accounts.js"></script>
+<script src="notices.js"></script>
+<script src="profile.js"></script>
+<script src="format.js"></script>
+<script src="desk.js"></script>
+<script src="book.js"></script><script src="turn.js"></script>
+<script src="batch.js"></script>
+<script src="meeting.js"></script>
+<script src="evaluate.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 // Everything is kept in this browser's IndexedDB. Nothing is sent anywhere.
 const Store = {
   db: null,
+  name: 'surgical-logbook-test',
   open() {
     return new Promise((ok, no) => {
-      const r = indexedDB.open('surgical-logbook-test', 1);
+      const r = indexedDB.open(this.name, 1);
       r.onupgradeneeded = () => { r.result.createObjectStore('cases', { keyPath: 'id' }); r.result.createObjectStore('kv'); };
       r.onsuccess = () => { this.db = r.result; ok(); };
       r.onerror = () => no(r.error);
