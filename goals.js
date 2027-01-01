@@ -66,9 +66,10 @@ const ownGoals = () => goals.map((g) => {
 /* ---------- drawing ---------- */
 // Long goals run on to more rows, 15 stitches to a row. Past the minimum, "min", the holes are dots.
 function sew(done, n, cl, min = n) {
-  const PER = 15, sewn = Math.min(done, n), cols = Math.min(n, PER), rows = Math.ceil(n / PER), w = cols * 22, h = rows * 22 - 4, at = (i) => [9 + (i % PER) * 22, 9 + Math.floor(i / PER) * 22];
+  // Up to 20 lie on one line, a little closer from 16. More than that is shared out over lines of the same length, so that none is left over.
+  const one = n > 15 && n <= 20, rows = n <= 20 ? 1 : Math.ceil(n / 15), PER = Math.ceil(n / rows), S = one ? 17.8 : 22, sewn = Math.min(done, n), cols = Math.min(n, PER), w = +(cols * S).toFixed(1), h = rows * 22 - 4, at = (i) => [+(9 + (i % PER) * S).toFixed(1), 9 + Math.floor(i / PER) * 22];
   const thread = [...Array(rows)].map((_, r) => { const a = r * PER, b = Math.min(sewn, a + PER) - 1; return b > a ? `<path class="join" d="M${at(a).join(' ')}H${at(b)[0]}"/>` : ''; }).join('');
-  return `<svg class="sew ${cl ? 'cl' : 'op'}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${thread}${[...Array(n)].map((_, i) => { const [x, y] = at(i); return i < sewn ? cross(x, y, '', 5.2) : `<circle cx="${x}" cy="${y}" r="${i < min ? 2.2 : 1}"/>`; }).join('')}</svg>`;
+  return `<svg class="sew ${cl ? 'cl' : 'op'}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${thread}${[...Array(n)].map((_, i) => { const [x, y] = at(i); return i < sewn ? cross(x, y, '', one ? 4.8 : 5.2) : `<circle cx="${x}" cy="${y}" r="${i < min ? 2.2 : 1}"/>`; }).join('')}</svg>`;
 }
 // Personal goals open to be changed. Department goals do not.
 function goalRow(g, week) {

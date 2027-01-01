@@ -36,7 +36,7 @@ const WEB = { read: 'Your logbook', theatre: 'Log a list', meeting: 'Review' }, 
 const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture, format: deskFormat };
 const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PAGE_VIEWS)].filter((v) => v !== 'format');
 function deskView(v, first) {
-  CHART.w = 358; CHART.big = false;
+  CHART.w = 0; CHART.big = false;
   if (first) return deskFirst(first);
   if (!me && !DESK[v]) return `<section class="sheet plainpage"><div class="column">${(iViews[v] || views[v])()}</div></section>`;
   if (DESK[v]) return DESK[v](v);
@@ -192,7 +192,7 @@ function deskHome() {
   if (cols.length < 3) cols.push(`${headLine('Latest', '<button class="link" data-go="cases">See all</button>')}${caseRows(sorted().slice(0, 5), true)}`);
   return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
 }
-const supRow = ([k, g], i) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span><svg viewBox="0 0 ${Math.min(6, g.length) * 17} 16" width="${Math.min(6, g.length) * 17}" height="16" aria-hidden="true">${g.slice(0, 6).map((c, j) => cross(8.5 + j * 17, 8, c.kind === 'procedure' ? 'op' : 'cl', 5)).join('')}</svg><b>${g.length}</b></button>`;
+const supRow = ([k, g], i, all) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span>${waitLine(g, all)}<b>${g.length}</b></button>`;
 
 /* ---------- Cases: the list on the left page, the chosen case on the right ---------- */
 const NOF = { firm: '', sup: '', sign: '', when: '', from: '', to: '', label: '' };
@@ -410,7 +410,7 @@ const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { role: 
 function angleCard(k) {
   const p = parts(ANGLES[k][1]()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.innerHTML || '', pic = p.querySelector('.steps:not(.names),.road,.range');
   if (k === 'range') pic?.querySelectorAll('button').forEach((b) => { const s = document.createElement('p'); s.innerHTML = b.innerHTML; b.replaceWith(s); });
-  return `<section class="angle vis"><h2><button data-angle="${k}">${plainName(k)}${icon('next')}</button></h2><p class="says">${sum}</p>${sub ? `<p class="mute">${sub}</p>` : ''}${pic ? pic.outerHTML : ''}</section>`;
+  return `<section class="angle vis"><h2><button data-angle="${k}">${plainName(k)}${icon('next')}</button></h2><div><p class="says">${sum}</p>${sub ? `<p class="mute">${sub}</p>` : ''}</div>${pic ? pic.outerHTML : ''}</section>`;
 }
 // The month as a calendar with the names of the cases in it. A day that has passed can be logged from here.
 function deskMonth() {
@@ -427,15 +427,17 @@ function deskProgress() {
   const W = roomW();
   if (angle === 'month') return deskMonth();
   if (angle) {
-    CHART.big = true; CHART.w = W; const [top, rest] = split(ANGLES[angle][1](), 'section.cloth.vis'); CHART.big = false; CHART.w = 358;
+    CHART.big = true; CHART.w = W; const [top, rest] = split(ANGLES[angle][1](), 'section.cloth.vis'); CHART.big = false; CHART.w = 0;
     return `<section class="top vis angled">${strip()}${parts(top).firstElementChild.innerHTML}</section><section class="sheet"><div class="below">${sections(rest)}</div></section>`;
   }
   monthBack = 0; single = false;
-  CHART.big = true; CHART.w = W; const c = smallCloth(); CHART.big = false; CHART.w = 358;
+  CHART.big = true; CHART.w = W; const c = smallCloth(); CHART.big = false; CHART.w = 0;
+  // Each small chart is drawn as wide as its column
+  const cols = innerWidth <= 1080 ? 2 : 3, gap = narrow() ? 40 : 60; CHART.w = Math.min(430, Math.floor((W - gap * (cols - 1)) / cols)); const cards = cases.length ? Object.keys(ANGLES).map(angleCard).join('') : ''; CHART.w = 0;
   const ts = tracks(), all = earned(ts), b = all[0], t = ahead(ts)[0], n = t && nextIn(t);
   const badges = cases.length ? `<button class="lately" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span>${b ? 'Newest badge' : 'First badge'}</span><b>${esc((b?.t || t).name)}</b><span>${b ? words(b.t, b.n) : `${n - t.total} to go`}${b && t ? `. ${n - t.total} more to your ${n} badge` : ''}</span></span></button>` : '';
   return `<section class="top vis"><div class="calhead"><div><p class="sum">${c.sum}</p><p class="pace">One stitch is one case.</p></div>${badges}</div>${c.svg}</section>
-    <section class="sheet">${cases.length ? `<div class="angles6">${Object.keys(ANGLES).map(angleCard).join('')}</div>` : `<div class="three begin"><section><h2>Your charts start with the first case</h2><p class="mute">Your part, your pace and the range of what you have done are worked out as you log.</p><button class="amber" data-go="log">Log a case</button></section></div>`}</section>`;
+    <section class="sheet">${cases.length ? `<div class="angles6">${cards}</div>` : `<div class="three begin"><section><h2>Your charts start with the first case</h2><p class="mute">Your part, your pace and the range of what you have done are worked out as you log.</p><button class="amber" data-go="log">Log a case</button></section></div>`}</section>`;
 }
 
 /* ---------- Badges, one badge, and a picture to share ---------- */

@@ -25,10 +25,15 @@ function bySupervisor(list) {
   list.forEach((c) => { const k = c.sup.trim().toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
   return [...groups].sort((a, b) => !a[0] - !b[0] || b[1].length - a[1].length);
 }
+// What waits for one supervisor: a stitch for each case, closer together when someone has many, so that the lines can be compared.
+function waitLine(g, rows) {
+  const most = Math.max(...rows.map(([, l]) => l.length)), each = Math.ceil(most / 24), n = Math.ceil(g.length / each), S = +Math.min(17, (innerWidth >= 760 && innerWidth < 1400 ? 116 : 160) / Math.ceil(most / each)).toFixed(2), w = +(n * S).toFixed(1);
+  return `<svg class="wait" viewBox="0 0 ${w} 16" width="${w}" height="16" style="--sw:${Math.min(2.4, S * .22).toFixed(2)}" aria-hidden="true">${[...Array(n)].map((_, j) => cross(+(S * (j + .5)).toFixed(1), 8, g[j * each].kind === 'procedure' ? 'op' : 'cl', +Math.min(5, S * .33).toFixed(2))).join('')}</svg>`;
+}
 function toSign() {
   const list = unsigned(), n = list.length;
   if (!n) return '';
-  const rows = bySupervisor(list), row = ([k, g], i) => `<button class="sup" data-signer="${i}" aria-label="${k ? esc(g[0].sup) : 'No supervisor named'}, ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor named'}</span><svg viewBox="0 0 ${Math.min(6, g.length) * 17} 16" width="${Math.min(6, g.length) * 17}" height="16" aria-hidden="true">${g.slice(0, 6).map((c, j) => cross(8.5 + j * 17, 8, c.kind === 'procedure' ? 'op' : 'cl', 5)).join('')}</svg><b>${g.length}</b></button>`;
+  const rows = bySupervisor(list), row = ([k, g], i) => `<button class="sup" data-signer="${i}" aria-label="${k ? esc(g[0].sup) : 'No supervisor named'}, ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor named'}</span>${waitLine(g, rows)}<b>${g.length}</b></button>`;
   return `<section class="cloth" id="tosign"><p class="num"><b>${n}</b><span>${n === 1 ? 'case' : 'cases'} not<br>signed yet</span></p>${rows.slice(0, 3).map(row).join('')}${rows.length > 3 ? `<button class="sup" data-do="sign"><span>${rows.length - 3} more</span>${icon('next')}</button>` : ''}<button class="amber wide" data-do="sign">Get signatures</button></section>
     <div id="bar" inert><button data-do="totop">${count(n)} not signed</button><button data-do="sign">Get signatures</button></div>`;
 }

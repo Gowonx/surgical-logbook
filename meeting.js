@@ -102,7 +102,7 @@ const inMeetingNow = () => !!document.querySelector('.mt');
 let asking = false, mtText = '', mtPool = null, mtHit = [], mtOn = -1;
 const meetingPage = () => `<div class="mt"><section class="mtbig" id="mtbig" aria-live="polite"></section><aside class="mtside" id="mtside">${sideHtml()}</aside></div>`;
 function bigHtml() {
-  CHART.big = true; CHART.w = unit(); let p; try { p = PAGES6[meet.at](); } finally { CHART.big = false; CHART.w = 358; }
+  CHART.big = true; CHART.w = unit(); let p; try { p = PAGES6[meet.at](); } finally { CHART.big = false; CHART.w = 0; }
   const head = `<div class="mthead"><span><b>${esc(me.name)}</b>${me.name ? ', ' : ''}${esc(levelText(me).replace(/^./, (x) => (me.name ? x.toLowerCase() : x)))}. Review with ${esc(meet.who)}, ${nice(day())}</span>${document.fullscreenEnabled ? '<button data-mt="full" id="mtfull"></button>' : ''}<button data-mt="leave">Leave</button></div>`;
   return `${head}<h2>${p[0].replace(/<(\/?)b>/g, '<$1em>')}</h2>${p[1] ? `<p class="mtlead">${p[1]}</p>` : ''}<div class="mtvis vis at${meet.at}">${p[2]}</div>
     <div class="mtroad" role="navigation" aria-label="Pages of the review">${STOPS.map((s, i) => `<button data-mt="to" data-i="${i}" ${i === meet.at ? 'aria-current="step"' : ''}><svg viewBox="0 0 20 20" aria-hidden="true">${i === meet.at ? cross(10, 10, 'op', 6) : '<circle cx="10" cy="10" r="3"/>'}</svg>${s}</button>`).join('')}</div>`;

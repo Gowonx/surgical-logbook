@@ -1,8 +1,8 @@
 // The Progress screen: an overview with one finding from each angle, and a page for each angle.
 // Everything here is worked out from the saved cases. Each view returns a teal part, starting with one sentence (.sum), and what goes below it.
 let angle = '', single = false, allProcs = false, angleGroup = '', monthBack = 0, oneKey = '', techKey = '';
-// How wide the charts are drawn, in the units of their drawing. desk.js sets another size for a wide window.
-const CHART = { w: 358, big: false };
+// How wide the charts are drawn. On a phone that is the width of the page, so that their words keep their size. desk.js sets other widths, and 0 to go back.
+const CHART = { at: 0, big: false, get w() { return this.at || Math.max(288, Math.min(460, document.documentElement.clientWidth - 32)); }, set w(v) { this.at = v; } };
 const ANGLES = { role: ['Your part', roleView], pace: ['Pace', paceView], range: ['Range', rangeView], technique: ['Technique', techView], month: ['Month', monthView], patients: ['Patients', patientsView] };
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const addDays = (d, n) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() + n); return day(x); };
@@ -170,7 +170,7 @@ const PIC = {
   role() { const cols = stepCols(), w = 68 / cols.length, pts = cols.map((c, i) => (c.list.length ? [4 + w * (i + .5), 33 - (c.list.reduce((a, k) => a + k.role, 0) / c.list.length - 1) * 7.5] : null)).filter(Boolean); return mini([1, 3, 5].map((r) => `<path class="rule" d="M2 ${33 - (r - 1) * 7.5}H74"/>`).join('') + (pts.length > 1 ? `<path class="t" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}"/>` : '') + (pts.length ? cross(...pts[pts.length - 1].map((v) => +v.toFixed(1)), 'op', 4) : '')); },
   pace() { const c = course(), l = orderly(c ? c.list : cases), from = c ? c.from : l[0]?.date || day(), end = c ? c.by : day(), span = Math.max(1, between(from, end)), b = c?.before || 0, top = Math.max(c?.n || 0, b + l.length, 1), P = (d, v) => `${(3 + Math.min(span, Math.max(0, d)) / span * 70).toFixed(1)} ${(33 - v / top * 29).toFixed(1)}`, pts = [P(0, b), ...l.map((k, i) => P(between(from, k.date), b + i + 1))]; return mini(`${c ? `<path class="m" d="M3 33L73 ${33 - c.n / top * 29}"/>` : '<path class="rule" d="M2 33H74"/>'}${l.length ? `<path class="t" d="M${pts.join('L')}"/>${cross(...pts[pts.length - 1].split(' ').map(Number), 'op', 4)}` : ''}`); },
   range() { const [a, b] = (parts(rangeView()).querySelector('.sum').textContent.match(/\d+/g) || [0, 1]).map(Number), q = a ? Math.max(1, Math.round(a / b * 12)) : 0; return mini([...Array(12)].map((_, i) => { const x = 8 + (i % 6) * 12, y = 11 + Math.floor(i / 6) * 14; return i < q ? cross(x, y, 'op', 3.8) : `<circle cx="${x}" cy="${y}" r="1.8"/>`; }).join('')); },
-  technique() { const l = parts(techView()).querySelector('.steps .over'), ops = opsNow().filter((c) => c.mins); if (!ops.length) return mini([...Array(5)].map((_, i) => `<circle cx="${10 + i * 14}" cy="18" r="1.8"/>`).join('')); return mini((l ? `<g transform="translate(-6 2) scale(.225 .17)"><path class="t" style="stroke-width:10" d="${l.getAttribute('d')}"/></g>` : '') + (l ? '' : ops.slice(0, 5).map((_, i) => cross(10 + i * 14, 18, 'op', 3.8)).join(''))); },
+  technique() { const l = parts(techView()).querySelector('.steps .over'), ops = opsNow().filter((c) => c.mins); if (!ops.length) return mini([...Array(5)].map((_, i) => `<circle cx="${10 + i * 14}" cy="18" r="1.8"/>`).join('')); return mini((l ? `<g transform="translate(-6 2) scale(${(80.5 / CHART.w).toFixed(3)} .17)"><path class="t" style="stroke-width:10" d="${l.getAttribute('d')}"/></g>` : '') + (l ? '' : ops.slice(0, 5).map((_, i) => cross(10 + i * 14, 18, 'op', 3.8)).join(''))); },
   month() { const k = day().slice(0, 7), n = [0, 0, 0, 0, 0]; cases.forEach((c) => { if (c.date.startsWith(k)) n[Math.min(4, Math.floor((c.date.slice(8) - 1) / 7))]++; }); const each = Math.max(1, Math.ceil(Math.max(...n) / 3)); return mini(n.map((v, i) => { const x = 10 + i * 14, q = Math.ceil(v / each); return q ? [...Array(q)].map((_, j) => cross(x, 30 - j * 11, 'op', 3.8)).join('') : `<circle cx="${x}" cy="30" r="1.8"/>`; }).join('')); },
   patients() { const n = AGES.map((a) => cases.filter((c) => c.age === a).length), top = Math.max(1, ...n); return mini(n.map((v, i) => { const x = 8 + i * 12, q = v ? Math.max(1, Math.round(v / top * 3)) : 0; return q ? [...Array(q)].map((_, j) => cross(x, 30 - j * 11, 'op', 3.8)).join('') : `<circle cx="${x}" cy="30" r="1.8"/>`; }).join('')); },
 };
@@ -195,9 +195,14 @@ function progressView() {
 // After drawing: the chosen angle's name is in sight, and a long row of cases starts at the latest one.
 function progressDrawn() {
   const s = $('angles'), b = s?.querySelector('[aria-pressed=true]'), l = $('slide');
-  if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 60;
+  if (b) { s.scrollLeft = b.offsetLeft - s.offsetLeft - 60; stripEnds(s); }
   if (l) l.scrollLeft = l.scrollWidth;
 }
+// The row of names fades out only at an end that has more behind it.
+function stripEnds(s) {
+  const room = s.scrollWidth - s.clientWidth, x = s.scrollLeft; s.className = `angles ${room < 4 ? 'all' : x > room - 4 ? 'last' : x > 4 ? 'mid' : ''}`;
+}
+document.addEventListener('scroll', (e) => { if (e.target.id === 'angles') stripEnds(e.target); }, { capture: true, passive: true });
 const inPlace = (focus) => { const y = scrollY; show(false); scrollTo(0, y); if (focus) document.querySelector(focus)?.focus({ preventScroll: true }); };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'), d = b?.dataset || {}, say = e.target.closest('[data-say]');
