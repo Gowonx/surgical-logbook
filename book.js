@@ -3,7 +3,7 @@
 const PAGE = [600, 752], ROWS = 7;
 let bookAt = -1, bookHit = '', bookFrom = 'home', turning = null; // the page on the left, the case that was looked up, and where Close goes
 DESK.read = bookView;
-AFTER.read = (fresh) => { if (fresh && ['home', 'cases', 'progress', 'profile'].includes(lastDesk)) bookFrom = lastDesk; bookFit(); };
+AFTER.read = (fresh) => { if (fresh && ['home', 'cases', 'progress', 'profile'].includes(lastDesk)) bookFrom = lastDesk; bookFit(); if (fresh && lastDesk !== 'sign') openBook(); };
 
 /* ---------- what is on each page ---------- */
 // How many lines a text takes in a column "per" letters wide.
@@ -83,35 +83,18 @@ function bookView() {
   const P = bookPages(), lastFull = P.reduce((a, p, i) => (p.list?.length ? i : a), Math.min(3, P.length - 1));
   bookAt = snap(bookAt < 0 ? (cases.length ? lastFull : 1) : bookAt);
   return `<section class="rb" aria-label="Your logbook as a book"><div class="rbar"><button data-book="close">${icon('back')}Close the book</button><b>Your logbook</b><span><button data-book="find">${icon('find')}Find a page</button><button data-book="print">Print</button></span></div>
-    <div class="bkbox" id="bkbox"><div class="bk" id="bk">${sides(bookAt)}</div>${tabsHtml(bookAt)}<button class="turnb prev" data-book="prev" aria-label="Earlier page">${icon('back')}</button><button class="turnb next" data-book="next" aria-label="Later page">${icon('next')}</button></div>
+    <div class="bkbox" id="bkbox"><i class="bboard l"></i><i class="bboard"></i><i class="ribbon"></i><div class="bk" id="bk">${sides(bookAt)}</div>${tabsHtml(bookAt)}<button class="turnb prev" data-book="prev" aria-label="Earlier page">${icon('back')}</button><button class="turnb next" data-book="next" aria-label="Later page">${icon('next')}</button></div>
     <p class="rfoot"><span id="bookno" role="status"></span></p></section>`;
 }
 function bookFit() {
   const { two, k } = bookSize(), box = $('bkbox'); if (!box) return;
-  box.classList.toggle('two', two); box.style.setProperty('--k', k); box.style.width = `${PAGE[0] * (two ? 2 : 1) * k}px`; box.style.height = `${PAGE[1] * k}px`; bookNo();
+  box.classList.toggle('two', two); box.style.setProperty('--k', k); box.style.width = `${PAGE[0] * (two ? 2 : 1) * k}px`; box.style.height = `${PAGE[1] * k}px`; thick(); bookNo();
 }
 function bookNo() {
   const P = bookPages(), last = P[P.length - 1].no, nos = [P[bookAt], bookTwo() ? P[bookAt + 1] : null].map((p) => p?.no).filter(Boolean);
   $('bookno').textContent = nos.length ? `Page ${nos.join(' and ')} of ${last}${hovers.matches ? '. Turn with the arrow keys.' : ''}` : hovers.matches ? 'Turn the page with the arrow keys.' : 'Swipe to turn the page.';
   document.querySelector('.turnb.prev').disabled = bookAt <= (bookTwo() ? 0 : 1); document.querySelector('.turnb.next').disabled = bookAt >= snap(P.length - 1);
 }
-// Turns to a page. The sheet in between swings over the fold with the next page on its back.
-function turnTo(to) {
-  turning?.(); const i = snap(to), was = bookAt; if (i === was) { if ($('bk')) $('bk').innerHTML = sides(i); return; }
-  const bk = $('bk'), two = bookTwo(), on = i > was, done = () => { turning = null; bk.innerHTML = sides(bookAt); };
-  bookAt = i; document.querySelector('.tabs')?.remove(); bk.insertAdjacentHTML('afterend', tabsHtml(i)); bookNo(); hideTip();
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches || !bk.animate) return done();
-  const face = (html, cls = '') => `<div class="face ${cls}">${html}</div>`, flip = document.createElement('div'); flip.setAttribute('aria-hidden', 'true'); flip.className = `flip ${two && !on ? 'left' : ''}`;
-  if (two) {
-    bk.innerHTML = `<div class="half">${pageHtml(on ? was : i, 'lp')}</div><div class="half">${pageHtml(on ? i + 1 : was + 1, 'rp')}</div><div class="foldline"></div>`;
-    flip.innerHTML = on ? face(pageHtml(was + 1, 'rp')) + face(pageHtml(i, 'lp'), 'back') : face(pageHtml(was, 'lp')) + face(pageHtml(i + 1, 'rp'), 'back');
-  } else { bk.innerHTML = `<div class="half">${pageHtml(on ? i : was, 'rp alone')}</div>`; flip.innerHTML = face(pageHtml(on ? was : i, 'rp alone')); }
-  bk.append(flip);
-  const turn = (d) => `rotateY(${d}deg)`, a = flip.animate(two ? [{ transform: turn(0) }, { transform: turn(on ? -180 : 180) }] : on ? [{ transform: turn(0), opacity: 1 }, { opacity: 1, offset: .7 }, { transform: turn(-100), opacity: 0 }] : [{ transform: turn(-100), opacity: 0 }, { opacity: 1, offset: .3 }, { transform: turn(0), opacity: 1 }], { duration: two ? 560 : 420, easing: 'cubic-bezier(.45,.1,.35,1)', fill: 'forwards' });
-  turning = () => { a.onfinish = null; a.cancel(); done(); }; a.onfinish = done;
-}
-const turnBy = (n) => turnTo(bookAt + n * (bookTwo() ? 2 : 1));
-
 /* ---------- finding a page, in the same window as the finder ---------- */
 function bookFinds() {
   const typed = $('ftext').value.trim(), words = plain(typed).split(' ').filter(Boolean), fits = (t) => { const w = plain(t).split(' '); return words.every((x) => w.some((y) => y.startsWith(x))); };
@@ -149,7 +132,7 @@ function askPrint() {
 }
 
 /* ---------- the pointer, the keys and a finger ---------- */
-const BOOK = { close() { go(bookFrom); }, prev() { turnBy(-1); }, next() { turnBy(1); }, find() { openFinder(); }, print() { askPrint(); }, noprint() { $('bookask').close(); }, open(b) { openCase = b.dataset.case; go('cases'); }, sign(b) { startSign([b.dataset.case]); signing.back = 'read'; } };
+const BOOK = { close() { closeBook(() => go(bookFrom)); }, prev() { turnBy(-1); }, next() { turnBy(1); }, find() { openFinder(); }, print() { askPrint(); }, noprint() { $('bookask').close(); }, open(b) { openCase = b.dataset.case; go('cases'); }, sign(b) { startSign([b.dataset.case]); signing.back = 'read'; } };
 document.addEventListener('click', (e) => {
   if (!wide()) return; const b = e.target.closest('button'), line = !b && e.target.closest('#bk [data-line]');
   if (b?.dataset.book) { e.stopImmediatePropagation(); BOOK[b.dataset.book](b); } else if (b?.dataset.page) { e.stopImmediatePropagation(); bookHit = ''; turnTo(+b.dataset.page); } else if (b?.dataset.print) { e.stopImmediatePropagation(); printBook(b.dataset.print); }
@@ -160,6 +143,3 @@ document.addEventListener('keydown', (e) => {
   const k = e.key, to = { ArrowRight: bookAt + (bookTwo() ? 2 : 1), PageDown: bookAt + (bookTwo() ? 2 : 1), ArrowLeft: bookAt - (bookTwo() ? 2 : 1), PageUp: bookAt - (bookTwo() ? 2 : 1), Home: 0, End: 1e6 }[k];
   if (to !== undefined) { e.preventDefault(); turnTo(to); } else if (k === 'Escape') { e.preventDefault(); BOOK.close(); } else if (k === 'p' || k === 'P') { e.preventDefault(); askPrint(); }
 });
-let swipe = null;
-document.addEventListener('touchstart', (e) => { swipe = wide() && e.touches.length === 1 && e.target.closest?.('#bkbox') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-document.addEventListener('touchend', (e) => { if (!swipe) return; const t = e.changedTouches[0], x = t.clientX - swipe[0], y = t.clientY - swipe[1]; swipe = null; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.6) turnBy(x < 0 ? 1 : -1); }, { passive: true });

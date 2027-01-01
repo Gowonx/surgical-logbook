@@ -1,6 +1,6 @@
 // Keeps the app working offline. Raise VERSION with every release.
-const VERSION = 'logbook-42';
-const FILES = ['./', 'index.html', 'style.css', 'desk.css', 'desk.js', 'book.js', 'batch.js', 'meeting.js', 'cloth.svg', 'config.js', 'lists.js', 'specialties.js', 'store.js', 'accounts.js', 'details.js', 'progress.js', 'badges.js', 'recap.js', 'notices.js', 'profile.js', 'report.js', 'sign.js', 'goals.js', 'target.js', 'volumes.js', 'institution.js', 'onboard.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+const VERSION = 'logbook-43';
+const FILES = ['./', 'index.html', 'style.css', 'desk.css', 'desk.js', 'book.js', 'turn.js', 'paper.png', 'batch.js', 'meeting.js', 'cloth.svg', 'config.js', 'lists.js', 'specialties.js', 'store.js', 'accounts.js', 'details.js', 'progress.js', 'badges.js', 'recap.js', 'notices.js', 'profile.js', 'report.js', 'sign.js', 'goals.js', 'target.js', 'volumes.js', 'institution.js', 'onboard.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'tissue/cells-tile.png',
   'vendor/qrcode.min.js', 'vendor/jsqr.min.js', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/figtree-latin-wght-normal.woff2'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

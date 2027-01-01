@@ -46,10 +46,12 @@ function rowHtml(r, i) {
   const gaps = gapsOf(r);
   return `<tr data-r="${i}"><td class="no">${rowHead(r, i)}${begun(r) ? `<button data-batch="drop" tabindex="-1" aria-label="Remove row ${i + 1}" data-tip="Remove this row">×</button>` : ''}</td>${cellsNow().map((c) => `<td data-c="${c}" class="${gaps.has(c) ? 'miss' : ''}">${cellHtml(c, r, i)}</td>`).join('')}</tr>`;
 }
+// A field exactly as wide as what is written in it, in every browser: a hidden copy of the text holds it open.
+const grown = (v, more) => `<span class="fit"><i aria-hidden="true">${esc(v)}</i><input size="1" ${more} value="${esc(v)}"></span>`;
 function batchView() {
   const rows = theList(), b = batch, left = sharedLeft(), share = (k, t, html) => `<label class="${left[k] ? 'miss' : ''}"><span>${t}</span>${html}</label>`, sups = often(sorted().map((c) => c.sup)).slice(0, 40), cols = cellsNow();
   return `<section class="sheet lst"><div class="lhead"><div role="radiogroup" aria-label="What is on the list?">${chips('bkind', [['procedure', 'Procedures'], ['clerked', 'Clerkships']], b.kind, 'chips words')}</div>
-      <div class="same" id="same">${share('date', 'Date', `<input type="date" data-s="date" max="${day()}" value="${esc(b.date)}">`)}${share('setting', 'Setting', `<select data-s="setting">${SETTINGS.map((s) => `<option ${s === b.setting ? 'selected' : ''}>${s}</option>`).join('')}</select>`)}${share('hospital', 'Hospital', `<input data-s="hospital" maxlength="100" size="${Math.max(12, b.hospital.length - 2)}" value="${esc(b.hospital)}">`)}${share('rotation', 'Firm', `<input data-s="rotation" maxlength="80" size="${Math.max(10, b.rotation.length - 1)}" value="${esc(b.rotation)}">`)}<span class="mute">The same for every row${ownCols().includes('date') ? ' without a date of its own' : ''}</span></div></div>
+      <div class="same" id="same">${share('date', 'Date', `<input type="date" data-s="date" max="${day()}" value="${esc(b.date)}">`)}${share('setting', 'Setting', `<select data-s="setting">${SETTINGS.map((s) => `<option ${s === b.setting ? 'selected' : ''}>${s}</option>`).join('')}</select>`)}${share('hospital', 'Hospital', grown(b.hospital, 'data-s="hospital" maxlength="100"'))}${share('rotation', 'Firm', grown(b.rotation, 'data-s="rotation" maxlength="80"'))}<span class="mute">The same for every row${ownCols().includes('date') ? ' without a date of its own' : ''}</span></div></div>
     <div class="gridbox"><table class="grid ${b.kind} ${cols.length > 7 ? 'more' : ''}"><thead><tr><th class="no"></th>${cols.map((c) => `<th data-h="${c}" scope="col">${CELLS[c]}</th>`).join('')}</tr></thead><tbody id="rows">${rows.map(rowHtml).join('')}</tbody></table></div>
     <div class="paste">${icon('copy')}<p><b>Have them in Excel or a theatre list?</b> Copy the rows and paste them here. You choose what each column is, and names and hospital numbers stay out.</p><button data-batch="paste">Paste rows</button></div>
     <div id="sug" role="listbox" aria-label="Procedures" hidden></div>
@@ -233,7 +235,7 @@ document.addEventListener('mousedown', (e) => { if (e.target.closest?.('#sug')) 
 document.addEventListener('input', (e) => {
   const t = e.target; if (!wide() || (!t.closest?.('.lst') && !t.closest?.('#match'))) return; e.stopImmediatePropagation();
   if (t.name === 'bkind') { batch.kind = t.value; batch.setting = t.value === 'procedure' ? 'Theatre' : batch.setting === 'Theatre' ? 'EMD' : batch.setting; keepBatch(); show(false); document.querySelector('[name=bkind]:checked').focus({ preventScroll: true }); }
-  else if (t.dataset.s) { batch[t.dataset.s] = t.value; t.closest('label').classList.toggle('miss', !!sharedLeft()[t.dataset.s]); $('lfoot').innerHTML = footHtml(); keepBatch(); }
+  else if (t.dataset.s) { batch[t.dataset.s] = t.value; if (t.previousElementSibling?.tagName === 'I') t.previousElementSibling.textContent = t.value; t.closest('label').classList.toggle('miss', !!sharedLeft()[t.dataset.s]); $('lfoot').innerHTML = footHtml(); keepBatch(); }
   else if (t.dataset.k) { setCell(t); if (t.dataset.k === 'proc') openSug(t); }
   else if (t.id === 'mhead') { pasted.head = t.checked; drawMatch(); $('mhead').focus(); }
   else if (t.dataset.col) { const c = +t.dataset.col; if (t.value) pasted.as = pasted.as.map((x) => (x === t.value ? '' : x)); pasted.as[c] = t.value; drawMatch(); document.querySelector(`[data-col="${c}"]`).focus(); }

@@ -24,7 +24,7 @@ h1{font-size:30px;line-height:1.1;margin:0;font-weight:750}
 .patch{background:var(--teal);color:#fff;border:1.5px dashed var(--amber);border-radius:4px;min-height:46px;padding:5px 14px;text-align:left;line-height:1.2;max-width:100%;box-shadow:0 0 0 4px var(--teal)}
 /* The name tab on a phone is a white label sewn on, like the name plate in Profile */
 html:not(.desk) .mine{background:#fff;box-shadow:0 0 0 4px #fff;border-color:#d98a00;color:#0b5058;min-height:44px;padding:4px 13px;margin:4px 4px 4px 0}html:not(.desk) .mine span{color:#4b5d5a}
-.patch b,.patch span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.patch b{font-size:15px}.patch span{font-size:13px;font-weight:450;color:#cfe5e5}
+.patch b,.patch span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.14em 2px .14em 0;margin:-.14em 0}.patch b{font-size:15px}.patch span{font-size:13px;font-weight:450;color:#cfe5e5}
 
 nav .word,nav .web{display:none}
 main{max-width:640px;margin:auto;padding:22px 16px;outline:0}
