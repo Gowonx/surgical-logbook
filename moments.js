@@ -86,10 +86,10 @@ function inkGoes(find) {
     c.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.3,.1,.1,1)' }).finished.catch(() => {}).then(() => { to.style.opacity = ''; c.remove(); });
   };
 }
-// A number that has changed: the old one leaves upwards and the new one takes its place.
+// A number that has changed: the old one leaves upwards and the new one takes its place. The old one is only drawn (data-was in style.css), so the words of the page are right from the start.
 function newNumber(el, was) {
   if (!el || quiet.matches || String(was) === el.textContent) return;
-  const c = el.cloneNode(); c.textContent = was; c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:absolute;left:${el.offsetLeft}px;top:${el.offsetTop}px;margin:0`; el.after(c);
+  const c = el.cloneNode(); c.dataset.was = was; c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:absolute;left:${el.offsetLeft}px;top:${el.offsetTop}px;margin:0`; el.after(c);
   c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-45%)' }], { duration: 200, delay: 320, easing: 'ease-in', fill: 'both' }).finished.catch(() => {}).then(() => c.remove());
   el.animate([{ opacity: 0, transform: 'translateY(45%)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 460, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
 }
