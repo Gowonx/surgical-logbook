@@ -22,6 +22,8 @@ h1{font-size:30px;line-height:1.1;margin:0;font-weight:750}
 .setup>header,.setup>nav,.logging>nav{display:none}
 /* A sewn-on patch */
 .patch{background:var(--teal);color:#fff;border:1.5px dashed var(--amber);border-radius:4px;min-height:46px;padding:5px 14px;text-align:left;line-height:1.2;max-width:100%;box-shadow:0 0 0 4px var(--teal)}
+/* The name tab on a phone is a white label sewn on, like the name plate in Profile */
+html:not(.desk) .mine{background:#fff;box-shadow:0 0 0 4px #fff;border-color:#d98a00;color:#0b5058;min-height:44px;padding:4px 13px;margin:4px 4px 4px 0}html:not(.desk) .mine span{color:#4b5d5a}
 .patch b,.patch span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.patch b{font-size:15px}.patch span{font-size:13px;font-weight:450;color:#cfe5e5}
 
 nav .word{display:none}
@@ -52,7 +54,7 @@ body::before{position:fixed;inset:0}body::before,.navfade::before{background:lig
 .pages{display:flex;align-items:flex-end;gap:24px;max-width:460px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}.pages::-webkit-scrollbar{display:none}.page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}.each{font-size:14px;color:#cfe5e5;margin:8px 0 0}
 .legend button{border-radius:0;display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;min-height:44px;font-size:15px;font-weight:450;color:#cfe5e5}.legend [aria-pressed=true]{color:#fff;font-weight:700;background:linear-gradient(var(--amber) 0 0) 0 calc(100% - 6px)/100% 2px no-repeat}.legend [aria-pressed=false] svg{opacity:.6}
 .by{display:flex;align-items:center;gap:clamp(14px,5.5vw,22px);white-space:nowrap;max-width:460px;margin-bottom:12px}.by button{border:0;background:none;padding:0;min-height:44px;color:#cfe5e5;font-size:16px;font-weight:450}.by [aria-pressed=true]{color:#ffd27d;font-weight:750}.by span{margin-left:auto;color:#cfe5e5;font-size:15px}
-.span{grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px}.span svg{overflow:visible}.year i{display:block;font-style:normal;color:#8fb9bb}
+.rotation:has(>:nth-child(5)){gap:10px}.span{grid-template-columns:repeat(var(--cols),minmax(0,50px));justify-content:space-around;gap:4px}.span svg{overflow:visible}.year i{display:block;font-style:normal;color:#8fb9bb}
 .by.out{gap:14px}.by.out button{display:flex;align-items:center;gap:2px;margin-left:-5px}.by.out svg{width:18px;height:18px}.by.out b{color:#ffd27d;font-weight:750}
 .cloth circle{fill:#ffffff55;stroke:none}.cloth .cl{stroke:#e6f6f6;stroke-width:2.7}.cloth .op{stroke:var(--amber);stroke-width:2.7}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:#cfe5e5;margin:12px 0 0}.legend span{display:flex;align-items:center;gap:6px}.legend svg{width:14px;height:14px}

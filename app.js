@@ -212,20 +212,21 @@ const needRow = (n) => {
 // exam target see the year, students see their rotation by week, and everyone else sees the last six months.
 let calendar = ''; // what the person chose. Until then: the view with a minimum line if there is one, or else the week
 const longView = () => (hasTarget() ? 'year' : me.level === 'student' && department() ? 'rotation' : 'month');
-// A month on Home opens into its weeks, and a week into its days. Every month has four weeks, numbered through the year: January has 1 to 4,
-// February 5 to 8, December 45 to 48. The fourth also holds the days from the 29th on. On a rotation, its own weeks open.
-let zoom = ''; // '2026-12' is a month, '2026-12/3' its last week, 'w0' the first week of a rotation, '' the whole chart
+// A month on Home opens into its weeks, and a week into its days. Every month has four weeks of seven days, numbered through the year: January has
+// 1 to 4, February 5 to 8, December 45 to 48. The days from the 29th on stand after them, without a number. On a rotation, its own weeks open.
+let zoom = ''; // '2026-12' is a month, '2026-12/3' its fourth week, '2026-12/4' the days after it, 'w0' the first week of a rotation, '' the whole chart
 function zoomed(id) {
   const two = (n) => String(n).padStart(2, '0');
   if (id[0] === 'w') { const from = addDays(rotationFrom(), id.slice(1) * 7); return { name: `Week ${+id.slice(1) + 1}`, from, to: addDays(from, 6), up: '' }; }
   const [k, w] = id.split('/'), m = +k.slice(5), end = new Date(+k.slice(0, 4), m, 0).getDate();
-  return w ? { name: `Week ${(m - 1) * 4 + +w + 1}`, from: `${k}-${two(w * 7 + 1)}`, to: `${k}-${w === '3' ? end : two(w * 7 + 7)}`, up: k } : { name: FULL[m - 1], from: `${k}-01`, to: `${k}-${end}`, up: '' };
+  if (w === '4') { const rest = end > 29 ? `29–${end}` : '29'; return { name: `${rest} ${MON[m - 1]}`, short: rest, from: `${k}-29`, to: `${k}-${end}`, up: k }; }
+  return w ? { name: `Week ${(m - 1) * 4 + +w + 1}`, from: `${k}-${two(w * 7 + 1)}`, to: `${k}-${two(w * 7 + 7)}`, up: k } : { name: FULL[m - 1], from: `${k}-01`, to: `${k}-${end}`, up: '' };
 }
 // The same cases are counted as in the chart it was opened from, so the numbers add up.
 function zoomCols(kind, view) {
   const z = zoomed(zoom), all = (view === 'rotation' ? rotationCases() : cases).filter((c) => (kind === 'procedure' && (view === 'year' || view === 'last') ? counts(c) : c.kind === kind) && c.date >= z.from && c.date <= z.to);
   const made = (x) => ({ ...x, list: all.filter((c) => c.date >= x.from && c.date <= x.to), min: 0, ahead: x.from > day() }), on = (d) => `${+d.slice(8)} ${FULL[d.slice(5, 7) - 1]}`;
-  if (/^\d{4}-\d\d$/.test(zoom)) return [0, 1, 2, 3].map((i) => { const x = zoomed(`${zoom}/${i}`); return made({ ...x, label: x.name, full: `${x.name}, ${+x.from.slice(8)} to ${on(x.to)}`, zoom: x.from > day() ? '' : `${zoom}/${i}` }); });
+  if (/^\d{4}-\d\d$/.test(zoom)) return [0, 1, 2, 3, 4].slice(0, z.to.slice(8) > '28' ? 5 : 4).map((i) => { const x = zoomed(`${zoom}/${i}`), a = +x.from.slice(8); return made({ ...x, label: x.short || x.name, full: `${x.short ? '' : `${x.name}, `}${x.from < x.to ? `${a} to ` : ''}${on(x.to)}`, zoom: x.from > day() ? '' : `${zoom}/${i}` }); });
   const days = []; for (let d = z.from; d <= z.to; d = addDays(d, 1)) { const name = DAYS[new Date(`${d}T12:00`).getDay()]; days.push(made({ from: d, to: d, label: `${name.slice(0, 3)}<i>${+d.slice(8)}</i>`, full: `${name} ${on(d)}` })); }
   return days;
 }
@@ -371,7 +372,7 @@ function show(focus = true) {
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
   $('who').innerHTML = !me ? '' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
-    : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
+    : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch mine ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
   countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
