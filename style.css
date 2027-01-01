@@ -222,7 +222,7 @@ dialog::backdrop{background:#000a}
 /* Sign-offs for many cases at once */
 .evset{margin-bottom:22px}.solo .dock{bottom:calc(14px + env(safe-area-inset-bottom,0px))}.evrow{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}.evrow>button{border:0;background:none;padding:0;min-height:44px;color:var(--mute);display:grid;place-items:center}.evrow>button svg{width:17px;height:17px;transition:transform .15s}.evrow>button[aria-expanded=true] svg{transform:rotate(90deg)}.evmore{margin:2px 0 14px 42px}
 .evcases>.check{margin:0;padding:14px 0 8px;border-top:1px solid var(--line)}.evcases .cap{margin:0}.plainrows.evdone .row{grid-template-columns:minmax(0,1fr) auto 16px}.evdone .val{padding-left:12px;color:var(--mute);font-size:14.5px;white-space:nowrap}
-.myink{margin:20px 0}.myink .ink{max-width:260px}.evvow:empty{display:none}.evlist>div{padding:9px 0;border-top:1px solid var(--line)}.evlist b,.evlist .mute{display:block;overflow-wrap:anywhere}.evlist .mute{font-size:14px}.evlist b{font-weight:600}.val>.ink,.signed .ink{max-width:200px}
+.myink{margin:20px 0}.myink .ink{max-width:260px}.evvow:empty{display:none}.evlist>div{padding:9px 0;border-top:1px solid var(--line)}.evlist b,.evlist .mute{display:block;overflow-wrap:anywhere}.evlist .mute{font-size:14px}.evlist b{font-weight:600}.nb{white-space:nowrap}.val>.ink,.signed .ink{max-width:200px}
 .inbox .rows,.evaluation .card,.evaluation .r{border:0}
 #gradeform textarea{border:0;background:none;min-height:50px;padding:12px 0 12px 14px;resize:none}
 #scanner{background:#000;color:#fff;padding:16px;text-align:center}#scanner video{width:100%;max-height:70vh;object-fit:cover;border-radius:6px;margin-bottom:14px}

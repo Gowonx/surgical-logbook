@@ -134,7 +134,7 @@ function evaluationView() {
   if (!d) return `${back}<p class="mute">Choose an evaluation from the list.</p>`;
   const f = d.full, ok = d.state === 'approved';
   return `${back}<h2>${esc(d.trainee)}</h2>${card((ok ? fact('Grade', `<b>${gradeText(d.scale, d.grade)}</b>`) : '') + (d.comment ? fact('Comment', esc(d.comment)) : '') + fact(ok ? 'Signed on' : 'Returned on', nice(day(new Date(d.at)))) + (f ? fact('Supervisor', `${esc(f.by)}${f.no ? `, ${esc(f.no)}` : ''}`) + (ok && f.ink ? fact('Signature', inkSvg(f.ink, 'role="img" aria-label="Signature"')) : '') : ''), ok ? 'Evaluation' : 'Returned for correction')}
-    ${f ? `<h3 class="cap">${count(f.cases.length)}</h3><div class="evlist">${f.cases.map((s) => `<div><b>${esc(sentTitle(s))}</b><span class="mute">${nice(s.data.date)} · ${sentRole(s)}${s.receipt ? ` · Check ${spaced(s.receipt)}` : ''}</span></div>`).join('')}</div>${ok ? '<button class="main wide gap" data-do="evalpdf">Save as PDF</button>' : ''}` : '<p class="mute">Loading…</p>'}`;
+    ${f ? `<h3 class="cap">${count(f.cases.length)}</h3><div class="evlist">${f.cases.map((s) => `<div><b>${esc(sentTitle(s))}</b><span class="mute">${nice(s.data.date)} · ${sentRole(s)}${s.receipt ? ` · <span class="nb">Check ${spaced(s.receipt)}</span>` : ''}</span></div>`).join('')}</div>${ok ? '<button class="main wide gap" data-do="evalpdf">Save as PDF</button>' : ''}` : '<p class="mute">Loading…</p>'}`;
 }
 
 /* ---------- pages, forms and buttons ---------- */
