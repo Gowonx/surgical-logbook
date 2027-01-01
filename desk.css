@@ -116,6 +116,12 @@ kbd{font:600 12px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px
 .desk #signform{margin:0}.desk #signform .card{margin-bottom:20px}.desk #signform .cap{margin-top:0}.desk #signform .r{min-height:46px;grid-template-columns:84px minmax(0,1fr)}.desk #signform input{min-height:42px;border:0;border-bottom:1.5px solid var(--line);border-radius:0;margin-left:14px;width:calc(100% - 14px);padding:4px 0;outline:0}.desk #signform input:focus{border-color:var(--amber)}.desk #signform .r::before{display:none}
 .desk #pad{touch-action:none;background:var(--bg)}
 
+.navn{margin-left:auto;min-width:22px;padding:1px 6px;border-radius:11px;background:var(--amber);color:var(--onamber);font-size:13px;font-weight:700;text-align:center}.navn:empty{display:none}.narrow .navn{position:absolute;top:3px;right:12px;margin:0;font-size:11px;min-width:18px;padding:0 5px}.solo nav a:not(.signs){display:none!important}.desk .solo nav{justify-content:flex-start}
+/* Evaluating cases: the list on the left, what is said about the ticked ones on the right */
+.evhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;margin-bottom:22px}.evhead h2{margin:0}.desk .evhead form{display:flex;align-items:center;gap:8px;margin:0}.desk .evhead input{width:172px;min-height:42px}.desk .evhead button{min-height:42px;padding:6px 14px}.evhead .err{position:absolute}.signing .evset label{min-height:44px}.desk .evmore{margin:0 0 12px 42px}.evmore dl div{grid-template-columns:96px minmax(0,1fr)}.evaluating .evset .evmore{grid-column:1/-1}
+.evaluating .stay .marks label{padding:6px 0}.evaluating .myink{margin:14px 0}.evaluating .myink .ink{max-width:200px}.evaluating #gradeform{margin:0}.evaluating #gradeform .card{margin-bottom:10px}
+.ln .inked{padding-top:0!important}.ln .inked .ink{height:38px}.ln .inked span{display:block}.ln .inked span:last-child{color:var(--act);font-size:11.5px}.evpage .ln{flex:0 0 auto;min-height:92px}.evpage .w b{display:block;color:var(--ink);font-size:16px;font-weight:660;line-height:1.3}.evpage .s span{display:block}
+
 /* Logging a case */
 .desk .logging .sheet{overflow-x:clip;padding-bottom:0;display:flex;flex-direction:column}.desk .logging{--margin:104px}
 #case.book{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);grid-template-rows:1fr auto;column-gap:30px;width:100%}

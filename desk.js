@@ -38,7 +38,7 @@ const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PA
 function deskView(v, first) {
   CHART.w = 358; CHART.big = false;
   if (first) return deskFirst(first);
-  if (!me) return `<section class="sheet plainpage"><div class="column">${iViews[v]()}</div></section>`;
+  if (!me && !DESK[v]) return `<section class="sheet plainpage"><div class="column">${(iViews[v] || views[v])()}</div></section>`;
   if (DESK[v]) return DESK[v](v);
   if (COVER.includes(v)) return deskCover(v);
   return `<section class="sheet plainpage"><div class="column">${(views[v] || iViews[v])()}</div></section>`;
@@ -307,7 +307,7 @@ function deskSign() {
   if (!unsigned().length && signing.step === 1) return `<section class="sheet plainpage"><div class="column">${chooseView()}</div></section>`;
   if (signing.step === 1) {
     const [sets] = split(chooseView(), 'fieldset');
-    return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-go="${signing.back || 'cases'}">${icon('back')}${signing.back ? 'Back' : 'Cases'}</button><h2>Which cases will be signed?</h2>${sets}</div><aside class="leaf one"><div class="stay"><h2 id="tkn"></h2><p class="mute">Tick the cases one supervisor will sign. Next, they check the list and sign on this screen with ${matchMedia('(any-pointer:coarse)').matches ? 'a finger, the mouse or the trackpad' : 'the mouse or trackpad'}.</p><button class="amber wide" data-do="signnext"></button></div></aside></section>`;
+    return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-go="${signing.back || 'cases'}">${icon('back')}${signing.back ? 'Back' : 'Cases'}</button><h2>Which cases will be signed?</h2>${sets}</div><aside class="leaf one"><div class="stay"><h2 id="tkn"></h2><p class="mute">Tick the cases one supervisor will sign. ${SRV && trains().length ? 'Next, you choose who that is. They do not have to be with you.' : `Next, they check the list and sign on this screen with ${matchMedia('(any-pointer:coarse)').matches ? 'a finger, the mouse or the trackpad' : 'the mouse or trackpad'}.`}</p><button class="amber wide" data-do="signnext"></button></div></aside></section>`;
   }
   const [form] = split(padView(), '#signform'), [checks, rest] = split(padView(), '.check'), t = parts(rest);
   return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-do="signback">${icon('back')}Back</button>${t.querySelector('h2').outerHTML}${t.querySelector('.mute').outerHTML}<div class="checks">${checks}</div></div><aside class="leaf one"><div class="stay">${form.replace('with a finger', 'with a finger, the mouse or the trackpad')}</div></aside></section>`;
@@ -455,7 +455,7 @@ function paper() {
   onSheet = true;
   // The same columns as makePdf in report.js.
   const on = (k) => printed(k), more = (c) => [...(on('own') ? ownRows(c) : []), ...(on('notes') && c.notes ? [['Notes', c.notes]] : [])].map(([t, v]) => `<br>${esc(t)}: ${esc(v)}`).join(''), at = (c) => (on('place') ? [asks('setting') && c.setting, c.hospital].filter(Boolean).join(', ') : '');
-  const signer = (c) => (verified(c) ? `${esc(c.sub.by)}<br>${esc(c.sub.no || '')}` : c.sign ? `${esc(c.sign.name)}<br>${signedOn(c.sign)}${inkInLine(c.sign)}` : esc(c.sup));
+  const signer = (c) => (verified(c) ? `${esc(c.sub.by)}<br>${esc(c.sub.no || '')}<br>${gradeText(c.sub.scale, c.sub.grade)}${c.sub.ink ? inkInLine({ ink: c.sub.ink, name: c.sub.by }) : ''}` : c.sign ? `${esc(c.sign.name)}<br>${signedOn(c.sign)}${inkInLine(c.sign)}` : esc(c.sup));
   const table = (title, some, cols) => (some.length ? `<h4>${title}</h4><table><thead><tr>${cols.filter((x) => x[2] !== false).map((x) => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${some.map((c) => `<tr>${cols.filter((x) => x[2] !== false).map((x) => `<td>${x[1](c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '');
   const a = on('procs') ? table('Procedures', ops.slice(0, on('clerks') && cl.length ? 6 : 11), [['Date', (c) => nice(c.date)], ['Patient', (c) => esc(whoText(c)), on('patient')], [on('ind') ? 'Diagnosis and indication' : 'Diagnosis', (c) => `${esc(c.dx)}${on('ind') && c.ind ? `<br>Indication: ${esc(c.ind)}` : ''}`], ['Procedure', (c) => `${[c.proc, [typeText(c), at(c)].filter(Boolean).join('. ')].filter(Boolean).map(esc).join('<br>')}${on('details') ? builtRows(c).map(([t, v]) => `<br>${esc(t)}: ${esc(v)}`).join('') : ''}${more(c)}`], ['Role', (c) => `${c.role} ${ROLES[c.role - 1][0]}`], ['Supervisor', signer, on('sup')]]) : '';
   const b = on('clerks') ? table('Clerkships', cl.slice(0, a ? 5 : 14), [['Date', (c) => nice(c.date)], ['Patient', (c) => esc(whoText(c)), on('patient')], ['Diagnosis', (c) => `${esc(c.dx)}${more(c)}`], ['Setting', (c) => esc(at(c)), on('place')], ['Supervisor', signer, on('sup')]]) : '';
@@ -523,7 +523,7 @@ const DO = {
   keys() { openKeys(); }, shut() { $('keys').close(); }, file() { $('restore').click(); },
   noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
   closeleaf() { leafOpen = false; document.querySelector('.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
-  tksign() { signFor(cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id)); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { deleteTicked(); }, tknone() { ticked.clear(); drawTicks(); },
+  tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { deleteTicked(); }, tknone() { ticked.clear(); drawTicks(); },
   another() { another = true; saveCase(); },
 };
 document.addEventListener('click', (e) => {

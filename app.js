@@ -350,7 +350,8 @@ function show(focus = true) {
   if (location.hash === '#test') { history.replaceState(null, '', '#home'); setTimeout(askCode); }
   const at = location.hash.slice(1).replace(/^(more|account)$/, 'profile').replace(/^reports$/, 'export').replace(/^required$/, 'aim');
   if (SRV && at.startsWith('scan-')) { history.replaceState(null, '', '#inbox'); return claim(at); }
-  const open = SRV && (['hub', 'inbox', 'people', 'verify'].includes(at) || (me && at === 'send')) ? at : '';
+  if (!['format', 'field'].includes(at)) editing = null;
+  const open = SRV && (['hub', 'inbox', 'people', 'verify', 'evaluation'].includes(at) || (me && at === 'send') || (at === 'mysign' && signerPlaces().length) || (editing && ['format', 'field'].includes(at))) ? at : '';
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
@@ -363,12 +364,15 @@ function show(focus = true) {
   if (v !== 'volumes') volForm = null; else if (!volForm) { history.replaceState(null, '', '#profile'); return show(focus); }
   if (v !== 'field') fieldForm = null; else if (!fieldForm) { history.replaceState(null, '', '#format'); return show(focus); }
   if (v !== 'goal') goalForm = null; else if (!goalForm) { history.replaceState(null, '', '#profile'); return show(focus); }
-  if (v !== 'sign' && v !== 'meeting') signing = null; else if (!signing && v === 'sign') signing = { step: 1, ids: new Set() };
-  $('nav').hidden = !me || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  if (v === 'mysign') signing = signing || freshPad('hub'); else if (v !== 'sign' && v !== 'meeting') signing = null; else if (!signing && v === 'sign') signing = { step: 1, ids: new Set() };
+  // On a computer, whoever signs for others has that list in the menu, also without a logbook of their own.
+  const signs = SRV && session && wide(), menu = { '#inbox': signs && canSign(), '#people': signs && !!runs(), '#hub': signs && !me };
+  document.querySelectorAll('#nav .signs').forEach((a) => { a.hidden = !menu[a.hash]; }); document.querySelector('.navn').textContent = inbox?.waiting.length || '';
+  $('nav').hidden = (!me && !signs) || !!first;
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (v !== 'home') zoom = '';
   document.body.className = first ? `ob ob-${first}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
@@ -376,7 +380,7 @@ function show(focus = true) {
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch mine ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
-  countLeft(); grow(); tickCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
+  countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
   if (wide()) deskDrawn(v, first);
   if (focus) { loadFor(v); if (!wide() || !deskStays(v)) scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
 }
@@ -396,7 +400,7 @@ function useProc(c) {
   const y = scrollY; show(false); scrollTo(0, y);
 }
 // Text boxes grow with what is typed.
-function grow() { document.querySelectorAll('#case textarea').forEach((t) => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = `${t.scrollHeight}px`; }); }
+function grow() { document.querySelectorAll('#case textarea,#gradeform textarea').forEach((t) => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = `${t.scrollHeight}px`; }); }
 function keepDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(() => Store.set('draft', form).catch(() => {}), 250); }
 function dropDraft() { clearTimeout(draftTimer); form = null; return Store.set('draft', null).catch(() => {}); }
 
@@ -625,7 +629,7 @@ const actions = {
   droptarget() { return dropTarget(); },
   dropgoal() { return dropGoal(); },
   totop() { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
-  signnext() { signing.step = 2; signing.chose = true; guessSigner(); show(); },
+  signnext() { if (SRV && trains().length) return openSend([...signing.ids], 'sign'); signing.step = 2; signing.chose = true; guessSigner(); show(); },
   signback() { if (signing.back && !signing.chose) go(signing.back); else if (signing.single) { openCase = [...signing.ids][0]; go('cases'); } else { signing.step = 1; show(); } },
   inkclear() { signing.ink = ''; drawInk(); },
   keepsign() { $('unsign').close(); },

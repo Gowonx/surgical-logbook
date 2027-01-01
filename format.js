@@ -31,13 +31,17 @@ function cleanFormat(f) {
 }
 // The answers to a person's own fields, as they are kept in a case: { field id: text }.
 const cleanOwn = (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => OWN_ID.test(k) && typeof x === 'string' && x.trim()).slice(0, 60).map(([k, x]) => [k, x.trim().slice(0, 300)])) : {});
-let format = cleanFormat(null);
-// An institution's format goes before the person's own.
-const inForce = () => (SRV && places.find((p) => p.format)?.format) || format;
-const asks = (k) => !inForce().off.includes(k);
+const STANDARD = cleanFormat(null);
+let format = STANDARD, editing = null, seeAll = false; // the person's own; the institution whose format is being changed; true while a case someone sent is drawn
+// Who trains in an institution logs the way it asks: with its format, or with the standard if it has not set one. A private logbook has the person's own.
+const ruling = () => (SRV && (trains().find((p) => p.format) || trains()[0])) || null;
+const inForce = () => { const p = editing || ruling(); return p ? p.format || STANDARD : format; };
+const asks = (k) => seeAll || !inForce().off.includes(k);
+// Fields that are only needed to name answers already given: those of a private logbook stay readable after joining an institution.
+const knownFields = () => { const own = inForce().own; return own.concat(format.own.filter((d) => !own.some((x) => x.id === d.id))); };
 const ownOf = (kind) => inForce().own.filter((d) => !d.gone && (d.on === 'both' || d.on === kind));
 const sayOwn = (d, v) => (v ? `${v}${d.unit ? ` ${d.unit}` : ''}` : '');
-const ownRows = (c) => (c.own ? inForce().own.filter((d) => c.own[d.id]).map((d) => [d.name, sayOwn(d, c.own[d.id])]) : []);
+const ownRows = (c) => (c.own ? knownFields().filter((d) => c.own[d.id]).map((d) => [d.name, sayOwn(d, c.own[d.id])]) : []);
 const sameOwn = (a, b) => [...new Set([...Object.keys(a.own || {}), ...Object.keys(b.own || {})])].every((k) => (a.own?.[k] || '') === (b.own?.[k] || ''));
 
 /* ---------- a case in words, without the parts that are switched off or empty ---------- */
@@ -47,7 +51,7 @@ const asLine = (a) => { const t = a.filter(Boolean).join(', '); return t && t[0]
 const whoText = (c) => asLine([shows('age', 'patient') && c.age, shows('sex', 'patient') && c.sex && c.sex.toLowerCase()]);
 const typeText = (c) => (c.kind === 'procedure' ? asLine([shows('size', 'details') && c.size, shows('urgency', 'details') && c.urgency && c.urgency.toLowerCase()]) : '');
 const placeText = (c) => [asks('setting') && c.setting, c.hospital, c.rotation].filter(Boolean).join(', ');
-const nameOf = (k) => inForce().own.find((d) => `own-${d.id}` === k)?.name || '';
+const nameOf = (k) => knownFields().find((d) => `own-${d.id}` === k)?.name || '';
 
 /* ---------- the fields in the form ---------- */
 const ownValue = (f, d) => String(f.own?.[d.id] || '');
@@ -80,34 +84,49 @@ const typeFields = (f) => (asks('urgency') ? choice('urgency', 'Urgency', ['Elec
 const patientCard = (f, age, title = '') => (asks('age') || asks('sex') ? card((asks('age') ? scale('age', age, shortNames(AGES), f.age) : '') + (asks('sex') ? choice('sex', 'Sex', ['Male', 'Female'], f.sex) : ''), title) : '');
 const whereFields = (f) => `${asks('setting') ? choice('setting', 'Setting', shortNames(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting) : ''}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${asks('sup') ? field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"') : ''}`;
 // Answers to fields that belong to the other kind of case are left out when a case is saved.
-const ownFor = (f) => Object.fromEntries(Object.entries(f.own || {}).filter(([k]) => { const d = inForce().own.find((x) => x.id === k); return !d || d.gone || d.on === 'both' || d.on === f.kind; }));
+const ownFor = (f) => Object.fromEntries(Object.entries(f.own || {}).filter(([k]) => { const d = knownFields().find((x) => x.id === k); return !d || d.gone || d.on === 'both' || d.on === f.kind; }));
 
 /* ---------- the page: what is asked ---------- */
-let editing = null, fieldForm = null, tryKind = 'procedure'; // the institution whose format is open, or null for the person's own; the field being written; the kind of case shown beside the choices
-const openFormat = () => editing?.format || format;
+let fieldForm = null, tryKind = 'procedure'; // the field being written; the kind of case shown beside the choices
+const openFormat = () => (editing ? editing.format || STANDARD : format);
 async function keepFormat(next) {
+  if (editing) {
+    const { off, own } = cleanFormat(next);
+    try { await rpc('set_format', { person: editing.person, format: { off, own } }); await loadPlaces(); } catch (x) { problem(x); return false; }
+    editing = runs(); return true;
+  }
   const was = format; format = cleanFormat(next);
   try { await Store.set('format', format); } catch (x) { format = was; failed(x); return false; }
   bookPages.was = null; return true;
 }
 const onoff = (attr, k, name, sub, on) => `<label class="onoff"><span><b>${name}</b>${sub ? `<span class="mute">${sub}</span>` : ''}</span><input type="checkbox" ${attr}="${k}" ${on ? 'checked' : ''}><i></i></label>`;
 const fieldSays = (d) => `${ANSWERS[d.type]}${d.on === 'both' ? '' : d.on === 'procedure' ? ', on procedures' : ', on clerkships'}${d.need ? ', must be filled in' : ''}`;
-function formatSays() { const f = inForce(), own = f.own.filter((d) => !d.gone).length; return [f.off.length && `${f.off.length} off`, own && `${own} added`].filter(Boolean).join(', ') || 'Standard'; }
+function formatSays(f = inForce()) { const own = f.own.filter((d) => !d.gone).length; return [f.off.length && `${f.off.length} off`, own && `${own} added`].filter(Boolean).join(', ') || 'Standard'; }
+// What an institution asks for, for the people who train there. Only its coordinator can change it.
+function ruledView(p) {
+  const f = p.format || STANDARD, own = f.own.filter((d) => !d.gone), names = PIECES.flatMap((g) => g[1]).filter(([k]) => f.off.includes(k)).map(([, n]) => n);
+  return `${toProfile()}<h2>${esc(p.institution)}</h2><p class="mute lede">Your institution decides what a case asks for and what is printed, so that every logbook there is the same.</p>${f.off.length || own.length ? card((own.length ? fact('Added', own.map((d) => esc(d.name)).join('<br>')) : '') + (names.length ? fact('Left out', names.join('<br>')) : '')) : '<p>It uses the standard format of this app.</p>'}${p.coordinator ? '<button class="main wide" data-do="placeformat">Change the format</button>' : ''}`;
+}
 function formatView() {
+  if (!editing && ruling()) return ruledView(ruling());
   const f = openFormat(), own = f.own.filter((d) => !d.gone), ideas = IDEAS.filter((d) => !own.some((x) => x.name.toLowerCase() === d.name.toLowerCase()));
-  const group = ([title, list]) => `<h3 class="cap">${title}</h3><div class="switches">${list.map(([k, name, sub]) => onoff('data-asks', k, name, sub, !f.off.includes(k))).join('')}</div>`;
-  const mine = `<h3 class="cap">Your own fields</h3>${own.length ? `<div class="rows plainrows">${own.map((d) => `<button class="row" data-field="${d.id}"><span><b>${esc(d.name)}</b><span class="mute">${fieldSays(d)}</span></span>${icon('next')}</button>`).join('')}</div>` : ''}${own.length < OWN_MOST ? `<button class="wide" data-field="new">Add a field</button>${ideas.length ? `<p class="ideas"><span class="mute">Or start from</span>${ideas.map((d) => `<button data-field="idea-${IDEAS.indexOf(d)}">${d.name}</button>`).join('')}</p>` : ''}` : ''}`;
-  return `${toProfile()}<p class="mute lede">Switch off what you do not need, and add what you want to keep track of. The date, place, procedure, diagnosis and your part always stay, because your charts count them.</p><div class="fsets"><div>${group(PIECES[0])}${group(PIECES[1])}</div><div>${mine}${group(PIECES[2])}${group(PIECES[3])}</div></div>${f.off.length ? '<button class="link wide" data-field="reset">Switch everything on</button>' : ''}`;
+  const group = ([title, list]) => `<h3 class="cap">${title}</h3><div class="switches">${list.filter(([k]) => !editing || k !== 'sup').map(([k, name, sub]) => onoff('data-asks', k, name, sub, !f.off.includes(k))).join('')}</div>`;
+  const mine = `<h3 class="cap">${editing ? 'Added fields' : 'Your own fields'}</h3>${own.length ? `<div class="rows plainrows">${own.map((d) => `<button class="row" data-field="${d.id}"><span><b>${esc(d.name)}</b><span class="mute">${fieldSays(d)}</span></span>${icon('next')}</button>`).join('')}</div>` : ''}${own.length < OWN_MOST ? `<button class="wide" data-field="new">Add a field</button>${ideas.length ? `<p class="ideas"><span class="mute">Or start from</span>${ideas.map((d) => `<button data-field="idea-${IDEAS.indexOf(d)}">${d.name}</button>`).join('')}</p>` : ''}` : ''}`;
+  return `${editing ? `<button class="link back" data-go="people">${icon('back')}People</button>` : toProfile()}<p class="mute lede">${editing ? `Every trainee of ${esc(editing.institution)} logs cases this way. Switch off what you do not need, and add what you want them to record. The date, place, procedure, diagnosis, their part and the supervisor always stay.` : 'Switch off what you do not need, and add what you want to keep track of. The date, place, procedure, diagnosis and your part always stay, because your charts count them.'}</p><div class="fsets"><div>${group(PIECES[0])}${group(PIECES[1])}</div><div>${mine}${group(PIECES[2])}${group(PIECES[3])}</div></div>${f.off.length ? '<button class="link wide" data-field="reset">Switch everything on</button>' : ''}`;
 }
 // The form as it will look, drawn from the real one. It cannot be used, only seen.
 function formSample() {
+  const who = me; me = me || { name: '', level: 'resident', year: '', field: '', hospital: editing.institution, rotation: editing.rotations[0]?.name || '' }; // a coordinator may not keep a logbook
+  try { return drawSample(); } finally { me = who; }
+}
+function drawSample() {
   const was = form, p = favourites(1)[0], own = pickerParts().parts[0]?.groups[0]?.items[0];
   form = { ...blank(), kind: tryKind, ...(tryKind === 'procedure' && { proc: p?.proc || own?.name || '', size: 'Major', role: 3 }) };
   const t = parts(views.log()); form = was;
   t.querySelectorAll('.count,#saveit,[data-do],[data-f=kind],datalist,details').forEach((x) => x.remove()); t.querySelectorAll('[name]').forEach((x) => x.removeAttribute('name'));
   const box = document.createElement('div'); box.append(t); return box.innerHTML.replace('<form ', '<div ').replace('</form>', '</div>');
 }
-const deskFormat = () => `<section class="sheet book formatting"><div class="leaf">${formatView()}</div><aside class="leaf one"><div class="stay"><div class="sayas"><h2>How you will log it</h2>${chips('trykind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], tryKind, 'chips words')}</div><div id="sample" inert aria-hidden="true">${formSample()}</div></div></aside></section>`;
+const deskFormat = () => `<section class="sheet book formatting"><div class="leaf">${formatView()}</div><aside class="leaf one"><div class="stay"><div class="sayas"><h2>${editing ? 'How they will log it' : 'How you will log it'}</h2>${chips('trykind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], tryKind, 'chips words')}</div><div id="sample" inert aria-hidden="true">${formSample()}</div></div></aside></section>`;
 const redrawSample = () => { if ($('sample')) { $('sample').innerHTML = formSample(); grow(); } };
 
 /* ---------- the page: one field ---------- */
@@ -119,7 +138,7 @@ const usedIn = (id) => cases.filter((c) => c.own?.[id]).length;
 function fieldView() {
   const f = fieldForm, n = f.id && !editing ? usedIn(f.id) : 0;
   return `<form id="fieldform" novalidate><div data-f="fname"><label for="fname">What is it called?</label><input id="fname" name="name" maxlength="40" value="${esc(f.name)}" autocomplete="off" placeholder="Such as Anaesthesia"></div>
-    ${n ? `<p class="tip kept">${ANSWERS[f.type]}. The kind of answer stays, because ${count(n)} ${n === 1 ? 'has' : 'have'} one.</p>` : `<div data-f="type" role="radiogroup" aria-label="What kind of answer?"><span class="lab" aria-hidden="true">What kind of answer?</span>${chips('type', Object.entries(ANSWERS), f.type, 'chips words')}</div>`}
+    ${n || (editing && f.id) ? `<p class="tip kept">${ANSWERS[f.type]}. The kind of answer stays, because ${n ? `${count(n)} ${n === 1 ? 'has' : 'have'} one` : 'cases may already have one'}.</p>` : `<div data-f="type" role="radiogroup" aria-label="What kind of answer?"><span class="lab" aria-hidden="true">What kind of answer?</span>${chips('type', Object.entries(ANSWERS), f.type, 'chips words')}</div>`}
     <div data-f="ftext" ${f.type === 'choice' ? '' : 'hidden'}><label for="ftext1">The choices, one on each line</label><textarea id="ftext1" name="text" rows="${Math.max(4, f.text.split('\n').length + 1)}" maxlength="500">${esc(f.text)}</textarea></div>
     <div data-f="unit" ${f.type === 'number' ? '' : 'hidden'}><label for="funit">Unit, if it has one</label><input id="funit" name="unit" maxlength="12" value="${esc(f.unit)}" autocomplete="off" placeholder="Such as ml or mmHg"></div>
     <div data-f="on" role="radiogroup" aria-label="Which cases ask for it?"><span class="lab" aria-hidden="true">Which cases ask for it?</span>${chips('on', Object.entries(ASKED_ON), f.on, 'chips words')}</div>
@@ -138,12 +157,12 @@ async function saveField() {
 }
 // A field that has answers is only put away, so that the cases keep them. One without answers is gone.
 async function dropField() {
-  const was = openFormat(), id = fieldForm.id, own = usedIn(id) ? was.own.map((d) => (d.id === id ? { ...d, gone: true } : d)) : was.own.filter((d) => d.id !== id);
+  const was = openFormat(), id = fieldForm.id, own = editing || usedIn(id) ? was.own.map((d) => (d.id === id ? { ...d, gone: true } : d)) : was.own.filter((d) => d.id !== id);
   if (await keepFormat({ ...was, own })) { fieldForm = null; go('format'); toast('Field removed', 'Undo', async () => { if (await keepFormat(was)) show(false); }); }
 }
 
 /* ---------- what goes on paper ---------- */
-const printable = (k) => ({ needs: me.level === 'intern', patient: asks('age') || asks('sex'), ind: asks('ind'), own: inForce().own.some((d) => !d.gone || usedIn(d.id)), sup: asks('sup'), review: asks('sup'), notes: asks('notes') }[k] ?? true);
+const printable = (k) => ({ needs: me.level === 'intern', patient: asks('age') || asks('sex'), ind: asks('ind'), own: knownFields().some((d) => !d.gone || usedIn(d.id)), sup: asks('sup'), review: asks('sup'), notes: asks('notes') }[k] ?? true);
 const fixedPrint = () => inForce() !== format; // an institution decides what its logbooks print
 const printed = (k) => printable(k) && (fixedPrint() ? k !== 'notes' : format.print[k] ?? k !== 'notes');
 function printSays() { const all = PRINTS.flatMap((g) => g[1]).filter(([k]) => printable(k) && k !== 'notes'), n = all.filter(([k]) => !printed(k)).length; return n ? `${n} left out` : printed('notes') ? 'Everything' : 'Everything but your notes'; }

@@ -57,7 +57,7 @@ function chooseView() {
   const list = unsigned();
   if (!list.length) return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2>Every case is signed</h2><p class="mute">Cases you log from now on will be listed here until a supervisor signs them.</p>`;
   const order = bySupervisor(list);
-  return `<button class="link back" data-go="cases">${icon('back')}Cases</button><p class="mute">Tick the cases your supervisor will sign, then hand them the phone.</p>
+  return `<button class="link back" data-go="cases">${icon('back')}Cases</button><p class="mute">${SRV && trains().length ? 'Tick the cases that one supervisor will sign.' : 'Tick the cases your supervisor will sign, then hand them the phone.'}</p>
     ${order.map(([k, g], i) => `<fieldset class="tick"><legend class="sr">${k ? esc(g[0].sup) : 'No supervisor named'}</legend><div class="gh"><h2 class="cap">${k ? esc(g[0].sup) : 'No supervisor named'}</h2><button class="link" data-tickall="${i}" aria-label="Tick all for ${k ? esc(g[0].sup) : 'no supervisor named'}">Tick all</button></div>
       ${g.map((c) => `<label><input type="checkbox" data-tick="${esc(c.id)}" data-g="${i}" ${signing.ids.has(c.id) ? 'checked' : ''}><i aria-hidden="true"></i><span><b>${esc(c.kind === 'procedure' ? c.proc : c.dx)}</b><span class="mute">${nice(c.date)} · ${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkship'}</span></span></label>`).join('')}</fieldset>`).join('')}
     <div class="dock"><button class="main wide" data-do="signnext"></button></div>`;
@@ -134,5 +134,5 @@ document.addEventListener('pointermove', (e) => {
   if (!pen || e.pointerId !== pen.id) return;
   pen = null;
   // Cleared only now, so the box does not move under the finger.
-  ($('signform') || $('mtform'))?.querySelector('[data-f=ink] .err')?.remove();
+  ($('signform') || $('mtform') || $('inkform'))?.querySelector('[data-f=ink] .err')?.remove();
 }));
