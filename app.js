@@ -458,13 +458,21 @@ function grow() { document.querySelectorAll('#case textarea,#gradeform textarea'
 function keepDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(() => Store.set('draft', form).catch(() => {}), 250); }
 function dropDraft() { clearTimeout(draftTimer); form = null; return Store.set('draft', null).catch(() => {}); }
 
+// A message and its field belong together: a screen reader reads the message with the field, until the field is changed.
+function unmark(box) {
+  box.querySelector('.err')?.remove();
+  [box, ...box.querySelectorAll('[aria-invalid]')].forEach((t) => { if (!t.hasAttribute('aria-invalid')) return; t.removeAttribute('aria-invalid'); const d = (t.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && !x.startsWith('err-')).join(' '); if (d) t.setAttribute('aria-describedby', d); else t.removeAttribute('aria-describedby'); });
+}
+addEventListener('input', (e) => { const box = e.target.closest?.('[data-f]'); if (box?.matches('[aria-invalid],:has([aria-invalid])')) unmark(box); }, true);
 function mark(root, errors) {
-  root.querySelectorAll('.err').forEach((e) => e.remove());
+  root.querySelectorAll('.err').forEach((e) => e.remove()); root.querySelectorAll('[data-f]').forEach(unmark);
   let first;
   Object.entries(errors).forEach(([k, msg]) => {
     const box = root.querySelector(`[data-f="${k}"]`);
     if (!box) return;
-    box.append(Object.assign(document.createElement('p'), { className: 'err', textContent: msg }));
+    box.append(Object.assign(document.createElement('p'), { className: 'err', id: `err-${k}`, textContent: msg }));
+    const to = box.matches('[role=radiogroup]') ? box : box.querySelector('[role=radiogroup]') || box.querySelector('input:not([type=hidden]),textarea,select');
+    if (to) { to.setAttribute('aria-invalid', 'true'); to.setAttribute('aria-describedby', `${to.getAttribute('aria-describedby') || ''} err-${k}`.trim()); }
     first = first || box;
     const d = box.closest('details'); if (d) d.open = true;
   });
@@ -528,7 +536,7 @@ async function saveCase(sure) {
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = ''; heatKind = c.kind;
   go(wide() ? deskSaved(old, c) : old ? 'cases' : 'home');
-  if (old || !tellBadge(had)) toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : 'Case saved');
+  if (old || !tellBadge(had)) toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : c.kind === 'procedure' && c.role === 1 && hasTarget() ? 'Case saved. Observed cases do not count towards your exam.' : 'Case saved');
 }
 
 // A person's details and current post. Older saved details have no year or start date, and that is fine.

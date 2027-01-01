@@ -129,8 +129,8 @@ function lineHtml(l, i) {
   const gone = `<button class="gone1" data-mt="cut" data-i="${i}" aria-label="Remove ${esc(l.text || goalName(l.what))}">×</button>`;
   return l.text ? `<li data-l="${i}">${x12('procedure')}<span><b>${esc(l.text)}</b></span>${gone}</li>` : `<li data-l="${i}">${x12(isClerking(l.what) ? 'clerked' : 'procedure')}<span><b>${esc(goalName(l.what))}</b><span class="mute"><input type="number" data-lk="n" min="1" max="${GOAL_MAX}" value="${l.n}" aria-label="How many"> by <input type="date" data-lk="by" min="${day()}" value="${l.by}" aria-label="By when"></span></span>${gone}</li>`;
 }
-function drawSide() { $('mtside').innerHTML = sideHtml(); drawSug(); }
-function drawLines() { $('mtl').innerHTML = meet.lines.map(lineHtml).join(''); $('mttext').placeholder = nextHint(); keepMeet(); if (meet.at === 4) { const y = $('mtbig').scrollTop; drawBig(); $('mtbig').scrollTop = y; } }
+function drawSide() { $('mtside').innerHTML = sideHtml(); drawSug(); dateWords(); }
+function drawLines() { $('mtl').innerHTML = meet.lines.map(lineHtml).join(''); $('mttext').placeholder = nextHint(); keepMeet(); dateWords(); if (meet.at === 4) { const y = $('mtbig').scrollTop; drawBig(); $('mtbig').scrollTop = y; } }
 function addLine(l) {
   const at = l.what ? meet.lines.findIndex((x) => x.what === l.what) : -1;
   if (at >= 0) { if (l.n) meet.lines[at].n = l.n; } else if (meet.lines.length >= MOST_LINES) return toast(`A review holds ${MOST_LINES} points.`); else meet.lines.push(l.what ? { what: l.what, n: l.n || 3, by: usualBy(), from: day() } : { text: l.text });

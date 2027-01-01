@@ -51,9 +51,17 @@ function deskDrawn(v, first) {
   if (me) $('who').innerHTML = deskWho(v);
   if (v === 'cases') casesDrawn(lastDesk !== 'cases');
   if (v === 'log') logDrawn(lastDesk !== 'log');
-  AFTER[v]?.(lastDesk !== v);
+  AFTER[v]?.(lastDesk !== v); dateWords();
   hideTip(); lastDesk = v;
 }
+// A date box shows its numbers in the order the browser is set to, so 05/12 can be read two ways. The date in words stands beside it.
+function dateWords() {
+  if (wide()) document.querySelectorAll('main input[type=date]').forEach((t) => {
+    if (t.closest('.grid')) return; if (!t.nextElementSibling?.matches('.dword')) t.insertAdjacentHTML('afterend', '<span class="dword" aria-hidden="true"></span>');
+    t.nextElementSibling.textContent = isDate(t.value) ? nice(t.value) : '';
+  });
+}
+['input', 'change'].forEach((kind) => addEventListener(kind, (e) => { if (e.target.type === 'date') { dateWords(); setTimeout(dateWords); } }, true));
 const deskStays = (v) => v === 'cases' && lastDesk === 'cases';
 let fitTimer;
 addEventListener('resize', () => {
@@ -332,16 +340,17 @@ let another = false;
 function deskLog() {
   const f = form, op = f.kind === 'procedure', favs = op && !f.proc ? favourites(4) : [];
   const sups = often(sorted().map((c) => c.sup)).slice(0, 30), placed = f.hospital && f.rotation;
+  const recent = [...new Map([...cases].sort((a, b) => b.made - a.made).filter((c) => c.sup.trim()).map((c) => [noTitle(c.sup), c.sup.trim()]).reverse())].reverse().slice(0, 3).map(([, s]) => s);
   const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
     ${favs.length ? `<div class="often"><span class="mute">Your most used</span>${favs.map((c, i) => `<button type="button" data-fav="${i}">${esc(c.proc)}</button>`).join('')}</div>` : ''}`;
   return `<section class="sheet"><form id="case" class="book" novalidate><div class="leaf">
       <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], f.kind, 'chips words')}</div>
-      ${card(`${op ? proc : ''}${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`)}
+      ${card(`${op ? proc : ''}${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">Fill in every field that is not marked optional. No names, phone numbers or hospital numbers.</p>`)}
       ${opsCard(f)}${asks('notes') ? card(area('notes', 'Notes', f.notes, `maxlength="2000" placeholder="Optional${asks('sup') ? ', and never part of what a supervisor signs' : ''}"`)) : ''}</div>
     <div class="gutter" id="seam" role="group" aria-label="Fields filled in"></div>
     <div class="leaf">${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + typeFields(f) + partsRow(f)) : ''}
       ${patientCard(f, 'Patient’s age')}
-      ${card(`${whereFields(f)}
+      ${card(`${whereFields(f)}${!f.id && asks('sup') && recent.length ? `<div class="often lately"><span class="mute">Lately</span>${recent.map((s) => `<button type="button" data-desk="lastsup">${esc(s)}</button>`).join('')}</div>` : ''}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`)}</div>
     <datalist id="sups">${sups.map(([, x]) => `<option value="${esc(x.t)}">`).join('')}</datalist>
     <div class="count"><span id="togo" role="status"></span>${f.id ? '' : '<button type="button" class="quiet" data-do="askclear">Clear form</button>'}<span class="push"></span>${f.id ? '' : '<button type="button" data-desk="another" data-tip="Keeps the date, place and supervisor for the next one">Save and log another</button>'}<button class="amber" id="saveit">${f.id ? 'Save changes' : 'Save case'}${kbd(`${CMD}↵`)}</button></div></form></section>`;
@@ -537,7 +546,7 @@ const DO = {
   noproc() { filter.proc = ''; redrawCases('#sieve select'); }, nofilter() { filter = { kind: '', proc: '' }; only = { ...NOF }; search = ''; $('search').value = ''; redrawCases('#sieve select'); },
   closeleaf() { leafOpen = false; document.querySelector('.sheet.book').classList.remove('reading'); document.querySelector('tr.on [data-leaf]')?.focus(); },
   tksign() { const ids = cases.filter((c) => ticked.has(c.id) && !c.sign && !verified(c) && !pending(c)).map((c) => c.id); if (SRV && trains().length) openSend(ids, 'cases'); else signFor(ids); }, tkpdf() { pdfOf(cases.filter((c) => ticked.has(c.id))); }, tkdel() { askDelete(); }, delno() { $('askdel').close(); }, delyes() { $('askdel').close(); deleteTicked(); }, async delbackup(b) { const was = lastBackup; await actions.backup(); if (lastBackup !== was) { b.textContent = 'Backup saved'; b.disabled = true; } }, tknone() { ticked.clear(); drawTicks(); },
-  another() { another = true; saveCase(); }, topad() { document.querySelector('.padform').scrollIntoView({ block: 'start' }); document.querySelector('.padform input').focus({ preventScroll: true }); },
+  another() { another = true; saveCase(); }, lastsup(b) { const s = $('sup'); s.value = b.textContent; s.dispatchEvent(new Event('input', { bubbles: true })); s.focus({ preventScroll: true }); }, topad() { document.querySelector('.padform').scrollIntoView({ block: 'start' }); document.querySelector('.padform input').focus({ preventScroll: true }); },
 };
 document.addEventListener('click', (e) => {
   if (!wide()) return;

@@ -80,7 +80,7 @@ function rowChanged(tr) {
   tr.classList.toggle('now', here);
   const last = l.reduce((a, x, n) => (begun(x) ? n : a), -1), had = l.length; while (l.length < last + 4 && l.length < MOST_ROWS) l.push({ ...ROW });
   if (l.length > had) $('rows').insertAdjacentHTML('beforeend', l.slice(had).map((x, n) => rowHtml(x, had + n)).join(''));
-  $('lfoot').innerHTML = footHtml(); keepBatch();
+  $('lfoot').innerHTML = footHtml(); keepBatch(); document.querySelector('.grid').classList.remove('told');
 }
 // The supervisor of the row above is written into a row when it is begun. It can be changed or emptied like any other cell.
 function begin(r, i, tr) { if (begun(r)) return; tr.querySelector('[data-k=date]')?.classList.remove('un'); const st = tr.querySelector('[data-k=setting]'); if (st && !r.setting) { st.value = batch.setting; st.classList.remove('un'); } if (r.sup) return; const up = batch.rows[batch.kind].slice(0, i).reverse().find(begun); if (up?.sup) { r.sup = up.sup; const t = tr.querySelector('[data-k=sup]'); if (t) { t.value = r.sup; fitCells(t); } } }
@@ -97,7 +97,7 @@ function setProc(tr, hit) {
   shutSug(); rowChanged(tr);
 }
 // The cell above or below in the same column.
-function goRow(el, by) { const next = document.querySelector(`.grid tr[data-r="${+el.closest('tr').dataset.r + by}"] [data-k="${el.dataset.k}"]`); if (next) { next.focus(); next.select?.(); } }
+function goRow(el, by) { const next = document.querySelector(`.grid tr[data-r="${+el.closest('tr').dataset.r + by}"] [data-k="${el.dataset.k}"]`), at = next?.offsetParent ? next : next?.closest('tr').querySelector('textarea'); if (at) { at.focus(); at.select?.(); } }
 
 /* ---------- choosing a procedure ---------- */
 function procPool() {
@@ -217,8 +217,17 @@ function addPasted() {
 }
 
 /* ---------- saving ---------- */
+// Nothing can be saved yet: what is missing is said, and its cells are marked until something is typed.
+function notReady(all) {
+  const shared = Object.entries(sharedLeft())[0], i = all.findIndex(begun);
+  if (shared) { toast(shared[1]); return document.querySelector(`[data-s="${shared[0]}"]`)?.focus(); }
+  if (i < 0) { toast('Write a case on the first row.'); return firstGap()?.focus(); }
+  const need = Object.keys(rowLeft(all[i])).map((k) => (ASKED[k] || nameOf(k)).toLowerCase()), some = need.slice(0, 4);
+  document.querySelector('.grid').classList.add('told'); firstGap()?.focus(); shutSug();
+  toast(`Row ${i + 1} still needs: ${some.join(', ')}${need.length > some.length ? ` and ${need.length - some.length} more` : ''}.`);
+}
 async function saveList() {
-  const k = batch.kind, all = batch.rows[k], go1 = all.filter(ready), now = Date.now(); if (!go1.length || Object.keys(sharedLeft()).length) return firstGap()?.focus();
+  const k = batch.kind, all = batch.rows[k], go1 = all.filter(ready), now = Date.now(); if (!go1.length || Object.keys(sharedLeft()).length) return notReady(all);
   let made; try { made = go1.map((r, i) => { const c = rowCase(r); ['dx', 'ind', 'sup', 'hospital', 'rotation'].forEach((x) => { c[x] = String(c[x]).replace(/\s+/g, ' ').trim(); }); return clean({ ...c, id: uid(), made: now + i, sign: null, sub: null }); }); } catch (x) { return failed(x); }
   const had = new Set(earned().map((x) => x.id)); try { await Store.put(made); } catch (x) { return failed(x); }
   cases = cases.concat(made); batch.rows[k] = all.filter((r) => begun(r) && !ready(r)); const left = batch.rows[k].length; clearTimeout(batchTimer); await Store.set('batch', { ...batch, ok: false }).catch(() => {});
