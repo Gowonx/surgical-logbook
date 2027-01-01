@@ -3,7 +3,7 @@
 .desk{--spine:232px;--pad:52px;--most:1500px;--gold:#ffd27d;--pale:#cfe5e5;--deep:light-dark(#083f46,#062b30);}
 .desk{--bg:light-dark(#fff,#0b1413)}.desk.narrow{--spine:84px;--pad:34px}
 html.desk:has(.ob){scrollbar-gutter:auto}html.desk{background:var(--teal);scrollbar-gutter:stable;scrollbar-color:light-dark(#9db5b3,#3b5552) #0000}
-.desk body{background:var(--teal);padding:0 0 0 var(--spine);min-height:100vh;display:flex;flex-direction:column;overflow-x:clip}
+.desk body{background:none;isolation:isolate;padding:0 0 0 var(--spine);min-height:100vh;display:flex;flex-direction:column;overflow-x:clip}
 .desk main{max-width:none;width:100%;margin:0;padding:0;flex:1;display:flex;flex-direction:column}
 .desk button,.desk input,.desk select{touch-action:manipulation}
 :where(.desk) :focus-visible{outline:2px solid var(--act);outline-offset:2px}.desk :is(#spine,#nav,header,.top,.inside,.count) :focus-visible{outline-color:#fff}.desk main:focus-visible{outline:0}
@@ -11,6 +11,10 @@ html.desk:has(.ob){scrollbar-gutter:auto}html.desk{background:var(--teal);scroll
 :where(.desk) button,:where(.desk) .btn{min-height:42px;padding:8px 18px;border-color:var(--hole);transition:background-color .12s,color .12s,border-color .12s}
 .desk button.wide{min-height:46px}.desk button.link{min-height:0;padding:4px 0;border-radius:3px}
 .desk button.amber{font-weight:700}
+
+/* The tissue of the person's specialty, printed into the teal like the cloth of a cover. One layer over the whole window: the spine is a shade over it
+   and the white sheets cover it, so the pages stay clean. The tile is the phone's (style.css), a little larger. The first run has none. */
+.desk body::before{display:block;inset:0;background:rgb(255 255 255/.05);-webkit-mask-size:450px 346px;mask-size:450px 346px}.desk body.ob::before{display:none}
 
 /* The sheet and the cloth above it */
 .sheet{flex:1;position:relative;padding:40px var(--pad) 64px;background:var(--bg)}
@@ -20,7 +24,7 @@ html.desk:has(.ob){scrollbar-gutter:auto}html.desk{background:var(--teal);scroll
 .desk .top :is(.op,.cl){stroke-width:2.6}
 
 /* The spine */
-#spine{position:fixed;inset:0 auto 0 0;width:var(--spine);z-index:6;background:linear-gradient(var(--deep) 62%,#0000),url(cloth.svg) 50% 100%/96px,var(--deep);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:24px 0 18px}
+#spine{position:fixed;inset:0 auto 0 0;width:var(--spine);z-index:6;background:light-dark(rgb(0 0 0/.21),rgb(0 0 0/.32));color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:24px 0 18px}
 .book[href]{display:flex;align-items:center;gap:10px;margin:0 20px 0 22px;color:#fff;text-decoration:none;border-radius:4px;width:max-content}#spine .book b{font-size:18px;font-weight:750;letter-spacing:.15em}
 .small-logo{width:34px;height:34px;stroke:none;flex:none}.small-logo .thread{fill:none;stroke:var(--amber);stroke-width:46}.small-logo .needle{fill:#fff;stroke:#fff;stroke-width:10}
 #foot{padding:0 14px;display:grid;gap:2px}#foot button{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:0;background:none;color:var(--pale);padding:7px 10px;font-size:13.5px;font-weight:450;line-height:1.3;border-radius:4px}#foot b{display:block;color:#fff;font-weight:600}#foot svg{width:21px;height:21px;stroke-width:1.6}#foot span span{display:block}#foot button:hover{background:#ffffff14;color:#fff}
@@ -36,10 +40,10 @@ html.desk:has(.ob){scrollbar-gutter:auto}html.desk{background:var(--teal);scroll
 .narrow nav .plus{width:46px;height:46px;min-height:0;margin:0 auto 22px;border-radius:50%}.narrow nav .plus::after{border-radius:50%}.narrow nav .plus svg{width:24px;height:24px;stroke-width:2.4}
 
 /* The header */
-.desk header,.desk .home header,.desk .tosign header,.desk .logging header,.desk .progress header,.desk .profile header{background:none;padding:20px var(--pad) 18px;min-height:84px;max-width:calc(var(--most) + 2*var(--pad));width:100%;gap:28px}.desk .cases header,.desk .sign header{max-width:none}.desk :is(header,.ph .top,.cloth)::before,.desk body::before{display:none}.desk :is(header,.ph .top,.cloth){border-image:none}.desk .cloth{z-index:auto}.desk .ph .top{background:var(--teal)}.desk .ph .top{padding-bottom:14px}
+.desk header,.desk .home header,.desk .tosign header,.desk .logging header,.desk .progress header,.desk .profile header{background:none;padding:20px var(--pad) 18px;min-height:84px;max-width:calc(var(--most) + 2*var(--pad));width:100%;gap:28px}.desk .cases header,.desk .sign header{max-width:none}.desk :is(header,.ph .top,.cloth)::before{display:none}.desk :is(header,.ph .top,.cloth){border-image:none}.desk .cloth{z-index:auto}.desk .ph .top{background:var(--teal)}.desk .ph .top{padding-bottom:14px}
 .desk h1,.desk .logging h1{font-size:30px;letter-spacing:-.012em;white-space:nowrap}.desk .logging header span{display:block}
 .desk #who{flex:1;gap:14px;min-width:0}
-.desk .patch,.desk .logging .patch{border:1.5px dashed var(--amber);box-shadow:none;background:none;min-height:46px;padding:4px 14px;max-width:230px;font-weight:650}.desk .patch:hover{background:#ffffff14}.desk .patch b{font-size:14.5px}
+.desk .patch,.desk .logging .patch{position:relative;border:0;border-radius:3px;box-shadow:0 1px 2px #00282d4d;background:#fffdf8;color:#10211f;min-height:48px;padding:6px 18px;max-width:236px;font-weight:650}.desk .patch::after{content:"";position:absolute;inset:3px;border:1.5px dashed #d98a00;border-radius:2px;pointer-events:none}.desk .patch:hover{background:#fff2d6}.desk .patch b{font-size:14.5px}.desk .patch span{color:#3f5552}
 .findbox{flex:0 1 340px;display:flex;align-items:center;gap:10px;height:42px;min-height:0!important;padding:0 2px!important;border:0!important;border-bottom:1.5px solid #ffffff66!important;border-radius:0!important;background:none;color:var(--pale);font-weight:450!important;font-size:15.5px;text-align:left}
 .findbox>svg{width:19px;height:19px;flex:none;color:var(--pale);stroke-width:1.9}
 .desk #search{border:0;color:#fff;min-height:40px;padding:0;font-size:15.5px;outline:0}.desk #search::placeholder{color:var(--pale)}.findbox:focus-within{border-color:var(--amber)!important;box-shadow:inset 0 -1.5px var(--amber)}
@@ -179,7 +183,7 @@ kbd{font:600 12px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px
 
 /* Windows over the page */
 .desk dialog{height:fit-content;max-height:82vh;width:min(560px,calc(100vw - 60px));margin:auto;border-radius:8px;box-shadow:0 24px 70px #00282d66;border-top:4px solid var(--amber)}.desk dialog::backdrop{background:#00282d80}
-.desk .ask{width:min(400px,calc(100vw - 60px))}.desk .ph .top{background:none;color:var(--ink);padding:20px 16px 6px;margin-bottom:0}.desk .ph .patch{color:var(--act);border:0;min-height:0;padding:4px 0}.desk #picker .found{min-height:0;height:52vh;overflow-y:auto}.desk #picker .opt:hover{background:var(--soft)}.desk #picker .pb{padding:0 24px 24px}.desk #picker .ph .top{padding:22px 24px 8px;margin:0 -16px}
+.desk .ask{width:min(400px,calc(100vw - 60px))}.desk .ph .top{background:none;color:var(--ink);padding:20px 16px 6px;margin-bottom:0}.desk .ph .patch{color:var(--act);background:none;box-shadow:none;border:0;min-height:0;padding:4px 0}.desk .ph .patch::after{display:none}.desk #picker .found{min-height:0;height:52vh;overflow-y:auto}.desk #picker .opt:hover{background:var(--soft)}.desk #picker .pb{padding:0 24px 24px}.desk #picker .ph .top{padding:22px 24px 8px;margin:0 -16px}
 #finder{width:min(620px,calc(100vw - 60px));margin:12vh auto auto;overflow:hidden}.fbox{display:flex;align-items:center;gap:12px;padding:8px 20px;border-bottom:1px solid var(--line)}.fbox svg{width:20px;height:20px;color:var(--mute);flex:none}.fbox input{border:0;background:none;font-size:18px;min-height:50px;padding:0;outline:0}
 #flist{max-height:56vh;overflow-y:auto;padding:4px 0 12px;scrollbar-width:thin}#flist h3{font-size:14px;font-weight:600;color:var(--mute);margin:14px 20px 4px}#flist button{display:flex;align-items:baseline;gap:12px;width:100%;border:0;border-radius:0;background:none;padding:8px 20px;min-height:0;text-align:left;font-weight:450}#flist button b{font-weight:550;flex:none;max-width:70%}#flist button .mute{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#flist button kbd{margin-left:auto}#flist [aria-selected=true]{background:var(--soft);box-shadow:inset 3px 0 var(--amber)}#flist>p{padding:18px 20px;margin:0}
 #desknews{position:fixed;margin:0;left:auto;width:400px;max-height:min(640px,78vh);padding:18px 20px;overflow-y:auto;scrollbar-width:thin}#desknews::backdrop{background:#0000}#desknews .cap{margin:18px 0 4px}#desknews .row{min-height:0;padding:9px 0}#desknews .rows::before{left:43px}
