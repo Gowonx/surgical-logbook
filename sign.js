@@ -32,7 +32,7 @@ function waitLine(g, rows) {
 }
 function toSign() {
   const list = unsigned(), n = list.length;
-  if (!n) return '';
+  if (!n) return tiedOff() ? `<section class="cloth" id="tied">${knotSvg()}${tiedWords()}</section>` : '';
   const rows = bySupervisor(list), row = ([k, g], i) => `<button class="sup" data-signer="${i}" aria-label="${k ? esc(g[0].sup) : 'No supervisor named'}, ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor named'}</span>${waitLine(g, rows)}<b>${g.length}</b></button>`;
   return `<section class="cloth" id="tosign"><p class="num"><b>${n}</b><span>${n === 1 ? 'case' : 'cases'} not<br>signed yet</span></p>${rows.slice(0, 3).map(row).join('')}${rows.length > 3 ? `<button class="sup" data-do="sign"><span>${rows.length - 3} more</span>${icon('next')}</button>` : ''}<button class="amber wide" data-do="sign">Get signatures</button></section>
     <div id="bar" inert><button data-do="totop">${count(n)} not signed</button><button data-do="sign">Get signatures</button></div>`;
@@ -123,6 +123,7 @@ async function saveSign(sure) {
   cases = cases.map((c) => now.get(c.id) || c);
   openCase = signing.single && !signing.back ? done[0].id : null;
   soon(carryInk('main .signed .ink')); soon(() => { renumber(document.querySelector('main .num b'), unsigned().length + done.length); sewTicks(done.map((c) => c.id)); });
+  tied = !unsigned().length; if (tied) soon(pullTight);
   go(signing.back || 'cases');
   toast(`${count(done.length)} signed by ${sign.name}`, 'Undo', async () => {
     const back = cases.filter((c) => c.sign?.id === sign.id).map(({ sign: gone, ...c }) => c), was = new Map(back.map((c) => [c.id, c]));

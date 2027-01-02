@@ -1,20 +1,26 @@
 // A recap to share: the last shift, week or month, sewn as one thread with a stitch for each case.
 // Like a badge, it can be put on cloth, on a photo of the person's own, or on nothing, to paste over a story.
 // It never holds a patient, a diagnosis, a hospital or a date. A chosen photo is only drawn here: it is not saved or sent.
-let recap = { span: 'week', title: '', hide: new Set() }, photo = null;
+let recap = { span: 'week', title: '', hide: new Set(), from: '' }, photo = null;
 const GROUNDS = [['cloth', 'Cloth'], ['photo', 'My photo'], ['clear', 'Sticker']];
-const SPANS = { day: ['Last shift', 'shift'], week: ['Last 7 days', 'week'], month: ['This month', 'month'] };
+const SPANS = { day: ['Last shift', 'shift'], week: ['Last 7 days', 'week'], month: ['This month', 'month'], year: ['Year', 'year'], post: ['This post', 'post'] };
+// Until the end of March a year to look back on is the one before. A finished post is only offered on the way from its own page.
+const recapYear = () => { const y = thisYear(); return new Date().getMonth() < 3 && cases.some((c) => c.date.startsWith(`${y - 1}`)) ? y - 1 : y; };
+const spanName = (k) => (k === 'year' ? `${recapYear()}` : SPANS[k][0]);
+const recapBack = () => { if (recap.from) recap = { span: recap.span === 'post' ? 'week' : recap.span, title: '', hide: new Set(), from: '' }; };
 
 /* ---------- what goes in it ---------- */
 function recapCases() {
   const all = orderly(cases);
   if (recap.span === 'day') { const last = all[all.length - 1]?.date; return all.filter((c) => c.date === last); }
+  if (recap.span === 'post') return posts[closedAt] ? postCases(posts[closedAt]) : [];
+  if (recap.span === 'year') return all.filter((c) => c.date.startsWith(`${recapYear()}`) && c.date <= day());
   const from = recap.span === 'week' ? addDays(day(), -6) : `${day().slice(0, 8)}01`;
   return all.filter((c) => c.date >= from && c.date <= day());
 }
 // The firm, in one or two words.
-const firmWord = () => { const f = FIELDS.find((x) => x.key === specOf(me.rotation)), n = f?.name || me.rotation || 'My'; return n.split(/,| and /)[0].slice(0, 22); };
-const recapTitle = () => recap.title.trim() || `${firmWord()} ${SPANS[recap.span][1]}`;
+const firmWord = (firm = me.rotation) => { const f = FIELDS.find((x) => x.key === specOf(firm)), n = f?.name || firm || 'My'; return n.split(/,| and /)[0].slice(0, 22); };
+const recapTitle = () => recap.title.trim() || (recap.span === 'year' ? `My ${recapYear()}` : recap.span === 'post' ? `${firmWord(posts[closedAt]?.rotation)} rotation` : `${firmWord()} ${SPANS[recap.span][1]}`);
 function recapLines(list) {
   const m = new Map();
   list.forEach((c) => { const op = c.kind === 'procedure', k = op ? c.proc : 'Clerkships'; if (!m.has(k)) m.set(k, { name: k, n: 0, motif: op ? pictureOf(c) : 'steth', at: op ? 0 : 1 }); m.get(k).n++; });
@@ -30,8 +36,8 @@ function recapStats(list) {
 // The loops run along one row, or three when there are many: there, back and there again, so that the needle always leaves on the right.
 function threadOf(list, w, h, most = 96) {
   const N = list.length, rows = N > 9 ? 3 : 1, seed = (s) => ([...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % 100) / 100, ease = (t) => t * t * (3 - 2 * t);
-  const each = list.map((c) => ({ r: c.kind === 'procedure' ? .5 + c.role * .1 : .55, lift: (seed(c.proc || c.dx) - .5) * .9, step: 1.05 + seed((c.dx || '') + c.role) * .5 })), at = (k, i) => each[Math.min(N - 1, Math.max(0, i))][k], mix = (k, u) => { const v = u - .5, i = Math.floor(v), t = ease(v - i); return at(k, i) * (1 - t) + at(k, i + 1) * t; };
-  const far = each.map((_, i) => each.slice(0, i).reduce((a, e) => a + e.step, 0)), long = far[N - 1] + each[N - 1].step, GAP = 1.15, bend = Math.PI * GAP / 2, row = (long - (rows - 1) * bend) / rows;
+  const each = list.map((c) => c.r ? { r: c.r, lift: 0, step: 1.2 } : ({ r: c.kind === 'procedure' ? .5 + c.role * .1 : .55, lift: (seed(c.proc || c.dx) - .5) * .9, step: 1.05 + seed((c.dx || '') + c.role) * .5 })), at = (k, i) => each[Math.min(N - 1, Math.max(0, i))][k], mix = (k, u) => { const v = u - .5, i = Math.floor(v), t = ease(v - i); return at(k, i) * (1 - t) + at(k, i + 1) * t; };
+  const far = each.map((_, i) => each.slice(0, i).reduce((a, e) => a + e.step, 0)), long = far[N - 1] + each[N - 1].step, GAP = list[0]?.r ? 1.5 : 1.15, bend = Math.PI * GAP / 2, row = (long - (rows - 1) * bend) / rows;
   // Where the middle of the loops is after a length of thread: along the rows and round their ends.
   const mid = (d) => { if (rows === 1) return [d, 0]; const one = row + bend, k = Math.min(2, Math.floor(d / one)), e = d - k * one, x = Math.min(e, row), a = Math.max(0, e - row) / (GAP / 2), out = Math.sin(a) * GAP / 2, down = (1 - Math.cos(a)) * GAP / 2; return [k % 2 ? row - x - out : x + out, k * GAP + down]; };
   const STEPS = 16, pts = [], sewn = [];
@@ -42,7 +48,16 @@ function threadOf(list, w, h, most = 96) {
   let d = `M${fit[0].map((v) => v.toFixed(1)).join(' ')}`;
   for (let n = 0; n < fit.length - 1; n++) { const p = fit[n - 1] || fit[n], q = fit[n], c = fit[n + 1], e = fit[n + 2] || c; d += `C${[q[0] + (c[0] - p[0]) / 6, q[1] + (c[1] - p[1]) / 6, c[0] - (e[0] - q[0]) / 6, c[1] - (e[1] - q[1]) / 6, c[0], c[1]].map((v) => v.toFixed(1)).join(' ')}`; }
   const run = [0]; for (let n = 1; n < fit.length; n++) run.push(run[n - 1] + Math.hypot(fit[n][0] - fit[n - 1][0], fit[n][1] - fit[n - 1][1]));
-  return { path: d, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), when: sewn.map((n) => run[n + 2] / run[run.length - 1]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(16, Math.max(6, k * .17)), k };
+  // A word beside a stitch stands where the thread leaves room for it: under it, over it, or at a side.
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); line.setAttribute('d', d); const len = list.some((l) => l.tag) ? line.getTotalLength() : 0, seenAt = [...Array(len ? 400 : 0)].map((_, i) => line.getPointAtLength(len * i / 399));
+  const SPOTS = [[0, .37], [0, -.32], [.46, .1], [-.46, .1], [.42, -.26], [-.42, -.26], [.42, .36], [-.42, .36]], beside = sewn.map((n) => { const [p, q] = fit[n + 2], of = ([a, b]) => seenAt.filter((s) => Math.abs(s.x - p - a * k) < .33 * k && Math.abs(s.y - q - b * k) < .17 * k).length, got = SPOTS.map(of), best = Math.min(...got); const [a, b] = SPOTS[got.indexOf(best)]; return [p + a * k, q + b * k]; });
+  return { path: d, beside, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), when: sewn.map((n) => run[n + 2] / run[run.length - 1]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(16, Math.max(6, k * .17)), k };
+}
+
+// A whole year has a loop for each month with cases in it, larger for a month with more of them, and the month is written in the loop.
+function yearLoops(list) {
+  const m = new Map(); list.forEach((c) => { const k = c.date.slice(5, 7); m.set(k, (m.get(k) || 0) + 1); });
+  const most = Math.max(...m.values()); return [...m].map(([k, n]) => ({ r: .34 + .2 * n / most, tag: MON[k - 1] }));
 }
 
 /* ---------- painting, shared with the badges ---------- */
@@ -117,13 +132,14 @@ function paintThread(x, thread, left, top, cloth, t = 1) {
   x.save(); x.translate(left, top); shade(x); x.fillStyle = x.strokeStyle = '#f2a81d'; x.beginPath(); x.arc(...thread.start, cloth ? 14 : 11, 0, 7); x.fill();
   x.lineWidth = cloth ? 7.5 : 6; if (t < 1) { const l = lineOf(thread), long = l.getTotalLength(), p = l.getPointAtLength(long * t); end = [p.x, p.y]; x.setLineDash([long * t, long * 2]); } x.stroke(path); x.setLineDash([]); x.shadowColor = 'transparent';
   const q = thread.size; [['#0b3c42', q * .95], ['#fff', q * .5]].forEach(([c, w]) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); thread.sewn.forEach(([a, b], i) => { if (thread.when[i] > t) return; x.moveTo(a - q, b - q); x.lineTo(a + q, b + q); x.moveTo(a + q, b - q); x.lineTo(a - q, b + q); }); x.stroke(); });
+  if (thread.tags) { shade(x); inFont(x)(700, Math.min(36, Math.max(20, thread.k * .26))); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; thread.tags.forEach((w, i) => { if (thread.when[i] <= t) x.fillText(w, ...thread.beside[i]); }); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; }
   shade(x); x.translate(...end); const e = Math.min(.42, Math.max(.24, thread.k * .0031)); x.scale(e, e); x.rotate(.35); x.translate(-137, -203); x.fillStyle = '#fff'; x.fill(new Path2D(LINES.N)); x.restore();
 }
 const lineOf = (thread) => { if (!thread.line) { thread.line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); thread.line.setAttribute('d', thread.path); } return thread.line; };
 async function drawRecap(cv, first) {
   const x = await startPost(cv); if (!x) return;
   const list = recapCases(), W = cv.width, H = cv.height, font = inFont(x), left = 84, wide = W - left * 2, cloth = post.ground === 'cloth', all = recapLines(list), lines = all.filter((l) => !recap.hide.has(l.name)).slice(0, post.tall ? 6 : 5), stats = recapStats(list), who = post.name && me.name ? `${me.name}, ${levelText(me)}` : '';
-  const row = 54, foot = post.tall ? (cloth ? 170 : 330) : cloth ? 104 : 88, th = cloth ? (post.tall ? 640 : 390) : post.tall ? 260 : 210, thread = threadOf(list, wide - 110, th - 20, cloth ? 150 : 96), gap = 44;
+  const row = 54, foot = post.tall ? (cloth ? 170 : 330) : cloth ? 104 : 88, th = (cloth ? (post.tall ? 640 : 390) : post.tall ? 260 : 210) + (recap.span === 'year' ? 90 : 0), loops = recap.span === 'year' ? yearLoops(list) : list, thread = threadOf(loops, wide - 110, th - 20, cloth ? 150 : 96), gap = 44;
   const block = 92 + (who ? 36 : 0) + 34 + 90 + 26 + lines.length * row + gap + thread.h + 60, by = H - foot, top = cloth ? Math.max(76, (by - block) / 2 + 10) : by - block - 20;
   paintGround(x, W, H, top); x.textAlign = 'left'; shade(x);
   // The name of it, and the whole of it in numbers.
@@ -142,8 +158,9 @@ async function drawRecap(cv, first) {
   // When the recap is opened or another time is chosen, the thread is sewn over a copy of the picture as it is without it. A sticker has nothing to cover it with.
   y += gap; paintBrand(x, left, by); const box = { x: 0, y: Math.max(0, Math.round(y - 120)), w: W }, base = first && post.ground !== 'clear' && document.createElement('canvas');
   if (base) { box.h = Math.min(H, Math.round(y + thread.h + 130)) - box.y; base.width = W; base.height = box.h; base.getContext('2d').drawImage(cv, 0, -box.y); }
+  if (recap.span === 'year') thread.tags = loops.map((l) => l.tag);
   paintThread(x, thread, left + 6, y, cloth); endPost(cv);
-  if (base) sewThread(cv, base, box, list.length, (g, t) => paintThread(g, thread, left + 6, y, cloth, t));
+  if (base) sewThread(cv, base, box, loops.length, (g, t) => paintThread(g, thread, left + 6, y, cloth, t));
 }
 // The thread is sewn when the page is opened and when another time is chosen, not for a change of title or background.
 let recapSewn = '';
@@ -156,14 +173,14 @@ const groundPick = () => `<div class="seg" role="group" aria-label="Background">
   <input type="file" id="photofile" accept="image/*" hidden>${post.ground === 'photo' ? `<p class="under pic"><button class="link" data-photo="1">${photo ? 'Change photo' : 'Choose a photo'}</button>Check that it shows no patient, screen or notes. It stays on this ${DEVICE} until you share it.</p>` : post.ground === 'clear' ? '<p class="under pic">See-through, to paste over your own story or video.</p>' : ''}
   ${post.ground === 'clear' ? '' : `<div class="seg" role="group" aria-label="Shape of the picture"><button data-tall="" aria-pressed="${!post.tall}">Post</button><button data-tall="1" aria-pressed="${post.tall}">Story or status</button></div>`}`;
 function recapView() {
-  const back = `<button class="link back" data-go="badges">${icon('back')}Badges</button>`, list = recapCases(), spans = `<div class="seg" role="group" aria-label="Which cases">${Object.entries(SPANS).map(([k, [t]]) => `<button data-span="${k}" aria-pressed="${recap.span === k}">${t}</button>`).join('')}</div>`;
+  const way = { home: 'Home', closed: 'Earlier post' }[recap.from], back = `<button class="link back" data-go="${way ? recap.from : 'badges'}">${icon('back')}${way || 'Badges'}</button>`, list = recapCases(), spans = recap.from === 'closed' ? '' : `<div class="seg" role="group" aria-label="Which cases">${Object.keys(SPANS).filter((k) => k !== 'post').map((k) => `<button data-span="${k}" aria-pressed="${recap.span === k}">${spanName(k)}</button>`).join('')}</div>`;
   if (!list.length) return `${back}${spans}<h2>No cases in this time</h2><p class="mute">Log a case, or choose another time.</p>${firstCase}`;
   const lines = recapLines(list);
   return `${back}${spans}<div class="onebadge"><canvas id="postpic" role="img" aria-label="${esc(`Picture to share: ${recapTitle()}, ${pl(list.length, 'case')}`)}"></canvas></div>
     ${groundPick()}<label for="recapname">Title</label><input id="recapname" maxlength="28" value="${esc(recap.title)}" placeholder="${esc(recapTitle())}" autocomplete="off">
     ${tickRow('name', 'Show my name')}
     <div class="head"><h2>Highlights</h2></div><p class="mute small">Leave out anything rare enough to point to one patient.</p>${lines.slice(0, 12).map((l) => `<label class="onoff"><span>${esc(l.name)}, ${l.n}</span><input type="checkbox" data-line="${esc(l.name)}" ${recap.hide.has(l.name) ? '' : 'checked'}><i></i></label>`).join('')}
-    <button class="amber wide" data-sharerecap="1">Share picture</button><p class="under gaps">The app adds no patient details, hospital or date.</p>`;
+    <button class="amber wide" data-sharerecap="1">Share picture</button><p class="under gaps">The app adds no patient details${recap.span === 'year' ? ' or hospital, and no date but the year' : ', hospital or date'}.</p>`;
 }
 async function shareRecap() {
   if (!postFile) return toast('The picture is still being made. Please try again.');
