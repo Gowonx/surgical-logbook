@@ -48,8 +48,9 @@ function threadOf(list, w, h, most = 96) {
   let d = `M${fit[0].map((v) => v.toFixed(1)).join(' ')}`;
   for (let n = 0; n < fit.length - 1; n++) { const p = fit[n - 1] || fit[n], q = fit[n], c = fit[n + 1], e = fit[n + 2] || c; d += `C${[q[0] + (c[0] - p[0]) / 6, q[1] + (c[1] - p[1]) / 6, c[0] - (e[0] - q[0]) / 6, c[1] - (e[1] - q[1]) / 6, c[0], c[1]].map((v) => v.toFixed(1)).join(' ')}`; }
   const run = [0]; for (let n = 1; n < fit.length; n++) run.push(run[n - 1] + Math.hypot(fit[n][0] - fit[n - 1][0], fit[n][1] - fit[n - 1][1]));
-  // Where a word can stand with a stitch: under it, or above it in the row that runs back.
-  const beside = sewn.map((n, i) => { const [p, q] = fit[n + 2], back1 = rows > 1 && Math.floor((far[i] + (each[i].step + bend) / 2) / (row + bend)) === 1; return [p, q + (back1 ? -.3 : .37) * k]; });
+  // A word beside a stitch stands where the thread leaves room for it: under it, over it, or at a side.
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); line.setAttribute('d', d); const len = list.some((l) => l.tag) ? line.getTotalLength() : 0, seenAt = [...Array(len ? 400 : 0)].map((_, i) => line.getPointAtLength(len * i / 399));
+  const SPOTS = [[0, .37], [0, -.32], [.46, .1], [-.46, .1], [.42, -.26], [-.42, -.26], [.42, .36], [-.42, .36]], beside = sewn.map((n) => { const [p, q] = fit[n + 2], of = ([a, b]) => seenAt.filter((s) => Math.abs(s.x - p - a * k) < .33 * k && Math.abs(s.y - q - b * k) < .17 * k).length, got = SPOTS.map(of), best = Math.min(...got); const [a, b] = SPOTS[got.indexOf(best)]; return [p + a * k, q + b * k]; });
   return { path: d, beside, start: fit[0], end: fit[fit.length - 1], sewn: sewn.map((n) => fit[n + 2]), when: sewn.map((n) => run[n + 2] / run[run.length - 1]), w: Math.max(...fit.map((p) => p[0])), h: Math.max(...fit.map((p) => p[1])), size: Math.min(16, Math.max(6, k * .17)), k };
 }
 

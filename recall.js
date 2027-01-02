@@ -15,22 +15,26 @@ function opFacts() {
   known = { of: cases, n: cases.length, map }; return map;
 }
 const TURN = { self: 'first done yourself', alone: 'first done independently' };
+// The first one in the logbook is not always the first one in a life. It is called "your first" for students and interns, and for a resident whose logbook
+// goes back to the start of the training, in the resident's own specialty. For everyone else it is the first one logged, which is always true.
+const fromStart = (f) => ['student', 'intern'].includes(me.level) || (!target?.before && +me.year > 0 && f.list[0].list === specOf(me.field) && orderly(cases)[0].date <= addDays(day(), 90 - 365 * (me.year - 1)));
+const turnSay = (f) => (fromStart(f) ? `your ${TURN[f.turn]}` : { self: 'first logged as done yourself', alone: 'first logged as independent' }[f.turn]), upper = (s) => s[0].toUpperCase() + s.slice(1);
 // What came before the first one done yourself.
 function leadUp(f) { const l = f.list.slice(0, f.at), helped = l.filter((c) => c.role === 2).length, saw = l.length - helped; return helped ? `after ${helped} assisted` : `after ${saw} observed`; }
 // On the page of a case: its place on the thread of its operation. Opens that operation, case by case.
 function nthLine(c) {
   const f = opFacts().get(c.id), n = f?.list.length; if (!n || n < 2) return '';
-  const say = f.turn === 'self' ? `Your first done yourself, ${leadUp(f)}` : f.turn === 'alone' ? 'Your first done independently' : f.turn ? `Your first of ${n}` : `Number ${f.at + 1} of your ${n}`;
+  const say = f.turn === 'self' ? `${upper(turnSay(f))}, ${leadUp(f)}` : f.turn === 'alone' ? upper(turnSay(f)) : f.turn && fromStart(f) ? `Your first of ${n}` : `Number ${f.at + 1} of your ${n}`;
   // As many of its neighbours as fit in a short row: those before it are sewn, those after it are paler.
   const MOST = 19, from = Math.max(0, Math.min(n - MOST, f.at - Math.floor(MOST / 2))), row = f.list.slice(from, from + MOST), x = (i) => 8 + i * 10 + (i > f.at - from ? 5 : i < f.at - from ? 0 : 2.5), w = x(row.length - 1) + 7;
-  return `<button class="nth ${TURN[f.turn] ? 'turned' : ''}" data-thread="${esc(f.key)}"><svg viewBox="0 0 ${w} 18" width="${w}" height="18" aria-hidden="true">${row.map((_, i) => { const me1 = i + from - f.at; return cross(x(i), 9, !me1 ? 'this' : me1 > 0 ? 'later' : 'was', me1 ? 2.7 : 5.2); }).join('')}</svg><span>${say}</span>${icon('next')}</button>`;
+  return `<button class="nth ${TURN[f.turn] ? 'turned' : ''}" data-thread="${esc(f.key)}"><svg viewBox="0 0 ${w} 18" width="${w}" height="18" aria-hidden="true">${row.map((_, i) => { const me1 = i + from - f.at; return cross(x(i), 9, !me1 ? 'this' : me1 > 0 ? 'later' : 'was', me1 ? 2.7 : 5.2); }).join('')}</svg><span>${say.replace(/ (\S+)$/, ` <span>$1${icon('next')}</span>`)}</span></button>`;
 }
 // What the message says after saving a new case. A first one is only worth a word once there is something to compare it with.
 function savedWords(c) {
   if (cases.length === 1) return ['Your first case is saved'];
   const f = opFacts().get(c.id); if (!f) return null;
-  if (TURN[f.turn]) return [`Saved. ${c.proc}: your ${TURN[f.turn]}`, 'See all', () => openThread(f.key)];
-  return f.turn === 'first' && cases.length > 10 ? [`Saved. ${c.proc}: your first one`] : null;
+  if (TURN[f.turn]) return [`Saved. ${c.proc}: ${turnSay(f)}`, 'See all', () => openThread(f.key)];
+  return f.turn === 'first' && cases.length > 10 ? [`Saved. ${c.proc}: ${fromStart(f) ? 'your first one' : 'the first one logged'}`] : null;
 }
 function openThread(key) { angle = 'role'; single = true; oneKey = key; allProcs = false; openCase = null; go('progress'); }
 
@@ -44,7 +48,7 @@ function onThisDay() {
   if (first.date.slice(5) === now.slice(5)) return recallRow(`${ago(first)} you logged your first case`, `${esc(first.kind === 'procedure' ? first.proc : first.dx)}. ${cases.length - 1} more since.`, 'See it', `data-open="${esc(first.id)}"`);
   const worth = then.map((c) => { const f = opFacts().get(c.id); if (!f) return null; const since = f.list.slice(f.at + 1), own = doneSelf(since); return { c, f, since: since.length, own, score: since.length < 3 ? 0 : { self: 2, first: 1 }[f.turn] || 0 }; }).filter((x) => x?.score).sort((a, b) => b.score - a.score || b.since - a.since)[0];
   if (!worth) return '';
-  const { c, f, since, own } = worth, did = f.turn === 'self' ? 'you did one yourself for the first time' : `you ${c.role === 1 ? 'observed' : c.role === 2 ? 'assisted in' : 'did'} your first one`;
+  const { c, f, since, own } = worth, did = !fromStart(f) ? (f.turn === 'self' ? 'you first logged one done yourself' : 'you logged your first one') : f.turn === 'self' ? 'you did one yourself for the first time' : `you ${c.role === 1 ? 'observed' : c.role === 2 ? 'assisted in' : 'did'} your first one`;
   return recallRow(esc(c.proc), `${ago(c)} ${did}. ${since} more since${own && c.role < 3 ? `, ${own} done yourself` : ''}.`, 'See them', `data-thread="${esc(f.key)}"`);
 }
 // In the first three weeks of January: the year that has just ended, until it has been opened once.
@@ -52,7 +56,8 @@ function yearDone() {
   const y = thisYear() - 1, list = cases.filter((c) => c.date.startsWith(`${y}`)), own = doneSelf(list.filter((c) => c.kind === 'procedure')); if (day().slice(5) > '01-21' || list.length < 5 || told.year === y) return '';
   return recallRow(`Your ${y} is complete`, `${count(list.length)}${own ? `, ${own} done yourself` : ''}`, 'Look back', `data-year="${y}"`);
 }
-const recallNote = () => (cases.length ? onThisDay() || yearDone() : '');
+// An unfinished case comes first: then this line waits for another visit.
+const recallNote = () => (cases.length && !openForms().length ? onThisDay() || yearDone() : '');
 
 /* ---------- a finished post ---------- */
 const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();

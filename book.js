@@ -40,8 +40,8 @@ function signedOnLine(c) {
   return `<button class="s" data-book="sign" data-case="${esc(c.id)}" data-tip="Get this signed"><i></i>${esc(c.sup || 'Not signed')}</button>`;
 }
 function entryLine(c) {
-  const [a, b, d, o] = lineTexts(c), sig = shows('sup'), f = !onSheet && opFacts().get(c.id), turn = f && TURN[f.turn];
-  return `<div class="ln ${sig ? '' : 'plainln'} ${c.id === bookHit ? 'hit' : ''}" data-line="${esc(c.id)}">${turn ? `<button class="turnmark" data-thread="${esc(f.key)}" aria-label="Your ${turn}, ${leadUp(f)}. See them one by one" data-tip="${esc(f.turn === 'self' ? `Your ${turn}, ${leadUp(f)}` : `Your ${turn}`)}"></button>` : ''}<div class="d"><b>${+c.date.slice(8)}</b>${MON[c.date.slice(5, 7) - 1]}</div><div class="w"><button data-book="open" data-case="${esc(c.id)}">${esc(a)}</button>${[b, d, o].filter(Boolean).map(esc).join('<br>')}</div>${sig ? signedOnLine(c) : ''}</div>`;
+  const [a, b, d, o] = lineTexts(c), sig = shows('sup'), f = !onSheet && opFacts().get(c.id), turn = f && TURN[f.turn] && upper(turnSay(f));
+  return `<div class="ln ${sig ? '' : 'plainln'} ${c.id === bookHit ? 'hit' : ''}" data-line="${esc(c.id)}">${turn ? `<button class="turnmark" data-thread="${esc(f.key)}" aria-label="${turn}, ${leadUp(f)}. See them one by one" data-tip="${esc(f.turn === 'self' ? `${turn}, ${leadUp(f)}` : turn)}"></button>` : ''}<div class="d"><b>${+c.date.slice(8)}</b>${MON[c.date.slice(5, 7) - 1]}</div><div class="w"><button data-book="open" data-case="${esc(c.id)}">${esc(a)}</button>${[b, d, o].filter(Boolean).map(esc).join('<br>')}</div>${sig ? signedOnLine(c) : ''}</div>`;
 }
 function pageHtml(i, side) {
   const p = bookPages()[i], cls = `pg ${side}`; if (!p) return `<div class="${cls}"></div>`;

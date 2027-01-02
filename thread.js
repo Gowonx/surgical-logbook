@@ -117,13 +117,14 @@ addEventListener('resize', letGo); addEventListener('blur', () => { clearHold();
 document.addEventListener('scroll', (e) => { if (e.target.id === 'pages') { letGo(); seen.box = null; } }, { capture: true, passive: true });
 
 /* ---------- after each page ---------- */
-// On a phone nothing shows that a stitch can be held, so one line says it until it has been done once.
+// On a phone nothing shows that a stitch can be held, so one line says it until it has been done once, and for a week at most.
 function drawn() {
   letGo(); clearHold(); holding = false; seen.box = null;
   const boxes = [...document.querySelectorAll('main :is(.year,svg.weave.small)')].filter((b) => boxOf(b)); boxes.forEach(bind);
-  if (told.pulled || wide() || cases.length < 8) return;
+  if (told.pulled || wide() || cases.length < 8 || (told.hint && told.hint < addDays(day(), -6))) return;
   const box = boxes.find((b) => b.closest('.page') === (onHeat() || null)) || boxes[0], keys = box && marksIn(box).map((m) => family(m.of[0]).key); seen.box = null;
-  if (keys && new Set(keys).size < keys.length) (box.matches('.year') ? $('pages') : box).insertAdjacentHTML('afterend', '<p class="each holdme">Hold a stitch to follow its thread.</p>');
+  if (!keys || new Set(keys).size === keys.length) return; if (!told.hint) tell('hint', day());
+  (box.matches('.year') ? $('pages') : box).insertAdjacentHTML('afterend', '<p class="each holdme">Hold a stitch to follow its thread.</p>');
 }
 const safe = (f) => (...a) => { try { return f(...a); } catch (e) { console.error(e); } };
 return { threads: safe(drawn), dropThread: safe(letGo), pulling: () => !!now };
