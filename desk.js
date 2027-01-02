@@ -353,7 +353,7 @@ function deskLog() {
   const f = form, op = f.kind === 'procedure', favs = op && !f.proc ? favourites(4) : [];
   const sups = often(sorted().map((c) => c.sup)).slice(0, 30), placed = f.hospital && f.rotation;
   const recent = [...new Map([...cases].sort((a, b) => b.made - a.made).filter((c) => c.sup.trim()).map((c) => [noTitle(c.sup), c.sup.trim()]).reverse())].reverse().slice(0, 3).map(([, s]) => s);
-  const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
+  const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="whereside"></div><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
     ${favs.length ? `<div class="often"><span class="mute">Your most used</span>${favs.map((c, i) => `<button type="button" data-fav="${i}">${esc(c.proc)}</button>`).join('')}</div>` : ''}`;
   return `<section class="sheet"><form id="case" class="book" novalidate><div class="leaf">
       <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], f.kind, 'chips words')}</div>
@@ -392,7 +392,9 @@ const comboOpen = () => $('pop') && !$('pop').hidden;
 function combo(open, typed = '') {
   if (!$('pop')) return;
   $('pop').hidden = !open; $('proc').setAttribute('aria-expanded', open);
-  if (!open) return $('proc').removeAttribute('aria-activedescendant');
+  if (!open) { pointed = pointHeld = ''; $('whereside').innerHTML = ''; return $('proc').removeAttribute('aria-activedescendant'); }
+  // With nothing typed, the body stands beside the list: point to a place to see what is done there.
+  if (typed) { pointed = pointHeld = ''; $('whereside').innerHTML = ''; } else if (!$('where')) { $('whereside').innerHTML = `${whereFigure(230, 300)}<p id="wheresay" data-idle="Point to a place">Point to a place</p>`; }
   drawPicker(typed); $('pop').scrollTop = 0;
   document.querySelectorAll('#popts button.r').forEach((b, i) => { b.type = 'button'; b.id = `opt${i}`; b.tabIndex = -1; b.setAttribute('role', 'option'); });
   comboAt(typed ? 0 : -1);
@@ -410,7 +412,7 @@ function sections(html) {
   const out = []; [...parts(html).children].forEach((x) => { if (!out.length || x.matches('.head,.facts,.cap,.own') || (x.matches('.goal') && !out[out.length - 1].startsWith('<div class="head">'))) out.push(''); out[out.length - 1] += x.outerHTML; });
   return out.map((x) => `<section>${x}</section>`).join('');
 }
-const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { role: 'Your part', pace: 'Pace', range: 'Range', technique: 'Technique', patients: 'Patients' }[k]);
+const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { body: 'Body', role: 'Your part', pace: 'Pace', range: 'Range', technique: 'Technique', patients: 'Patients' }[k]);
 function angleCard(k) {
   const p = parts(ANGLES[k][1]()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.innerHTML || '', pic = p.querySelector('.steps:not(.names),.road,.range');
   if (k === 'range') pic?.querySelectorAll('button').forEach((b) => { const s = document.createElement('p'); s.innerHTML = b.innerHTML; b.replaceWith(s); });
@@ -437,7 +439,7 @@ function deskProgress() {
   monthBack = 0; single = false;
   CHART.big = true; CHART.w = W; const c = smallCloth(); CHART.big = false; CHART.w = 0;
   // Each small chart is drawn as wide as its column
-  const cols = innerWidth <= 1080 ? 2 : 3, gap = narrow() ? 40 : 60; CHART.w = Math.min(430, Math.floor((W - gap * (cols - 1)) / cols)); const cards = cases.length ? Object.keys(ANGLES).map(angleCard).join('') : ''; CHART.w = 0;
+  const cols = innerWidth <= 1080 ? 2 : 3, gap = narrow() ? 40 : 60; CHART.w = Math.min(430, Math.floor((W - gap * (cols - 1)) / cols)); const cards = cases.length ? bodyCard(CHART.w) + Object.keys(ANGLES).filter((k) => k !== 'body').map(angleCard).join('') : ''; CHART.w = 0;
   const ts = tracks(), all = earned(ts), b = all[0], t = ahead(ts)[0], n = t && nextIn(t);
   const badges = cases.length ? `<button class="lately" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span>${b ? 'Newest badge' : 'First badge'}</span><b>${esc((b?.t || t).name)}</b><span>${b ? words(b.t, b.n) : `${n - t.total} to go`}${b && t ? `. ${n - t.total} more to your ${n} badge` : ''}</span></span></button>` : '';
   return `<section class="top vis"><div class="calhead"><div><p class="sum">${c.sum}</p><p class="pace">One stitch is one case.</p></div>${badges}</div>${c.svg}</section>

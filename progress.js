@@ -3,7 +3,7 @@
 let angle = '', single = false, allProcs = false, angleGroup = '', monthBack = 0, oneKey = '', techKey = '';
 // How wide the charts are drawn. On a phone that is the width of the page, so that their words keep their size. desk.js sets other widths, and 0 to go back.
 const CHART = { at: 0, big: false, get w() { return this.at || Math.max(288, Math.min(460, document.documentElement.clientWidth - 32)); }, set w(v) { this.at = v; } };
-const ANGLES = { role: ['Your part', roleView], pace: ['Pace', paceView], range: ['Range', rangeView], technique: ['Technique', techView], month: ['Month', monthView], patients: ['Patients', patientsView] };
+const ANGLES = { body: ['Body', bodyView], role: ['Your part', roleView], pace: ['Pace', paceView], range: ['Range', rangeView], technique: ['Technique', techView], month: ['Month', monthView], patients: ['Patients', patientsView] };
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const addDays = (d, n) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() + n); return day(x); };
 const between = (a, b) => Math.round((new Date(`${b}T12:00`) - new Date(`${a}T12:00`)) / 864e5);
@@ -167,6 +167,7 @@ function patientsView() {
 const parts = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
 const mini = (body) => `<svg class="mini" viewBox="0 0 76 36" width="76" height="36" aria-hidden="true">${body}</svg>`;
 const PIC = {
+  body: () => bodyMini(),
   role() { const cols = stepCols(), w = 68 / cols.length, pts = cols.map((c, i) => (c.list.length ? [4 + w * (i + .5), 33 - (c.list.reduce((a, k) => a + k.role, 0) / c.list.length - 1) * 7.5] : null)).filter(Boolean); return mini([1, 3, 5].map((r) => `<path class="rule" d="M2 ${33 - (r - 1) * 7.5}H74"/>`).join('') + (pts.length > 1 ? `<path class="t" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}"/>` : '') + (pts.length ? cross(...pts[pts.length - 1].map((v) => +v.toFixed(1)), 'op', 4) : '')); },
   pace() { const c = course(), l = orderly(c ? c.list : cases), from = c ? c.from : l[0]?.date || day(), end = c ? c.by : day(), span = Math.max(1, between(from, end)), b = c?.before || 0, top = Math.max(c?.n || 0, b + l.length, 1), P = (d, v) => `${(3 + Math.min(span, Math.max(0, d)) / span * 70).toFixed(1)} ${(33 - v / top * 29).toFixed(1)}`, pts = [P(0, b), ...l.map((k, i) => P(between(from, k.date), b + i + 1))]; return mini(`${c ? `<path class="m" d="M3 33L73 ${33 - c.n / top * 29}"/>` : '<path class="rule" d="M2 33H74"/>'}${l.length ? `<path class="t" d="M${pts.join('L')}"/>${cross(...pts[pts.length - 1].split(' ').map(Number), 'op', 4)}` : ''}`); },
   range() { const [a, b] = (parts(rangeView()).querySelector('.sum').textContent.match(/\d+/g) || [0, 1]).map(Number), q = a ? Math.max(1, Math.round(a / b * 12)) : 0; return mini([...Array(12)].map((_, i) => { const x = 8 + (i % 6) * 12, y = 11 + Math.floor(i / 6) * 14; return i < q ? cross(x, y, 'op', 3.8) : `<circle cx="${x}" cy="${y}" r="1.8"/>`; }).join('')); },
@@ -186,7 +187,7 @@ function smallCloth() {
 /* ---------- the screen ---------- */
 const strip = () => `<div class="angles" id="angles" role="group" aria-label="Look at your progress by">${[['', 'Overview'], ...Object.entries(ANGLES).map(([k, a]) => [k, a[0]])].map(([k, t]) => `<button data-angle="${k}" aria-pressed="${k === angle}">${t}</button>`).join('')}</div>`;
 function overview() {
-  const c = smallCloth(), rows = Object.entries(ANGLES).map(([k, [name, view]]) => { const p = parts(view()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.textContent || ''; return `<button class="angle-row" data-angle="${k}"><span><span class="mute">${k === 'month' ? FULL[new Date().getMonth()] : name}</span><span class="says">${sum}</span>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${PIC[k]()}</button>`; }).join('');
+  const c = smallCloth(), rows = Object.entries(ANGLES).map(([k, [name, view]]) => { const p = parts(view()); p.querySelector('.hint')?.remove(); const sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.textContent || ''; return `<button class="angle-row" data-angle="${k}"><span><span class="mute">${k === 'month' ? FULL[new Date().getMonth()] : name}</span><span class="says">${sum}</span>${sub ? `<span class="mute">${esc(sub)}</span>` : ''}</span>${PIC[k]()}</button>`; }).join('');
   return `<section class="cloth vis">${strip()}<p class="sum">${c.sum}</p>${c.svg}<p class="each">One stitch is one case.</p></section>${cases.length ? badgeRow() : firstCase}<div class="looks">${rows}</div>`;
 }
 function progressView() {
@@ -198,6 +199,7 @@ function progressDrawn() {
   const s = $('angles'), b = s?.querySelector('[aria-pressed=true]'), l = $('slide');
   if (b) { s.scrollLeft = b.offsetLeft - s.offsetLeft - 60; stripEnds(s); }
   if (l) l.scrollLeft = l.scrollWidth;
+  bodyDrawn();
 }
 // The row of names fades out only at an end that has more behind it.
 function stripEnds(s) {
@@ -208,7 +210,7 @@ const inPlace = (focus) => { const y = scrollY; show(false); scrollTo(0, y); if 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'), d = b?.dataset || {}, say = e.target.closest('[data-say]');
   if (say) toast(say.dataset.say);
-  else if ('angle' in d) { angle = d.angle; single = false; allProcs = false; monthBack = 0; show(); }
+  else if ('angle' in d) { angle = d.angle; bodyPick = bodyUntil = ''; single = false; allProcs = false; monthBack = 0; show(); }
   else if (d.one) { single = true; oneKey = d.one; allProcs = false; show(); }
   else if (d.tech) { techKey = d.tech; allProcs = false; show(); }
   else if (d.all) { allProcs = !allProcs; inPlace('[data-all]'); }

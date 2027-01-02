@@ -591,7 +591,7 @@ function pickerParts() {
   return { parts, seen, rest: FIELDS.filter((f) => f.key !== firm && f.key !== own) };
 }
 function openPicker() {
-  const d = $('picker');
+  const d = $('picker'); pointed = ''; pointing = false;
   d.innerHTML = `<div class="ph"><div class="top"><h2 id="pickTitle" tabindex="-1" autofocus>Choose a procedure</h2><button class="patch" data-do="closepick">Close</button></div>
     <input id="psearch" type="search" aria-label="Search procedures" placeholder="Search all specialties, or type your own" autocomplete="off" maxlength="120"></div><div class="pb" id="popts"></div>`;
   drawPicker();
@@ -604,6 +604,8 @@ function drawPicker(typed = $('psearch').value.trim()) {
   const row = (attr, name, sub = '', side = '') => `<button class="r" ${attr}><span class="lab">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side ? `<span class="done">${side}</span>` : ''}${form.proc === name && !side ? icon('tick') : ''}</button>`;
   const item = (p, sub) => row(`data-pick="${p.at}" data-name="${esc(p.name)}"`, p.name, sub, p.at.startsWith('intern.') ? count.get(`${p.g}|${p.name}`) : '');
   const add = typed ? card(row(`data-pick="own" data-name="${esc(typed)}"`, `Add “${typed}” as your own`), 'Not in the list?') : '';
+  if (!words.length && pointing && !wide()) { $('popts').innerHTML = pointPage(); return; }
+  if (!words.length && pointed) { $('popts').innerHTML = (wide() ? '' : pointRow()) + pointedList({ parts, seen, rest }, item); return; }
   if (words.length) {
     // A search looks everywhere, with the person's own lists at the top.
     const all = parts.flatMap((s) => s.groups.flatMap((g) => g.items.map((p) => ({ ...p, sub: s.title === g.name ? g.name : p.at.startsWith('intern.') ? p.g : s.title }))));
@@ -614,7 +616,7 @@ function drawPicker(typed = $('psearch').value.trim()) {
     return;
   }
   const favs = favourites(4), sect = (s) => `<section class="part"><h2>${esc(s.title)}</h2>${s.groups.map((g) => card(g.items.map((p) => item(p)).join(''), s.groups.length > 1 || g.name === 'Required for interns' ? g.name : '')).join('')}</section>`;
-  $('popts').innerHTML = (favs.length ? card(favs.map((c, i) => row(`data-fav="${i}"`, c.proc)).join(''), 'Your most used') : '') + parts.slice(0, 1).map(sect).join('')
+  $('popts').innerHTML = (wide() ? '' : pointRow()) + (favs.length ? card(favs.map((c, i) => row(`data-fav="${i}"`, c.proc)).join(''), 'Your most used') : '') + parts.slice(0, 1).map(sect).join('')
     + (own.length ? card(own.map((n) => row(`data-pick="own" data-name="${esc(n)}"`, n)).join(''), 'Your own') : '') + parts.slice(1).map(sect).join('')
     + `<section class="part"><h2>Other specialties</h2>${rest.map((f) => `<details data-spec="${f.key}"><summary>${esc(f.name)}</summary></details>`).join('')}</section>`;
 }
