@@ -23,7 +23,7 @@ function spine() {
 function deskWho(v) {
   if (['goal', 'target', 'volumes'].includes(v)) return `<button class="patch" data-go="${cameFrom}">Cancel</button>`;
   if (v === 'field') return '<button class="patch" data-go="format">Cancel</button>';
-  if (['theatre', 'after', 'viva'].includes(v)) return '<button class="patch" data-go="home">Close</button>';
+  if (['theatre', 'after'].includes(v)) return '<button class="patch" data-go="home">Close</button>';
   if (v === 'log') return `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`;
   // Only Cases has a search box. On the other pages the / key opens the finder.
   const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${letters ? kbd('/') : ''}</div>` : '';
@@ -33,7 +33,7 @@ function deskWho(v) {
 // Pages only a wide window has, with their titles: the book (book.js), a whole list at once (batch.js) and the review meeting (meeting.js).
 // Each of those files adds its page to DESK, and to AFTER what has to be done once the page is drawn.
 const WEB = { read: 'Your logbook', theatre: 'Log a list', meeting: 'Review' }, AFTER = {};
-const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture, format: deskFormat, after: deskAfter, viva: deskViva };
+const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture, format: deskFormat, after: deskAfter };
 const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PAGE_VIEWS)].filter((v) => v !== 'format');
 function deskView(v, first) {
   CHART.w = 0; CHART.big = false;
@@ -190,11 +190,10 @@ function deskHome() {
   cols.push(`${headLine('Your goals', mine.length ? `<button class="link" data-goal="new">Set a goal</button>` : '')}${closest(mine, 4).map(ownRow).join('') || '<p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button>'}`);
   if (left.length) { const rows = bySupervisor(left); cols.push(`${headLine('Waiting for a signature')}<div class="waiting">${rows.slice(0, 5).map(supRow).join('')}</div><button class="amber" data-do="sign">Get signatures</button>`); }
   if (cols.length < 3) cols.push(`${headLine('Latest', '<button class="link" data-go="cases">See all</button>')}${caseRows(sorted().slice(0, 5), true)}`);
-  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${afterNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div>${vivaLink() ? `<div class="three learn"><section>${headLine('The examiner', vivaBook.look.length ? `<button class="link" data-viva="list">${vivaBook.look.length} to look up</button>` : '')}<p class="mute">Five questions about one of your own cases. You answer out loud.</p><button data-viva="start">Ask me</button></section>${nextNote() ? `<section class="wide2">${nextNote()}</section>` : ''}</div>` : ''}</section>`;
+  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${afterNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
 }
-// Two pages that stand on their own: how a patient did, and the examiner.
+// A page that stands on its own: how a patient did.
 function deskAfter() { const [top, rest] = split(afterView(), 'section.cloth'); return `<section class="top ask30"><div class="column">${parts(top).firstElementChild.innerHTML}</div></section><section class="sheet plainpage"><div class="column">${rest}</div></section>`; }
-function deskViva() { const [top, rest] = split(vivaView(), 'section.cloth'); return `<section class="top ${viva ? 'examiner' : ''}">${parts(top).firstElementChild.innerHTML}</section>${viva ? '' : `<section class="sheet">${rest}</section>`}`; }
 const supRow = ([k, g], i, all) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span>${waitLine(g, all)}<b>${g.length}</b></button>`;
 
 /* ---------- Cases: the list on the left page, the chosen case on the right ---------- */
@@ -260,8 +259,8 @@ function caseLeaf(c) {
     ${op ? `<div class="part5">${[1, 2, 3, 4, 5].map((i) => `<span class="${i === c.role ? 'on' : ''}">${STEP[i - 1]}</span>`).join('')}</div>` : ''}
     ${card(rows([op && ['Diagnosis', esc(c.dx)], asks('ind') && ['Indication', esc(c.ind)], ['Patient', whoText(c)], ['Type', typeText(c)], ...detailRows(c).map(([t, v]) => [esc(t), esc(v)]), asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]) + afterRow(c))}
     ${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
-    ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p>${nextSaid(c.sign)}<button class="link" data-unsign="${it}">Remove signature</button>`, 'Signed off', 'signed') : ''}${subCard(c)}
-    <div class="acts2">${signButtons(c).replace(/ wide/g, '').replace('Get this case signed', 'Get it signed')}<button data-edit="${it}" ${hovers.matches ? 'data-tip="E"' : ''}>Edit</button><button class="link" data-viva="case" data-v="${it}">Be asked about this case</button><button class="link" data-copy="${it}">Log another for this patient</button><button class="link danger" data-del="${it}">Delete</button></div>`;
+    ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${it}">Remove signature</button>`, 'Signed off', 'signed') : ''}${subCard(c)}
+    <div class="acts2">${signButtons(c).replace(/ wide/g, '').replace('Get this case signed', 'Get it signed')}<button data-edit="${it}" ${hovers.matches ? 'data-tip="E"' : ''}>Edit</button><button class="link" data-copy="${it}">Log another for this patient</button><button class="link danger" data-del="${it}">Delete</button></div>`;
 }
 function deskCases() {
   if (!cases.length) return `<section class="sheet"><div class="three begin"><section><h2>No cases yet</h2><p class="mute">Cases you log are listed here, with who signed them.</p><button class="amber" data-go="log">Log a case</button></section><section><h2>Already on your phone?</h2><p class="mute">Save a backup file there and open it here to bring your cases over.</p><button data-go="backup">Bring in my cases</button></section></div></section>`;
@@ -339,9 +338,9 @@ function deskSign() {
     const [sets] = split(chooseView(), 'fieldset');
     return `<section class="sheet book signing"><div class="leaf list"><button class="link back" data-go="${signing.back || 'cases'}">${icon('back')}${signing.back ? 'Back' : 'Cases'}</button><h2>Which cases will be signed?</h2>${sets}</div><aside class="leaf one"><div class="stay"><h2 id="tkn"></h2><p class="mute">Tick the cases one supervisor will sign. ${SRV && trains().length ? 'Next, you choose who that is. They do not have to be with you.' : `Next, they check the list and sign on this screen with ${matchMedia('(any-pointer:coarse)').matches ? 'a finger, the mouse or the trackpad' : 'the mouse or trackpad'}.`}</p><button class="amber wide" data-do="signnext"></button></div></aside></section>`;
   }
-  const [whole] = split(padView(), '#signform'), [next, form] = split(whole, '.nextsteps'), list = toCheck(), n = list.length;
+  const [form] = split(padView(), '#signform'), list = toCheck(), n = list.length;
   return padPage(`<h2>${n === 1 ? 'Check this case' : `Check these ${n} cases`}</h2><p class="mute">${n === 1 ? 'If something is wrong, hand it back and ask for it to be corrected first.' : 'Open a line to read the whole case, or to leave it out.'}</p>
-    <div class="siglines">${list.map((c) => `<details class="sigline" ${n === 1 ? 'open' : ''}><summary><span><b>${esc(caseTitle(c))}</b>${c.kind === 'procedure' ? `<span class="mute">${esc(c.dx)}</span>` : ''}</span><span class="mute">${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkship'}<i>, </i><br>${nice(c.date)}</span></summary><div class="check"><dl>${checkRows(c)}</dl>${n > 1 ? leaveOut(c) : ''}</div></details>`).join('')}</div>${next}`, form.replace('with a finger', 'with a finger, the mouse or the trackpad'), 'data-do="signback"');
+    <div class="siglines">${list.map((c) => `<details class="sigline" ${n === 1 ? 'open' : ''}><summary><span><b>${esc(caseTitle(c))}</b>${c.kind === 'procedure' ? `<span class="mute">${esc(c.dx)}</span>` : ''}</span><span class="mute">${c.kind === 'procedure' ? ROLES[c.role - 1][0] : 'Clerkship'}<i>, </i><br>${nice(c.date)}</span></summary><div class="check"><dl>${checkRows(c)}</dl>${n > 1 ? leaveOut(c) : ''}</div></details>`).join('')}</div>`, form.replace('with a finger', 'with a finger, the mouse or the trackpad'), 'data-do="signback"');
 }
 // A supervisor signs on a page of their own: whose logbook it is, what they sign for, and the pad. The menu of the trainee is not on it.
 function padPage(left, form, back) {
@@ -363,7 +362,7 @@ function deskLog() {
       ${card(`${op ? proc : ''}${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">Fill in every field that is not marked optional. No names, phone numbers or hospital numbers.</p>`)}
       ${opsCard(f)}${asks('notes') ? card(area('notes', 'Notes', f.notes, `maxlength="2000" placeholder="Optional${asks('sup') ? ', and never part of what a supervisor signs' : ''}"`)) : ''}</div>
     <div class="gutter" id="seam" role="group" aria-label="Fields filled in"></div>
-    <div class="leaf">${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>${nextTip(f)}`) + typeFields(f) + partsRow(f)) : ''}
+    <div class="leaf">${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`) + typeFields(f) + partsRow(f)) : ''}
       ${patientCard(f, 'Patient’s age')}
       ${card(`${whereFields(f)}${!f.id && asks('sup') && recent.length ? `<div class="often lately"><span class="mute">Lately</span>${recent.map((s) => `<button type="button" data-desk="lastsup">${esc(s)}</button>`).join('')}</div>` : ''}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`)}</div>

@@ -140,12 +140,11 @@ function testCases(t, who) {
   });
   return withLater(withDetails(out)).map(clean);
 }
-// How the patients did after a month, except the last few, who are still to be asked about, and what the supervisors want to see next.
+// How the patients did after a month, except the last few, who are still to be asked about.
 function withLater(list) {
   let q = 9; const r = () => ((q = (q * 48271) % 2147483647) / 2147483647), ops = list.filter((c) => c.kind === 'procedure'), due = ops.filter((c) => c.size === 'Major' && c.role >= 2 && c.date <= ago(30)), wait = new Set(due.filter((c) => c.date > ago(70)).slice(-6));
-  const next = new Map(); [...ops].reverse().forEach((c) => { if (c.sign && c.role < 5 && c.role > 1 && next.size < 2 && !next.has(c.proc) && !ops.some((x) => x.proc === c.proc && x.made > c.sign.at)) next.set(c.proc, c); });
   return list.map((c) => {
-    const out = { ...c }; if (next.get(c.proc) === c) out.sign = { ...c.sign, next: Math.min(5, c.role + 1) };
+    const out = { ...c };
     if (!due.includes(c) || wait.has(c) || c.after) return out; const x = r(), bad = c.urgency === 'Emergency' ? .17 : .08;
     return { ...out, after: { at: c.date, how: x < bad * .35 ? 'died' : x < bad + .05 ? 'problem' : x > .95 ? 'lost' : 'well', what: [pickWhat(r())] } };
   });

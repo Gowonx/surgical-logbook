@@ -12,7 +12,7 @@ const goodInk = (v) => typeof v === 'string' && v.length <= INK_MAX && /^(?:M\d{
 function cleanSign(s) {
   const t = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   if (!s || !goodInk(s.ink) || !t(s.name, 80) || !(+s.at > 0 && +s.at < 8e15)) return null;
-  return { id: /^[\w-]{1,64}$/.test(s.id) ? s.id : uid(), name: t(s.name, 80), post: t(s.post, 60), at: +s.at, ink: s.ink, ...(cleanNext(s.next) && { next: cleanNext(s.next) }) };
+  return { id: /^[\w-]{1,64}$/.test(s.id) ? s.id : uid(), name: t(s.name, 80), post: t(s.post, 60), at: +s.at, ink: s.ink };
 }
 const signedOn = (s) => nice(day(new Date(s.at)));
 const inkSvg = (ink, extra = 'aria-hidden="true"') => `<svg class="ink" viewBox="0 0 ${PAD.join(' ')}" ${extra}><path d="${esc(ink)}"/></svg>`;
@@ -90,7 +90,7 @@ function padView() {
     ${list.map((c) => `<section class="check"><div class="gh"><h3 class="cap">${esc(c.kind === 'procedure' ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${checkRows(c)}</dl>${n > 1 ? leaveOut(c) : ''}</section>`).join('')}
     <form id="signform" novalidate>${card(field('sname', 'Name', signing.name, 'maxlength="80" placeholder="Supervisor’s name"') + field('spost', 'Position', signing.post, 'maxlength="60" list="posts" placeholder="Such as Consultant"'), 'Supervisor')}
     <datalist id="posts"><option value="Consultant"><option value="Specialist"><option value="Registrar"><option value="Senior resident"></datalist>
-    ${nextFields()}<div data-f="ink"><div class="gh"><h3 class="cap">Signature</h3><button type="button" class="link" data-do="inkclear">Clear</button></div>
+    <div data-f="ink"><div class="gh"><h3 class="cap">Signature</h3><button type="button" class="link" data-do="inkclear">Clear</button></div>
     <div id="pad">${inkSvg(signing.ink, 'role="img" aria-label="Sign here with a finger"')}</div></div>
     <p class="mute vow">I have checked ${n === 1 ? 'this case and it is' : `these ${n} cases and they are`} recorded correctly.</p>
     <button class="amber wide">Sign ${count(n)}</button></form>`;
@@ -116,7 +116,7 @@ async function saveSign(sure) {
   if (others.length && !sure) return askOthers(list, others);
   if (sure === 'these') others.forEach((c) => signing.ids.delete(c.id));
   const sign = cleanSign({ id: uid(), name: signing.name, post: signing.post, at: Date.now(), ink: signing.ink });
-  const done = cases.filter((c) => signing.ids.has(c.id) && !c.sign).map((c) => { const next = c.kind === 'procedure' && cleanNext(signing.next?.[skillKey(c)]); return { ...c, sign: next ? { ...sign, next } : sign }; });
+  const done = cases.filter((c) => signing.ids.has(c.id) && !c.sign).map((c) => ({ ...c, sign }));
   if (!done.length) return;
   try { await Store.put(done); } catch (x) { return failed(x); }
   const now = new Map(done.map((c) => [c.id, c]));
