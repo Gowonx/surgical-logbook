@@ -116,11 +116,11 @@ function knotPaths(s) {
   return [strand(1), strand(-1), mid(-1), mid(1)].map((d) => d.replace(/-?\d+\.\d+/g, (v) => (+v).toFixed(1)));
 }
 const knotSvg = () => { const [l, r, u, d] = knotPaths(0), two = (k, x, c) => `<path class="under" data-k="${k}" d="${x}"/><path class="${c}" data-k="${k}" d="${x}"/>`; return `<svg class="knot" viewBox="-60 -23 120 46" aria-hidden="true">${two(0, l, 'l')}${two(1, r, 'r')}${two(2, u, 'l')}${two(3, d, 'l')}</svg>`; };
-// Loose first, then pulled tight.
-function pullTight() {
+// Loose first, then pulled tight. The wait is longer when a page is still turning back over it.
+function pullTight(wait = 260) {
   const svg = document.querySelector('.knot'), all = [...(svg?.querySelectorAll('[data-k]') || [])], start = performance.now(); if (!all.length) return;
   const set = (s) => { const p = knotPaths(s); all.forEach((x) => x.setAttribute('d', p[x.dataset.k])); };
-  const turn = (now) => { const t = Math.min(1, Math.max(0, now - start - 260) / 560); if (!svg.isConnected || document.hidden || t >= 1) return set(0); set((1 - t) ** 3); requestAnimationFrame(turn); };
+  const turn = (now) => { const t = Math.min(1, Math.max(0, now - start - wait) / 560); if (!svg.isConnected || document.hidden || t >= 1) return set(0); set((1 - t) ** 3); requestAnimationFrame(turn); };
   set(1); requestAnimationFrame(turn);
 }
 const tiedOff = () => tied && cases.length > 0 && !unsigned().length;

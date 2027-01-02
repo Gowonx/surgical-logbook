@@ -124,7 +124,7 @@ async function saveSign(sure) {
   cases = cases.map((c) => now.get(c.id) || c);
   openCase = signing.single && !signing.back ? done[0].id : null;
   soon(signing.turned ? thankThem(sign, done.length) : carryInk('main .signed .ink')); soon(() => { renumber(document.querySelector('main .num b'), unsigned().length + done.length); sewTicks(done.map((c) => c.id)); });
-  tied = !unsigned().length; if (tied) soon(pullTight);
+  tied = !unsigned().length; const covered = signing.turned ? 1700 : 260; if (tied) soon(() => pullTight(covered));
   go(signing.back || 'cases');
   toast(`${count(done.length)} signed by ${sign.name}`, 'Undo', async () => {
     const back = cases.filter((c) => c.sign?.id === sign.id).map(({ sign: gone, ...c }) => c), was = new Map(back.map((c) => [c.id, c]));
