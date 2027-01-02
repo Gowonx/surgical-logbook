@@ -56,6 +56,7 @@ function guessSigner() {
 }
 
 function signView() {
+  if (signing.turned && signing.step === 2) return facingView();
   return signing.step === 1 ? chooseView() : padView();
 }
 function chooseView() {
@@ -88,7 +89,7 @@ function padView() {
   return `<button class="link back" data-do="signback">${icon('back')}Back</button>
     <h2>${n === 1 ? 'Check this case' : `Check these ${n} cases`}</h2><p class="mute">For the supervisor. If something is wrong, go back${n > 1 ? ' or leave that case out' : ''} and ask for it to be corrected first.</p>
     ${list.map((c) => `<section class="check"><div class="gh"><h3 class="cap">${esc(c.kind === 'procedure' ? c.proc : 'Clerkship')}</h3><span>${nice(c.date)}</span></div><dl>${checkRows(c)}</dl>${n > 1 ? leaveOut(c) : ''}</section>`).join('')}
-    <form id="signform" novalidate>${card(field('sname', 'Name', signing.name, 'maxlength="80" placeholder="Supervisor’s name"') + field('spost', 'Position', signing.post, 'maxlength="60" list="posts" placeholder="Such as Consultant"'), 'Supervisor')}
+    <form id="signform" novalidate>${card(field('sname', 'Name', signing.name, 'maxlength="80" placeholder="Supervisor’s name"') + field('spost', 'Position', signing.post, 'maxlength="60" list="posts" placeholder="Such as Consultant"') + faceKey(), 'Supervisor')}
     <datalist id="posts"><option value="Consultant"><option value="Specialist"><option value="Registrar"><option value="Senior resident"></datalist>
     <div data-f="ink"><div class="gh"><h3 class="cap">Signature</h3><button type="button" class="link" data-do="inkclear">Clear</button></div>
     <div id="pad">${inkSvg(signing.ink, 'role="img" aria-label="Sign here with a finger"')}</div></div>
@@ -102,7 +103,7 @@ const samePerson = (a, b) => { const [x, y] = [a, b].map((s) => noTitle(s).split
 function askOthers(list, others) {
   const n = list.length, k = others.length, who = esc(signing.name), named = bySupervisor(others), rest = named.slice(3).reduce((a, [, g]) => a + g.length, 0);
   $('others').innerHTML = `<h2 id="othersTitle">${n === 1 ? 'This case names' : k === n ? `All ${n} cases name` : k === 1 ? 'One of these cases names' : `${k} of these ${n} cases name`} another supervisor</h2><p>${n === 1 ? esc(others[0].sup) : named.slice(0, 3).map(([, g]) => `${esc(g[0].sup)} on ${g.length}`).join(', ')}${rest ? ` and others on ${rest}` : ''}.</p>${k < n ? `<button class="wide" data-do="signthese">Sign only the other ${n - k === 1 ? 'one' : n - k}</button>` : ''}<button class="wide" data-do="signall">${who} signs ${n === 1 ? 'it' : `all ${n}`}</button><button class="wide main" data-do="signwait" autofocus>Go back</button>`;
-  $('others').showModal();
+  $('others').classList.toggle('turned', !!signing.turned); $('others').showModal();
 }
 async function saveSign(sure) {
   const v = (id) => $(id).value.trim(), e = {};
@@ -122,7 +123,7 @@ async function saveSign(sure) {
   const now = new Map(done.map((c) => [c.id, c]));
   cases = cases.map((c) => now.get(c.id) || c);
   openCase = signing.single && !signing.back ? done[0].id : null;
-  soon(carryInk('main .signed .ink')); soon(() => { renumber(document.querySelector('main .num b'), unsigned().length + done.length); sewTicks(done.map((c) => c.id)); });
+  soon(signing.turned ? thankThem(sign, done.length) : carryInk('main .signed .ink')); soon(() => { renumber(document.querySelector('main .num b'), unsigned().length + done.length); sewTicks(done.map((c) => c.id)); });
   go(signing.back || 'cases');
   toast(`${count(done.length)} signed by ${sign.name}`, 'Undo', async () => {
     const back = cases.filter((c) => c.sign?.id === sign.id).map(({ sign: gone, ...c }) => c), was = new Map(back.map((c) => [c.id, c]));
@@ -139,7 +140,7 @@ async function removeSign(id) {
 const strokes = (ink) => ink.split('M').slice(1).map((s) => s.split('L').map((p) => p.split(' ').map(Number)));
 const inkLength = (ink) => strokes(ink).reduce((a, s) => a + s.reduce((b, p, i) => b + (i ? Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1]) : 0), 0), 0);
 let pen = null;
-const padPoint = (e) => { const r = $('pad').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * PAD[0], (e.clientY - r.top) / r.height * PAD[1]].map((n, i) => Math.round(Math.min(PAD[i], Math.max(0, n)))); };
+const padPoint = (e) => { const r = $('pad').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * PAD[0], (e.clientY - r.top) / r.height * PAD[1]].map((n, i) => Math.round(Math.min(PAD[i], Math.max(0, signing?.turned ? PAD[i] - n : n)))); };
 const drawInk = () => $('pad').querySelector('path').setAttribute('d', signing.ink);
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#pad') || pen || !e.isPrimary || signing.ink.length > INK_MAX - 40) return;

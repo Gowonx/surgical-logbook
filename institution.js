@@ -189,15 +189,17 @@ function qrSvg(text) {
   return `<svg viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="QR code for this case" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
 }
 let camera = null;
-async function openScanner() {
-  if (!navigator.mediaDevices?.getUserMedia) return toast('This browser cannot use the camera here. Type the code instead.');
+async function openScanner(what) {
+  const take = what === 'take'; // a case from a colleague (hand.js), not a sign-off
+  if (!navigator.mediaDevices?.getUserMedia) return toast(`This browser cannot use the camera here.${take ? '' : ' Type the code instead.'}`);
   const dlg = $('scanner'), v = dlg.querySelector('video');
-  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch (e) { return toast('The camera is not available. Allow it in your phone settings, or type the code.'); }
+  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch (e) { return toast(take ? 'The camera is not available. Allow it in your settings.' : 'The camera is not available. Allow it in your phone settings, or type the code.'); }
+  dlg.querySelector('p').textContent = take ? 'Point the camera at the code on your colleague’s screen.' : 'Point the camera at the trainee’s QR code.'; dlg.classList.toggle('taking', take);
   v.srcObject = camera; dlg.showModal();
   await v.play().catch(() => {});
   let native = null;
   try { if (window.BarcodeDetector && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) native = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { /* use the other reader */ }
-  if (!native) { try { await loadScript('vendor/jsqr.min.js'); } catch (e) { closeScanner(); return toast('The scanner could not load. Type the code instead.'); } }
+  if (!native) { try { await loadScript('vendor/jsqr.min.js'); } catch (e) { closeScanner(); return toast(`The scanner could not load.${take ? '' : ' Type the code instead.'}`); } }
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   const look = async () => {
     if (!camera) return;
@@ -205,11 +207,12 @@ async function openScanner() {
     if (v.videoWidth) {
       try {
         if (native) text = (await native.detect(v))[0]?.rawValue || '';
-        else { const k = Math.min(1, 640 / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cx.drawImage(v, 0, 0, cv.width, cv.height); const im = cx.getImageData(0, 0, cv.width, cv.height); text = jsQR(im.data, im.width, im.height, { inversionAttempts: 'dontInvert' })?.data || ''; }
+        else { const k = Math.min(1, (take ? 900 : 640) / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cx.drawImage(v, 0, 0, cv.width, cv.height); const im = cx.getImageData(0, 0, cv.width, cv.height); text = jsQR(im.data, im.width, im.height, { inversionAttempts: 'dontInvert' })?.data || ''; }
       } catch (e) { /* try the next frame */ }
     }
     if (!camera) return;
-    if (/#scan-[A-Z0-9]{10}$/.test(text)) { closeScanner(); return claim(text); }
+    if (take && readTake(text)) { closeScanner(); navigator.vibrate?.(20); return takeCase(text); }
+    if (!take && /#scan-[A-Z0-9]{10}$/.test(text)) { closeScanner(); return claim(text); }
     setTimeout(look, 180);
   };
   look();

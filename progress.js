@@ -81,6 +81,7 @@ function roadView() {
   // The pace of the last three months, or of a shorter time if that is all there is.
   const back = Math.min(gone, c?.unit === 'week' ? 14 : 91), recent = list.filter((k) => k.date > addDays(at, -back)).length, perDay = recent / back, left = c ? Math.max(0, c.n - done) : 0, need = perDay ? Math.ceil(left / perDay) : Infinity, enough = list.length >= 10, reach = enough && c && left ? (need <= span - gone ? { d: gone + need, v: c.n } : { d: span, v: done + Math.round(perDay * (span - gone)) }) : null;
   const top = Math.max(c?.n || 0, done, 10) * 1.03, x = (d) => R + d / span * (W - R * 2), y = (v) => H - B - v / top * (H - B - T), f = (v) => v.toFixed(1);
+  paceAt = { c, done, gone, span, from, x, y, W, perDay, reach };
   let v = before; const pts = [[0, v]]; list.forEach((k) => pts.push([Math.max(0, between(from, k.date)), ++v])); pts.push([gone, v]);
   const each = Math.max(1, [1, 5, 10, 25, 50, 100, 250].find((e) => top / e <= 21) || 500), marks = pts.filter(([, n], i) => n && n % each === 0 && pts[i - 1]?.[1] !== n);
   const month = (d) => `${FULL[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`, when = (d) => (c.unit === 'week' ? nice(d).slice(0, -5) : month(d));
@@ -198,6 +199,7 @@ function progressDrawn() {
   const s = $('angles'), b = s?.querySelector('[aria-pressed=true]'), l = $('slide');
   if (b) { s.scrollLeft = b.offsetLeft - s.offsetLeft - 60; stripEnds(s); }
   if (l) l.scrollLeft = l.scrollWidth;
+  pullDrawn();
 }
 // The row of names fades out only at an end that has more behind it.
 function stripEnds(s) {

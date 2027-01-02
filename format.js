@@ -82,7 +82,7 @@ function ownInput(t) {
 const shortNames = (a) => a.map((x) => [x, SHORT[x] || x]);
 const typeFields = (f) => (asks('urgency') ? choice('urgency', 'Urgency', ['Elective', 'Emergency'], f.urgency) : '') + (asks('size') ? choice('size', 'Size', ['Major', 'Minor'], f.size) : '');
 const patientCard = (f, age, title = '') => (asks('age') || asks('sex') ? card((asks('age') ? scale('age', age, shortNames(AGES), f.age) : '') + (asks('sex') ? choice('sex', 'Sex', ['Male', 'Female'], f.sex) : ''), title) : '');
-const whereFields = (f) => `${asks('setting') ? choice('setting', 'Setting', shortNames(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting) : ''}${field('date', 'Date', f.date, `type="date" max="${day()}"`)}${asks('sup') ? field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"') : ''}`;
+const whereFields = (f) => `${asks('setting') ? choice('setting', 'Setting', shortNames(['Theatre', 'EMD', 'Ward', 'Outpatient clinic']), f.setting) : ''}${field('date', 'Date', f.date, `type="date" max="${!f.id && f.kind === 'procedure' ? addDays(day(), LAID_AHEAD) : day()}"`)}${!f.id && f.kind === 'procedure' ? `<p class="tip" id="laytip" role="status" ${planned(f) ? '' : 'hidden'}></p>` : ''}${asks('sup') ? field('sup', 'Supervisor', f.sup, 'list="sups" maxlength="80" placeholder="Optional"') : ''}`;
 // Answers to fields that belong to the other kind of case are left out when a case is saved.
 const ownFor = (f) => Object.fromEntries(Object.entries(f.own || {}).filter(([k]) => { const d = knownFields().find((x) => x.id === k); return !d || d.gone || d.on === 'both' || d.on === f.kind; }));
 

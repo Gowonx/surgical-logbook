@@ -190,7 +190,7 @@ function deskHome() {
   cols.push(`${headLine('Your goals', mine.length ? `<button class="link" data-goal="new">Set a goal</button>` : '')}${closest(mine, 4).map(ownRow).join('') || '<p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button>'}`);
   if (left.length) { const rows = bySupervisor(left); cols.push(`${headLine('Waiting for a signature')}<div class="waiting">${rows.slice(0, 5).map(supRow).join('')}</div><button class="amber" data-do="sign">Get signatures</button>`); }
   if (cols.length < 3) cols.push(`${headLine('Latest', '<button class="link" data-go="cases">See all</button>')}${caseRows(sorted().slice(0, 5), true)}`);
-  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
+  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${laidView()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
 }
 const supRow = ([k, g], i, all) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span>${waitLine(g, all)}<b>${g.length}</b></button>`;
 
@@ -258,7 +258,7 @@ function caseLeaf(c) {
     ${card(rows([op && ['Diagnosis', esc(c.dx)], asks('ind') && ['Indication', esc(c.ind)], ['Patient', whoText(c)], ['Type', typeText(c)], ...detailRows(c).map(([t, v]) => [esc(t), esc(v)]), asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]))}
     ${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
     ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${it}">Remove signature</button>`, 'Signed off', 'signed') : ''}${subCard(c)}
-    <div class="acts2">${signButtons(c).replace(/ wide/g, '').replace('Get this case signed', 'Get it signed')}<button data-edit="${it}" ${hovers.matches ? 'data-tip="E"' : ''}>Edit</button><button class="link" data-copy="${it}">Log another for this patient</button><button class="link danger" data-del="${it}">Delete</button></div>`;
+    <div class="acts2">${signButtons(c).replace(/ wide/g, '').replace('Get this case signed', 'Get it signed')}<button data-edit="${it}" ${hovers.matches ? 'data-tip="E"' : ''}>Edit</button><button class="link" data-copy="${it}">Log another for this patient</button><button class="link" data-hand="${it}">Hand to a colleague</button><button class="link danger" data-del="${it}">Delete</button></div>`;
 }
 function deskCases() {
   if (!cases.length) return `<section class="sheet"><div class="three begin"><section><h2>No cases yet</h2><p class="mute">Cases you log are listed here, with who signed them.</p><button class="amber" data-go="log">Log a case</button></section><section><h2>Already on your phone?</h2><p class="mute">Save a backup file there and open it here to bring your cases over.</p><button data-go="backup">Bring in my cases</button></section></div></section>`;
@@ -331,6 +331,7 @@ async function pdfOf(list) {
 const split = (html, sel) => { const f = parts(html), out = [...f.querySelectorAll(sel)].map((x) => { x.remove(); return x.outerHTML; }).join(''), rest = document.createElement('div'); rest.append(f); return [out, rest.innerHTML]; };
 function signFor(ids) { startSign(ids); signing.single = false; if (location.hash === '#sign') show(); }
 function deskSign() {
+  if (signing.turned && signing.step === 2) return facingView();
   if (!unsigned().length && signing.step === 1) return `<section class="sheet plainpage"><div class="column">${chooseView()}</div></section>`;
   if (signing.step === 1) {
     const [sets] = split(chooseView(), 'fieldset');
@@ -355,7 +356,7 @@ function deskLog() {
   const recent = [...new Map([...cases].sort((a, b) => b.made - a.made).filter((c) => c.sup.trim()).map((c) => [noTitle(c.sup), c.sup.trim()]).reverse())].reverse().slice(0, 3).map(([, s]) => s);
   const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
     ${favs.length ? `<div class="often"><span class="mute">Your most used</span>${favs.map((c, i) => `<button type="button" data-fav="${i}">${esc(c.proc)}</button>`).join('')}</div>` : ''}`;
-  return `<section class="sheet"><form id="case" class="book" novalidate><div class="leaf">
+  return `<section class="sheet"><form id="case" class="book" novalidate>${sayRow(f)}<div class="leaf">
       <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], f.kind, 'chips words')}</div>
       ${card(`${op ? proc : ''}${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">Fill in every field that is not marked optional. No names, phone numbers or hospital numbers.</p>`)}
       ${opsCard(f)}${asks('notes') ? card(area('notes', 'Notes', f.notes, `maxlength="2000" placeholder="Optional${asks('sup') ? ', and never part of what a supervisor signs' : ''}"`)) : ''}</div>
@@ -365,14 +366,14 @@ function deskLog() {
       ${card(`${whereFields(f)}${!f.id && asks('sup') && recent.length ? `<div class="often lately"><span class="mute">Lately</span>${recent.map((s) => `<button type="button" data-desk="lastsup">${esc(s)}</button>`).join('')}</div>` : ''}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`)}</div>
     <datalist id="sups">${sups.map(([, x]) => `<option value="${esc(x.t)}">`).join('')}</datalist>
-    <div class="count"><span id="togo" role="status"></span>${f.id ? '' : '<button type="button" class="quiet" data-do="askclear">Clear form</button>'}<span class="push"></span>${f.id ? '' : '<button type="button" data-desk="another" data-tip="Keeps the date, place and supervisor for the next one">Save and log another</button>'}<button class="amber" id="saveit">${f.id ? 'Save changes' : 'Save case'}${kbd(`${CMD}↵`)}</button></div></form></section>`;
+    <div class="count"><span id="togo" role="status"></span>${f.id ? '' : f.laid ? laidOff(f).replace('link wide offlist', 'quiet').replace('Cancelled, take it off the list', 'Cancelled, take it off') : '<button type="button" class="quiet" data-do="askclear">Clear form</button>'}<span class="push"></span>${f.id ? '' : '<button type="button" data-desk="another" data-tip="Keeps the date, place and supervisor for the next one">Save and log another</button>'}<button class="amber" id="saveit">${saveWord(f)}${kbd(`${CMD}↵`)}</button></div></form></section>`;
 }
 // One hole for each field along the fold of the book. It is sewn when the field is filled in, and it takes you to the field.
 function deskCount() {
   oneStop();
-  const left = problems(form), n = Object.keys(left).length, seamBox = $('seam');
+  const n = Object.keys(problems(form)).length, left = problems(form, true), seamBox = $('seam'); laidWords();
   const order = fieldOrder(form, left);
-  $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : 'Ready to save'; $('togo').classList.toggle('ready', !n);
+  $('togo').textContent = n ? `${n} ${n === 1 ? 'field' : 'fields'} to go` : planned(form) ? 'Ready to lay out' : 'Ready to save'; $('togo').classList.toggle('ready', !n);
   const now = order.map((k) => k + !left[k]).join(); if (seamBox.dataset.now === now) return; seamBox.dataset.now = now;
   const say = (k) => ASKED[k] || esc(nameOf(k));
   seamBox.innerHTML = order.map((k) => `<button type="button" tabindex="-1" data-to="${k}" data-tip="${say(k)}${left[k] ? '' : ', filled in'}" aria-label="${say(k)}, ${left[k] ? 'still to fill in' : 'filled in'}"><svg viewBox="0 0 20 20" aria-hidden="true">${left[k] ? '<circle cx="10" cy="10" r="3"/>' : cross(10, 10, '', 5.4)}</svg></button>`).join('');
@@ -381,7 +382,7 @@ function deskCount() {
 // Each row of optional details is one stop for the Tab key; the arrow keys move inside it, as they do in the rows that must be filled in.
 const detRow = (t) => [...document.querySelectorAll('#case [data-det]')].filter((x) => x.type === 'checkbox' && x.dataset.det === t.dataset.det);
 function oneStop() { document.querySelectorAll('#case [data-det]').forEach((t) => { if (t.type !== 'checkbox') return; const row = detRow(t); t.tabIndex = t === (row.find((x) => x === document.activeElement) || row.find((x) => x.checked) || row[0]) ? 0 : -1; }); }
-function logDrawn(fresh) { if (fresh && hovers.matches && !form.id && !form.proc && $('proc')) setTimeout(() => $('proc')?.focus({ preventScroll: true })); }
+function logDrawn(fresh) { if (fresh && hovers.matches && !form.id && !form.proc && $('proc')) setTimeout(() => ($('sayit') || $('proc'))?.focus({ preventScroll: true })); }
 function deskSaved(old, c) {
   if (old) { openCase = c.id; return 'cases'; }
   if (!another) return 'home';
@@ -422,7 +423,7 @@ function deskMonth() {
   const cell = (n) => {
     if (n < 1 || n > days) return '<td></td>';
     const d = `${k}-${String(n).padStart(2, '0')}`, l = list.filter((c) => c.date === d), some = l.slice(0, l.length > 3 ? 2 : 3);
-    return `<td class="${l.length ? 'has' : ''} ${l.length < 3 ? 'few' : ''} ${l.length === 1 ? 'lone' : ''} ${d === day() ? 'now' : ''}"><div class="dn"><span>${n}</span>${d <= day() ? `<button class="add" data-logday="${d}" aria-label="Log a case on ${nice(d)}" data-tip="Log a case on this day">+</button>` : ''}</div>${some.map((c) => { const t = esc(c.kind === 'procedure' ? c.proc : c.dx); return `<button class="ev" data-open="${esc(c.id)}" data-tip="${t}${c.kind === 'procedure' ? `, ${ROLES[c.role - 1][0].toLowerCase()}` : ', clerkship'}">${x12(c.kind).replace('<svg', `<svg${stands('day', [[c]])}`)}<span>${t}</span></button>`; }).join('')}${l.length > some.length ? `<button class="ev rest" data-from="${d}" data-to="${d}" data-kind="" data-label="${nice(d)}">${l.length - some.length} more</button>` : ''}</td>`;
+    return `<td class="${l.length ? 'has' : ''} ${l.length < 3 ? 'few' : ''} ${l.length === 1 ? 'lone' : ''} ${d === day() ? 'now' : ''}"><div class="dn"><span>${n}</span>${d <= addDays(day(), LAID_AHEAD) ? `<button class="add" data-logday="${d}" aria-label="${d > day() ? 'Lay out an operation for' : 'Log a case on'} ${nice(d)}" data-tip="${d > day() ? 'Lay out an operation for this day' : 'Log a case on this day'}">+</button>` : ''}</div>${some.map((c) => { const t = esc(c.kind === 'procedure' ? c.proc : c.dx); return `<button class="ev" data-open="${esc(c.id)}" data-tip="${t}${c.kind === 'procedure' ? `, ${ROLES[c.role - 1][0].toLowerCase()}` : ', clerkship'}">${x12(c.kind).replace('<svg', `<svg${stands('day', [[c]])}`)}<span>${t}</span></button>`; }).join('')}${d > day() ? laid.filter((x) => x.date === d).slice(0, 3).map((x) => `<button class="ev ahead" data-lay="${esc(x.id)}" data-tip="${esc(x.proc)}, laid out"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/></svg><span>${esc(x.proc)}</span></button>`).join('') : ''}${l.length > some.length ? `<button class="ev rest" data-from="${d}" data-to="${d}" data-kind="" data-label="${nice(d)}">${l.length - some.length} more</button>` : ''}</td>`;
   };
   const table = `<table class="month"><thead><tr>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${[...Array(Math.ceil((lead + days) / 7))].map((_, r) => `<tr>${[0, 1, 2, 3, 4, 5, 6].map((c) => cell(r * 7 + c - lead + 1)).join('')}</tr>`).join('')}</tbody></table>`;
   return `<section class="top vis angled">${strip()}<div class="monthline">${p.querySelector('.turn').outerHTML}<p class="sum">${p.querySelector('.sum').innerHTML}</p></div></section><section class="sheet">${table}<div class="below">${sections(rest)}</div></section>`;
@@ -533,7 +534,7 @@ function drawFinds() {
   if (words.length) rest.forEach((f) => LISTS[f.key].groups.forEach((g, gi) => g.items.forEach((p, i) => { if (!seen.has(p.name)) { seen.add(p.name); procs.push({ name: p.name, at: `${f.key}.${gi}.${i}` }); } })));
   const was = [search, filter]; search = typed; filter = { kind: '', proc: '' }; const hits = words.length ? caseHits() : []; [search, filter] = was;
   const log = words.length ? procs.filter((p) => fits(p.name) || SAID[plain(typed)] === p.name).slice(0, 5).map((p) => ({ t: p.name, sub: '', go: () => logProc((b) => { b.dataset.pick = p.at; b.dataset.name = p.name; }) })) : favourites(4).map((c) => ({ t: c.proc, sub: '', go: () => logProc(null, c) }));
-  const sets = [['Log', [...(words.length ? [] : [{ t: 'A new case', key: 'N', go: newCase }]), ...log]], ['Your cases', [...hits.slice(0, 6).map((c) => ({ t: c.kind === 'procedure' ? c.proc : c.dx, sub: `${nice(c.date)}${c.kind === 'procedure' ? `, ${c.dx}` : ', clerkship'}`, go: () => { openCase = c.id; lastDesk = ''; go('cases'); } })), ...(hits.length > 6 ? [{ t: `All ${hits.length} cases with “${typed}”`, go: () => { search = typed; filter = { kind: '', proc: '' }; only = { ...NOF }; openCase = null; go('cases'); } }] : [])]], ['Go to', pages.filter(([t]) => (words.length ? fits(t) : ['Get signatures', 'Export PDF', 'Backup'].includes(t))).map(([t, h]) => ({ t, go: () => { openCase = null; angle = ''; go(h.slice(1)); } }))]];
+  const sets = [['Log', [...(words.length ? [] : [{ t: 'A new case', key: 'N', go: newCase }]), ...log, ...[{ t: 'Lay out an operation', sub: 'For tomorrow or later', go: () => newLaid() }, { t: 'Take a case from a colleague', sub: 'With the camera', go: () => openScanner('take') }].filter((x) => !words.length || fits(x.t))]], ['Your cases', [...hits.slice(0, 6).map((c) => ({ t: c.kind === 'procedure' ? c.proc : c.dx, sub: `${nice(c.date)}${c.kind === 'procedure' ? `, ${c.dx}` : ', clerkship'}`, go: () => { openCase = c.id; lastDesk = ''; go('cases'); } })), ...(hits.length > 6 ? [{ t: `All ${hits.length} cases with “${typed}”`, go: () => { search = typed; filter = { kind: '', proc: '' }; only = { ...NOF }; openCase = null; go('cases'); } }] : [])]], ['Go to', pages.filter(([t]) => (words.length ? fits(t) : ['Get signatures', 'Export PDF', 'Backup'].includes(t))).map(([t, h]) => ({ t, go: () => { openCase = null; angle = ''; go(h.slice(1)); } }))]];
   finds = []; $('flist').innerHTML = sets.filter(([, l]) => l.length).map(([t, l]) => `<h3>${t}</h3>${l.map((x) => { finds.push(x); return `<button role="option" tabindex="-1" id="f${finds.length - 1}" data-find-at="${finds.length - 1}"><b>${esc(x.t)}</b>${x.sub ? `<span class="mute">${esc(x.sub)}</span>` : ''}${x.key ? kbd(x.key) : ''}</button>`; }).join('')}`).join('') || '<p class="mute">Nothing found.</p>';
   findTo(0);
 }
@@ -639,7 +640,7 @@ document.addEventListener('keydown', (e) => {
   if (typing || (!letters && k.length === 1)) return;
   if (k === '/') { e.preventDefault(); return $('search') ? $('search').focus() : openFinder(); }
   if (k === '?') return openKeys();
-  if (k === 'n' || k === 'N') { e.preventDefault(); newCase(); setTimeout(() => $('proc')?.focus({ preventScroll: true }), 60); return; }
+  if (k === 'n' || k === 'N') { e.preventDefault(); newCase(); setTimeout(() => ($('sayit') || $('proc'))?.focus({ preventScroll: true }), 60); return; }
   if (k === 'l' || k === 'L' || k === 'b' || k === 'B') { e.preventDefault(); return go(k.toLowerCase() === 'l' ? 'theatre' : 'read'); }
   if (lastDesk !== 'cases' || !$('leaf')) return;
   if (k === 'Escape' && t.closest?.('.leaf.one')) { e.preventDefault(); return DO.closeleaf(); }

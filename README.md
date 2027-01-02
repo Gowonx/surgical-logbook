@@ -13,6 +13,12 @@ A static, offline web app. Host this folder as it is on any HTTPS host. There is
 - `sign.js`: supervisor sign-off. Signatures are pen strokes kept inside each case, and go when the signed details change
 - `institution.js`: joining an institution, verified sign-off by QR code, the coordinator's page. Off unless `config.js` names a server
 - `server/`: the database and the account function (Supabase). `server/build-test.sh` makes the test copy in `test/`
+- `say.js`: the whole case in one line. `readLine` finds the parts of a case in the words, and the words go to their fields. Short forms are in `SAID` (`batch.js`) and `SHORTER`
+- `laid.js`: operations laid out for a day still to come (Store key `laid`). They are not cases and count nowhere until they are finished and saved
+- `tray.js`: hold the + on a phone for the operations logged most
+- `hand.js`: a case handed to a colleague as a QR code (`#take-…`). The part played, firm, notes and signature never go with it
+- `face.js`: the signing page turned to the supervisor across the table
+- `pull.js`: the end of the pace line on Progress can be pulled to another date
 - `store.js`: on-device storage (IndexedDB)
 - `cloth.svg`: the kanga-inspired cloth pattern. The only border is one thread along the menu, with a stitch at the open page (`placeStitch` in `app.js`). Cases are drawn as cross-stitches (`yearCloth` and `seam` in `app.js`)
 - `tissue/`: on a phone, the tissue of the person's specialty (`tissueOf` in `specialties.js`) is printed faintly over the pages and in the teal. Each file is one tile that repeats, in white; `style.css` colours and fades it. The case form and the first run stay plain. `sw.js` keeps only the prints that were shown.
