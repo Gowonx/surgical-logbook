@@ -23,7 +23,7 @@ function spine() {
 function deskWho(v) {
   if (['goal', 'target', 'volumes'].includes(v)) return `<button class="patch" data-go="${cameFrom}">Cancel</button>`;
   if (v === 'field') return '<button class="patch" data-go="format">Cancel</button>';
-  if (v === 'theatre') return '<button class="patch" data-go="home">Close</button>';
+  if (['theatre', 'after'].includes(v)) return '<button class="patch" data-go="home">Close</button>';
   if (v === 'log') return `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`;
   // Only Cases has a search box. On the other pages the / key opens the finder.
   const find = v === 'cases' ? `<div class="findbox">${icon('find')}<label class="sr" for="search">Search your cases</label><input id="search" type="search" value="${esc(search)}" placeholder="Search your cases" autocomplete="off">${letters ? kbd('/') : ''}</div>` : '';
@@ -33,7 +33,7 @@ function deskWho(v) {
 // Pages only a wide window has, with their titles: the book (book.js), a whole list at once (batch.js) and the review meeting (meeting.js).
 // Each of those files adds its page to DESK, and to AFTER what has to be done once the page is drawn.
 const WEB = { read: 'Your logbook', theatre: 'Log a list', meeting: 'Review' }, AFTER = {};
-const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture, format: deskFormat };
+const DESK = { home: deskHome, cases: deskCases, log: deskLog, sign: deskSign, progress: deskProgress, badges: deskBadges, badge: deskPicture, recap: deskPicture, format: deskFormat, after: deskAfter };
 const COVER = ['profile', 'post', 'goal', 'target', 'volumes', ...Object.keys(PAGE_VIEWS)].filter((v) => v !== 'format');
 function deskView(v, first) {
   CHART.w = 0; CHART.big = false;
@@ -190,8 +190,10 @@ function deskHome() {
   cols.push(`${headLine('Your goals', mine.length ? `<button class="link" data-goal="new">Set a goal</button>` : '')}${closest(mine, 4).map(ownRow).join('') || '<p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button>'}`);
   if (left.length) { const rows = bySupervisor(left); cols.push(`${headLine('Waiting for a signature')}<div class="waiting">${rows.slice(0, 5).map(supRow).join('')}</div><button class="amber" data-do="sign">Get signatures</button>`); }
   if (cols.length < 3) cols.push(`${headLine('Latest', '<button class="link" data-go="cases">See all</button>')}${caseRows(sorted().slice(0, 5), true)}`);
-  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${recallNote()}${draftNote()}${laidView()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
+  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${recallNote()}${draftNote()}${afterNote()}${laidView()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
 }
+// A page that stands on its own: how a patient did.
+function deskAfter() { const [top, rest] = split(afterView(), 'section.cloth'); return `<section class="top ask30"><div class="column">${parts(top).firstElementChild.innerHTML}</div></section><section class="sheet plainpage"><div class="column">${rest}</div></section>`; }
 const supRow = ([k, g], i, all) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span>${waitLine(g, all)}<b>${g.length}</b></button>`;
 
 /* ---------- Cases: the list on the left page, the chosen case on the right ---------- */
@@ -255,7 +257,7 @@ function caseLeaf(c) {
   const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, v)).join(''), it = esc(c.id);
   return `<div class="lh"><p class="mute">${op ? 'Procedure' : 'Clerkship'}, ${nice(c.date)}</p><button class="shut" data-desk="closeleaf" aria-label="Close">Close</button></div><h2 class="what">${esc(op ? c.proc : c.dx)}</h2>${nthLine(c)}
     ${op ? `<div class="part5">${[1, 2, 3, 4, 5].map((i) => `<span class="${i === c.role ? 'on' : ''}">${STEP[i - 1]}</span>`).join('')}</div>` : ''}
-    ${card(rows([op && ['Diagnosis', esc(c.dx)], asks('ind') && ['Indication', esc(c.ind)], ['Patient', whoText(c)], ['Type', typeText(c)], ...detailRows(c).map(([t, v]) => [esc(t), esc(v)]), asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]))}
+    ${card(rows([op && ['Diagnosis', esc(c.dx)], asks('ind') && ['Indication', esc(c.ind)], ['Patient', whoText(c)], ['Type', typeText(c)], ...detailRows(c).map(([t, v]) => [esc(t), esc(v)]), asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]) + afterRow(c))}
     ${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
     ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${it}">Remove signature</button>`, 'Signed off', 'signed') : ''}${subCard(c)}
     <div class="acts2">${signButtons(c).replace(/ wide/g, '').replace('Get this case signed', 'Get it signed')}<button data-edit="${it}" ${hovers.matches ? 'data-tip="E"' : ''}>Edit</button><button class="link" data-copy="${it}">Log another for this patient</button><button class="link" data-hand="${it}">Hand to a colleague</button><button class="link danger" data-del="${it}">Delete</button></div>`;
@@ -354,7 +356,7 @@ function deskLog() {
   const f = form, op = f.kind === 'procedure', favs = op && !f.proc ? favourites(4) : [];
   const sups = often(sorted().map((c) => c.sup)).slice(0, 30), placed = f.hospital && f.rotation;
   const recent = [...new Map([...cases].sort((a, b) => b.made - a.made).filter((c) => c.sup.trim()).map((c) => [noTitle(c.sup), c.sup.trim()]).reverse())].reverse().slice(0, 3).map(([, s]) => s);
-  const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
+  const proc = `<div class="r big" data-f="proc"><label for="proc">Procedure</label><div id="combo"><input id="proc" role="combobox" aria-expanded="false" aria-controls="popts" aria-autocomplete="list" value="${esc(f.proc)}" placeholder="Type to search, or add your own" autocomplete="off" spellcheck="false" maxlength="120"><div id="pop" hidden><div id="whereside"></div><div id="popts" role="listbox" aria-label="Procedures"></div></div></div></div>
     ${favs.length ? `<div class="often"><span class="mute">Your most used</span>${favs.map((c, i) => `<button type="button" data-fav="${i}">${esc(c.proc)}</button>`).join('')}</div>` : ''}`;
   return `<section class="sheet"><form id="case" class="book" novalidate>${sayRow(f)}<div class="leaf">
       <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['procedure', 'Procedure'], ['clerked', 'Clerkship']], f.kind, 'chips words')}</div>
@@ -393,7 +395,9 @@ const comboOpen = () => $('pop') && !$('pop').hidden;
 function combo(open, typed = '') {
   if (!$('pop')) return;
   $('pop').hidden = !open; $('proc').setAttribute('aria-expanded', open);
-  if (!open) return $('proc').removeAttribute('aria-activedescendant');
+  if (!open) { pointed = pointHeld = ''; $('whereside').innerHTML = ''; return $('proc').removeAttribute('aria-activedescendant'); }
+  // With nothing typed, the body stands beside the list: point to a place to see what is done there.
+  if (typed) { pointed = pointHeld = ''; $('whereside').innerHTML = ''; } else if (!$('where')) { $('whereside').innerHTML = `${whereFigure(230, 300)}<p id="wheresay" data-idle="Point to a place">Point to a place</p>`; }
   drawPicker(typed); $('pop').scrollTop = 0;
   document.querySelectorAll('#popts button.r').forEach((b, i) => { b.type = 'button'; b.id = `opt${i}`; b.tabIndex = -1; b.setAttribute('role', 'option'); });
   comboAt(typed ? 0 : -1);
@@ -411,7 +415,7 @@ function sections(html) {
   const out = []; [...parts(html).children].forEach((x) => { if (!out.length || x.matches('.head,.facts,.cap,.own') || (x.matches('.goal') && !out[out.length - 1].startsWith('<div class="head">'))) out.push(''); out[out.length - 1] += x.outerHTML; });
   return out.map((x) => `<section>${x}</section>`).join('');
 }
-const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { role: 'Your part', pace: 'Pace', range: 'Range', technique: 'Technique', patients: 'Patients' }[k]);
+const plainName = (k) => (k === 'month' ? FULL[new Date().getMonth()] : { body: 'Body', role: 'Your part', pace: 'Pace', range: 'Range', technique: 'Technique', patients: 'Patients' }[k]);
 function angleCard(k) {
   const p = parts(ANGLES[k][1]()), sum = p.querySelector('.sum').innerHTML, sub = p.querySelector('.pace')?.innerHTML || '', pic = p.querySelector('.steps:not(.names),.road,.range');
   if (k === 'range') pic?.querySelectorAll('button').forEach((b) => { const s = document.createElement('p'); s.innerHTML = b.innerHTML; b.replaceWith(s); });
@@ -438,7 +442,7 @@ function deskProgress() {
   monthBack = 0; single = false;
   CHART.big = true; CHART.w = W; const c = smallCloth(); CHART.big = false; CHART.w = 0;
   // Each small chart is drawn as wide as its column
-  const cols = innerWidth <= 1080 ? 2 : 3, gap = narrow() ? 40 : 60; CHART.w = Math.min(430, Math.floor((W - gap * (cols - 1)) / cols)); const cards = cases.length ? Object.keys(ANGLES).map(angleCard).join('') : ''; CHART.w = 0;
+  const cols = innerWidth <= 1080 ? 2 : 3, gap = narrow() ? 40 : 60; CHART.w = Math.min(430, Math.floor((W - gap * (cols - 1)) / cols)); const cards = cases.length ? bodyCard(CHART.w) + Object.keys(ANGLES).filter((k) => k !== 'body').map(angleCard).join('') : ''; CHART.w = 0;
   const ts = tracks(), all = earned(ts), b = all[0], t = ahead(ts)[0], n = t && nextIn(t);
   const badges = cases.length ? `<button class="lately" data-go="badges">${patchSvg(b ? face(b.t, b.n) : face(t, n), b ? '' : 'unsewn')}<span><span>${b ? 'Newest badge' : 'First badge'}</span><b>${esc((b?.t || t).name)}</b><span>${b ? words(b.t, b.n) : `${n - t.total} to go`}${b && t ? `. ${n - t.total} more to your ${n} badge` : ''}</span></span></button>` : '';
   return `<section class="top vis"><div class="calhead"><div><p class="sum">${c.sum}</p><p class="pace">One stitch is one case.</p></div>${badges}</div>${c.svg}</section>

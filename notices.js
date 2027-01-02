@@ -1,7 +1,7 @@
 // The bell: what has happened since you last looked, and the reminders you asked for.
 // Every notice is worked out from the cases, goals and settings on this phone, so nothing is sent anywhere and nothing piles up.
 // The app cannot ring while it is closed. A reminder waits under the bell until it is opened.
-const NOTICE = { sign: ['Signatures', 'When cases are signed, and on Mondays the ones still waiting'], badge: ['Badges', 'When you earn a new one'], goal: ['Goals', 'When one is done, and a week before one ends'], backup: ['Backup', 'After a week with new cases that are not backed up'] };
+const NOTICE = { sign: ['Signatures', 'When cases are signed, and on Mondays the ones still waiting'], badge: ['Badges', 'When you earn a new one'], goal: ['Goals', 'When one is done, and a week before one ends'], after: ['How patients did', '30 days after a major operation'], backup: ['Backup', 'After a week with new cases that are not backed up'] };
 const EVERY = { off: 'Off', daily: 'Every day', work: 'Weekdays', weekly: 'Every Friday' };
 let alerts = null, looked = 0; // { seen: when the list was last opened, off: [kinds], every, time }
 function cleanAlerts(a) {
@@ -42,9 +42,10 @@ function notices() {
   if (left) out.push({ k: 'sign', pic: 'pen', at: at8(monday()), title: `${left} ${left === 1 ? 'case is' : 'cases are'} not signed`, sub: 'Choose a supervisor to sign them', go: 'data-go="cases"' });
   earned().forEach((b) => b.c && out.push({ k: 'badge', badge: face(b.t, b.n), at: logged(b.c), title: `New badge: ${b.t.name}`, sub: words(b.t, b.n), go: `data-badge="${esc(b.id)}"` }));
   out.push(...goalNotices());
+  const due = afterDue(), nd = due.length; if (nd) out.push({ k: 'after', pic: 'clock', at: at8(addDays(due[nd - 1].date, DAYS30)), title: `How did ${nd === 1 ? 'one patient' : `${nd} patients`} do?`, sub: 'A month has passed since the operation', go: 'data-after=""' });
   if (!tester && backupDue()) out.push({ k: 'backup', pic: 'box', at: (lastBackup || Math.min(...cases.map(logged))) + 7 * 864e5, title: 'Time to back up', sub: lastBackup ? `Your last one was on ${nice(day(new Date(lastBackup)))}` : 'You have not saved one yet', go: 'data-go="backup"' });
-  const due = lastDue(), last = Math.max(0, ...cases.map(logged));
-  if (due && last < (lastDue(1) || due - 864e5)) out.push({ k: 'log', pic: 'clock', at: due, title: 'Anything to log?', sub: last ? `Your last case was logged on ${nice(day(new Date(last)))}` : 'You have not logged a case yet', go: 'data-go="log"' });
+  const remind = lastDue(), last = Math.max(0, ...cases.map(logged));
+  if (remind && last < (lastDue(1) || remind - 864e5)) out.push({ k: 'log', pic: 'clock', at: remind, title: 'Anything to log?', sub: last ? `Your last case was logged on ${nice(day(new Date(last)))}` : 'You have not logged a case yet', go: 'data-go="log"' });
   return out.filter((n) => !alerts.off.includes(n.k) && n.at <= now && n.at > now - 30 * 864e5).sort((a, b) => b.at - a.at).slice(0, 40);
 }
 // It swings once when there is more under it than the last time it was drawn.

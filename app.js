@@ -88,7 +88,7 @@ const chooser = (name, title, value, shownAs = value) => `<div data-f="${name}">
 const views = {
   home() {
     return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}${recallNote()}
-      ${draftNote()}${laidView()}${backupNote()}
+      ${draftNote()}${afterNote()}${laidView()}${backupNote()}
       ${cases.length ? `${homeExam()}${homeGoals()}`
         : `<h2>Your goals will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
@@ -117,6 +117,9 @@ const views = {
 
   target() { return targetView(); },
 
+  after() { return afterView(); },
+
+
   volumes() { return volumesView(); },
 
   log() {
@@ -143,7 +146,7 @@ const views = {
     const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, esc(v))).join('');
     return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>${nthLine(c)}
       ${card(rows([['Diagnosis', c.dx], asks('ind') && ['Indication', c.ind], ['Patient', whoText(c)]]))}
-      ${card(rows([['Date', nice(c.date)], op && ['Your part', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]))}
+      ${card(rows([['Date', nice(c.date)], op && ['Your part', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]) + afterRow(c))}
       ${detailRows(c).length ? card(rows(detailRows(c)), op ? 'The operation' : 'More') : ''}${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
       ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
       ${subCard(c)}<div class="stack">${signButtons(c)}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="wide" data-hand="${esc(c.id)}">Hand to a colleague</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
@@ -384,8 +387,8 @@ function show(focus = true) {
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', ...Object.keys(PAGES), 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap', ...(wide() ? Object.keys(WEB) : [])].includes(at) ? at : 'home');
-  if (v !== 'cases') openCase = null;
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', ...Object.keys(PAGES), 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'after', ...(wide() ? Object.keys(WEB) : [])].includes(at) ? at : 'home');
+  if (v !== 'cases') openCase = null; if (v !== 'after') asked30 = null;
   if (['home', 'progress', 'profile', 'aim', 'goals'].includes(v)) cameFrom = v;
   if (!first) keepBadges();
   if (!first && me) { let t = ''; try { t = sessionStorage.getItem('take'); sessionStorage.removeItem('take'); } catch (e) { /* nothing was handed over */ } if (t) return takeCase(t); }
@@ -399,15 +402,15 @@ function show(focus = true) {
   const signs = SRV && session && wide(), menu = { '#inbox': signs && canSign(), '#people': signs && !!runs(), '#hub': signs && !me };
   document.querySelectorAll('#nav .signs').forEach((a) => { a.hidden = !menu[a.hash]; }); document.querySelector('.navn').textContent = inbox?.waiting.length || '';
   $('nav').hidden = (!me && !signs) || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices', 'after'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v === 'after' ? 'home' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (v !== 'home') zoom = ''; if (v !== 'recap') { recapSewn = ''; recapBack(); } if (v !== 'cases') tied = false;
   document.body.className = first ? `ob ob-${first}${cameBack(first) ? ' isback' : ''}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && (unsigned().length || tiedOff()) ? 'cases tosign' : v;
   document.body.classList.toggle('faces', v === 'sign' && !!signing?.turned && signing.step === 2);
-  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', after: 'After 30 days', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
-  $('who').innerHTML = !me ? '' : v === 'field' ? '<button class="patch" data-go="format">Cancel</button>' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
+  $('who').innerHTML = !me ? '' : v === 'field' ? '<button class="patch" data-go="format">Cancel</button>' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'after' ? `<button class="patch" data-go="home">Close</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch mine ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   liftOff();
@@ -534,7 +537,7 @@ async function saveCase(sure) {
   if (planned(f)) return layOut();
   if (!mark($('case'), problems(f))) return;
   const old = cases.find((c) => c.id === f.id);
-  const c = clean({ ...f, own: ownFor(f), id: f.id || (f.laid && !cases.some((x) => x.id === f.laid) ? f.laid : uid()), made: old ? old.made : Date.now(), sign: null, sub: null });
+  const c = clean({ ...f, own: ownFor(f), id: f.id || (f.laid && !cases.some((x) => x.id === f.laid) ? f.laid : uid()), made: old ? old.made : Date.now(), sign: null, sub: null, after: old?.after });
   // A signature covers the case as it was signed. If that changes, the signature goes.
   if (old && sameCase(old, c)) { if (old.sign) c.sign = old.sign; if (old.sub) c.sub = old.sub; }
   else if (old) {
@@ -579,6 +582,7 @@ function clean(c) {
   const own = cleanOwn(c.own); if (Object.keys(own).length) out.own = own;
   if (c.example) out.example = true;
   const sign = cleanSign(c.sign); if (sign) out.sign = sign;
+  const after = cleanAfter(c.after); if (after && op) out.after = after;
   const sent = cleanSub(c.sub); if (sent) out.sub = sent;
   return out;
 }
@@ -602,7 +606,7 @@ function pickerParts() {
   return { parts, seen, rest: FIELDS.filter((f) => f.key !== firm && f.key !== own) };
 }
 function openPicker() {
-  const d = $('picker');
+  const d = $('picker'); pointed = ''; pointing = false;
   d.innerHTML = `<div class="ph"><div class="top"><h2 id="pickTitle" tabindex="-1" autofocus>Choose a procedure</h2><button class="patch" data-do="closepick">Close</button></div>
     <input id="psearch" type="search" aria-label="Search procedures" placeholder="Search all specialties, or type your own" autocomplete="off" maxlength="120"></div><div class="pb" id="popts"></div>`;
   drawPicker();
@@ -615,6 +619,8 @@ function drawPicker(typed = $('psearch').value.trim()) {
   const row = (attr, name, sub = '', side = '') => `<button class="r" ${attr}><span class="lab">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side ? `<span class="done">${side}</span>` : ''}${form.proc === name && !side ? icon('tick') : ''}</button>`;
   const item = (p, sub) => row(`data-pick="${p.at}" data-name="${esc(p.name)}"`, p.name, sub, p.at.startsWith('intern.') ? count.get(`${p.g}|${p.name}`) : '');
   const add = typed ? card(row(`data-pick="own" data-name="${esc(typed)}"`, `Add “${typed}” as your own`), 'Not in the list?') : '';
+  if (!words.length && pointing && !wide()) { $('popts').innerHTML = pointPage(); return; }
+  if (!words.length && pointed) { $('popts').innerHTML = (wide() ? '' : pointRow()) + pointedList({ parts, seen, rest }, item); return; }
   if (words.length) {
     // A search looks everywhere, with the person's own lists at the top.
     const all = parts.flatMap((s) => s.groups.flatMap((g) => g.items.map((p) => ({ ...p, sub: s.title === g.name ? g.name : p.at.startsWith('intern.') ? p.g : s.title }))));
@@ -625,7 +631,7 @@ function drawPicker(typed = $('psearch').value.trim()) {
     return;
   }
   const favs = favourites(4), sect = (s) => `<section class="part"><h2>${esc(s.title)}</h2>${s.groups.map((g) => card(g.items.map((p) => item(p)).join(''), s.groups.length > 1 || g.name === 'Required for interns' ? g.name : '')).join('')}</section>`;
-  $('popts').innerHTML = (favs.length ? card(favs.map((c, i) => row(`data-fav="${i}"`, c.proc)).join(''), 'Your most used') : '') + parts.slice(0, 1).map(sect).join('')
+  $('popts').innerHTML = (wide() ? '' : pointRow()) + (favs.length ? card(favs.map((c, i) => row(`data-fav="${i}"`, c.proc)).join(''), 'Your most used') : '') + parts.slice(0, 1).map(sect).join('')
     + (own.length ? card(own.map((n) => row(`data-pick="own" data-name="${esc(n)}"`, n)).join(''), 'Your own') : '') + parts.slice(1).map(sect).join('')
     + `<section class="part"><h2>Other specialties</h2>${rest.map((f) => `<details data-spec="${f.key}"><summary>${esc(f.name)}</summary></details>`).join('')}</section>`;
 }
@@ -815,7 +821,7 @@ document.addEventListener('click', async (e) => {
     toast('Left out. It stays unsigned.', 'Undo', () => { if (signing !== at || !$('signform')) return; at.name = $('sname').value; at.post = $('spost').value; if (at.ink !== ink) at.ink = ''; at.ids.add(d.leave); again(); }); }
   else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked), was = t.filter((x) => !x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); if (on) sewDown(was.map((x) => x.nextElementSibling)); }
   else if (d.edit) editCase(d.edit);
-  else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }
+  else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, after: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }
   else if (d.del) {
     const c = cases.find((x) => x.id === d.del);
     try { await Store.del(c.id); } catch (x) { return failed(x); }

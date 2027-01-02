@@ -365,3 +365,13 @@ kbd{font:600 13px/18px Figtree,system-ui,sans-serif;min-width:20px;padding:0 5px
 .desk .laid{margin:0 0 34px}.desk .laid .head{margin:0 0 4px;justify-content:flex-start;gap:20px}.laydays{display:flex;flex-wrap:wrap;gap:0 60px}.desk .layday{flex:1 1 280px;max-width:420px;margin:0}.desk .lay{min-height:46px;padding:6px 12px;margin:0 -12px;width:calc(100% + 24px);border-radius:4px}.desk .lay:hover{background:var(--soft)}.desk .lay b{font-size:var(--t-row)}
 .desk #hand{width:460px;max-height:94vh;padding:20px 34px 28px;border-top:0}.desk .label{max-width:min(360px,calc(94vh - 300px))}
 .month .ahead{color:var(--mute)}.ahead svg{width:11px;height:11px;margin-top:3px}.ahead circle{stroke:var(--hole);stroke-width:1.6}
+
+/* The body as a plate in an atlas: a thread from each place to its name */
+.desk .angled .figure{width:100%;max-width:none;height:auto;margin-top:18px;overflow:visible}.desk .top .since{max-width:620px;margin:6px auto 0}.plate .tag{cursor:pointer;outline:0}.plate .tag rect{fill:#0000;stroke:none;rx:4px}.plate .tag path{stroke:#ffffff59;stroke-width:1;vector-effect:non-scaling-stroke}.plate .tag circle{fill:#fff;stroke:none}.plate .tag text{fill:#e6f6f6;stroke:none;font:var(--w1) 17px Figtree,system-ui,sans-serif}.plate .tag .end{text-anchor:end}.plate .tag .no{font-weight:var(--w3);fill:#fff}
+.plate .nil text,.plate .nil .no{fill:#a9cccc;font-weight:var(--w1)}.plate .nil circle{fill:none;stroke:#ffffff8c}.plate .tag:hover rect{fill:#ffffff14}.plate .tag:hover path{stroke:#fff}.plate .tag:focus-visible rect{stroke:#fff;stroke-width:2}
+#pop:has(#where){display:grid;grid-template-columns:262px minmax(0,1fr);width:max(100%,640px)}#pop:has(#where)[hidden]{display:none}#whereside:has(#where){position:sticky;top:0;align-self:start;padding:8px 16px 0}#whereside #wheresay{margin-top:4px}
+.angles6 .bodycard{display:block;grid-row:span 9}.desk .bodycard .figure{width:100%;max-width:330px;height:auto;margin:18px 0 14px}.bodycard .edge path{stroke:var(--mute)}.bodycard .holes{stroke:#0000}.bodycard .figure .op{stroke:var(--op)}.bodycard .figure .cl{stroke:var(--act)}
+@media(max-width:1080px){.angles6 .bodycard{grid-row:auto;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto;gap:0 60px}.angles6 .bodycard :is(h2,.says){grid-column:1/-1}.narrow .angles6 .bodycard{gap:0 40px}}
+
+/* After 30 days */
+.desk .ask30 .thirty{max-width:520px}.desk .thirty circle.last{fill:var(--teal)}.desk .hows,.desk .askcard{max-width:560px}.desk .askcard .link.wide{width:auto;padding-left:0;margin:6px 0 0}.desk .whats button.wide{width:auto;min-width:170px}.desk .plainpage .goal+button{margin-top:28px}
