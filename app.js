@@ -87,7 +87,7 @@ const chooser = (name, title, value, shownAs = value) => `<div data-f="${name}">
 /* ---------- views ---------- */
 const views = {
   home() {
-    return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}
+    return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}${recallNote()}
       ${draftNote()}${backupNote()}
       ${cases.length ? `${homeExam()}${homeGoals()}`
         : `<h2>Your goals will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
@@ -98,7 +98,7 @@ const views = {
       <input type="hidden" name="name" value="${esc(me.name)}">${postFields(me)}
       <button class="main wide" value="save">Save changes</button>
       <h2>Moving on?</h2><p class="mute">For a new firm or hospital, change the details above, then start a new post. Cases you have logged keep the hospital and firm they were logged with.</p><button class="wide" value="new">Start as a new post</button></form>
-      ${posts.length ? card(posts.map((p, i) => `<div class="r past"><span><b>${esc(p.rotation)}, ${esc(p.hospital)}</b><span class="mute">${esc(levelText(p))}${p.start || p.end ? `. ${p.start ? nice(p.start) : 'Start not set'} to ${p.end ? nice(p.end) : 'end not set'}` : ''}</span></span><button class="link danger" data-unpost="${i}" aria-label="Remove ${esc(p.rotation)}">Remove</button></div>`).join(''), 'Earlier posts') : ''}`;
+      ${posts.length ? card(posts.map((p, i) => `<div class="r past"><button class="closedpost" data-past="${i}"><b>${esc(p.rotation)}, ${esc(p.hospital)}</b><span class="mute">${esc(levelText(p))}${p.start || p.end ? `. ${p.start ? nice(p.start) : 'Start not set'} to ${p.end ? nice(p.end) : 'end not set'}` : ''}</span></button><button class="link danger" data-unpost="${i}" aria-label="Remove ${esc(p.rotation)}">Remove</button></div>`).join(''), 'Earlier posts') : ''}`;
   },
 
   cases() {
@@ -141,7 +141,7 @@ const views = {
     const c = cases.find((x) => x.id === id);
     if (!c) return views.cases();
     const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, esc(v))).join('');
-    return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>
+    return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>${nthLine(c)}
       ${card(rows([['Diagnosis', c.dx], asks('ind') && ['Indication', c.ind], ['Patient', whoText(c)]]))}
       ${card(rows([['Date', nice(c.date)], op && ['Your part', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]))}
       ${detailRows(c).length ? card(rows(detailRows(c)), op ? 'The operation' : 'More') : ''}${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
@@ -356,7 +356,7 @@ function caseHits() {
 }
 function caseList() {
   const hit = caseHits();
-  if (!hit.length) return '<p class="mute">No cases match.</p>';
+  if (!hit.length) return emptyList('<p class="mute">No cases match.</p>');
   const groups = new Map();
   hit.forEach((c) => {
     const name = groupBy === 'month' ? `${FULL[c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}` : (c.rotation || 'No firm').trim(), k = name.toLowerCase();
@@ -397,8 +397,8 @@ function show(focus = true) {
   document.querySelectorAll('#nav .signs').forEach((a) => { a.hidden = !menu[a.hash]; }); document.querySelector('.navn').textContent = inbox?.waiting.length || '';
   $('nav').hidden = (!me && !signs) || !!first;
   document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  if (v !== 'home') zoom = ''; if (v !== 'recap') recapSewn = '';
-  document.body.className = first ? `ob ob-${first}${cameBack(first) ? ' isback' : ''}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
+  if (v !== 'home') zoom = ''; if (v !== 'recap') { recapSewn = ''; recapBack(); } if (v !== 'cases') tied = false;
+  document.body.className = first ? `ob ob-${first}${cameBack(first) ? ' isback' : ''}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && (unsigned().length || tiedOff()) ? 'cases tosign' : v;
   $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
@@ -408,7 +408,7 @@ function show(focus = true) {
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   liftOff();
   $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
-  countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
+  countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn(); threads();
   if (wide()) deskDrawn(v, first);
   if (focus) { loadFor(v); if (!wide() || !deskStays(v)) scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
   land(first ? '' : [v, v === 'progress' && angle + single, openCase, form?.kind].join()); drawnNow();
@@ -544,7 +544,9 @@ async function saveCase(sure) {
   if (!old && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   search = ''; heatKind = c.kind; sewnNow = c;
   go(wide() ? deskSaved(old, c) : old ? 'cases' : 'home');
-  if (old || !tellBadge(had)) toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : c.kind === 'procedure' && c.role === 1 && hasTarget() ? 'Case saved. Observed cases do not count towards your exam.' : 'Case saved');
+  if (!old && tellBadge(had)) return;
+  const first = !old && savedWords(c); if (first) return toast(...first);
+  toast((old?.sign && !c.sign) || (verified(old || {}) && !c.sub) ? 'Changes saved. This case needs signing again.' : old ? 'Changes saved' : c.kind === 'procedure' && c.role === 1 && hasTarget() ? 'Case saved. Observed cases do not count towards your exam.' : 'Case saved');
 }
 
 // A person's details and current post. Older saved details have no year or start date, and that is fine.
@@ -834,7 +836,8 @@ document.addEventListener('submit', async (e) => {
   try { if (fresh) await Store.set('posts', past); await Store.set('me', next); } catch (x) { return failed(x); }
   const was = me; me = next; posts = past; await syncTarget(was).catch(failed);
   if (form && !form.id) Object.assign(form, { hospital: me.hospital, rotation: me.rotation });
-  if (location.hash === '#name') go('profile'); else show();
+  // A post that is finished is closed in front of you, with what it came to and what is still to be signed there.
+  if (location.hash === '#name') go('profile'); else if (fresh && postCases(past[0]).length) { soon(sewShut); openPost(0); } else show();
   toast(fresh ? 'New post started' : 'Changes saved');
 });
 document.addEventListener('input', (e) => {
@@ -880,7 +883,7 @@ addEventListener('resize', drawBar);
   try {
     await Store.open();
     if (tester) await fillTester();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format, aside, letters] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format'), Store.get('aside'), Store.get('letters')]); letters = letters !== 'off';
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format, aside, letters, told] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format'), Store.get('aside'), Store.get('letters'), Store.get('told')]); letters = letters !== 'off'; told = told || {};
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
     format = cleanFormat(format); posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last', 'all'].includes(calendar) ? calendar : ''; reviews = cleanReviews(reviews); meet = cleanMeet(meet); target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
     if (!alerts) await Store.set('alerts', cleanAlerts(null)).catch(() => {});

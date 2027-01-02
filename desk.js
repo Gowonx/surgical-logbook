@@ -82,7 +82,7 @@ function showTip(el) {
   t.style.left = `${x}px`; t.style.top = `${up > 6 ? up : Math.min(innerHeight - h - 8, r.bottom + 8)}px`;
 }
 const TIPS = '[data-tip],[data-say],[data-month]';
-document.addEventListener('pointerover', (e) => { if (!wide() || e.pointerType === 'touch') return; const el = e.target.closest?.(TIPS); if (el) showTip(el); else hideTip(); });
+document.addEventListener('pointerover', (e) => { if (!wide() || e.pointerType === 'touch') return; const el = !pulling() && e.target.closest?.(TIPS); if (el) showTip(el); else hideTip(); });
 document.addEventListener('focusin', (e) => { if (wide() && e.target.matches?.(':focus-visible') && e.target.matches(TIPS)) showTip(e.target); else hideTip(); });
 addEventListener('scroll', hideTip, { passive: true, capture: true });
 
@@ -190,7 +190,7 @@ function deskHome() {
   cols.push(`${headLine('Your goals', mine.length ? `<button class="link" data-goal="new">Set a goal</button>` : '')}${closest(mine, 4).map(ownRow).join('') || '<p class="mute">Choose what you want to do more of, and watch it fill up stitch by stitch.</p><button data-goal="new">Set a goal</button>'}`);
   if (left.length) { const rows = bySupervisor(left); cols.push(`${headLine('Waiting for a signature')}<div class="waiting">${rows.slice(0, 5).map(supRow).join('')}</div><button class="amber" data-do="sign">Get signatures</button>`); }
   if (cols.length < 3) cols.push(`${headLine('Latest', '<button class="link" data-go="cases">See all</button>')}${caseRows(sorted().slice(0, 5), true)}`);
-  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${draftNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
+  return `<section class="top">${deskCalendar()}</section><section class="sheet">${exampleNote()}${homeNote()}${recallNote()}${draftNote()}${backupNote()}<div class="three">${cols.map((c) => `<section>${c}</section>`).join('')}</div></section>`;
 }
 const supRow = ([k, g], i, all) => `<button class="sup" data-signfor="${i}" data-tip="Check and sign ${count(g.length)}"><span>${k ? esc(g[0].sup) : 'No supervisor'}</span>${waitLine(g, all)}<b>${g.length}</b></button>`;
 
@@ -238,7 +238,7 @@ function tableRow(c, before, on) {
 }
 const colsNow = () => (asks('sup') ? (innerWidth > 1080 ? 6 : 5) : 4);
 function tableRows(hits, on) {
-  if (!hits.length) return `<tbody><tr class="none"><td colspan="${colsNow()}"><p><b>No cases match.</b></p><button data-desk="nofilter">Show all cases</button></td></tr></tbody>`;
+  if (!hits.length) return `<tbody><tr class="none"><td colspan="${colsNow()}">${emptyList('<p><b>No cases match.</b></p>')}<button data-desk="nofilter">Show all cases</button></td></tr></tbody>`;
   const groups = new Map(), by = arranged(), key = ARRANGE[by]?.[1];
   if (!key) return `<tbody>${hits.slice(0, shown).map((c) => tableRow(c, null, c.id === on)).join('')}</tbody>`;
   hits.forEach((c) => { const name = key(c), k = name.toLowerCase(); if (!groups.has(k)) groups.set(k, { name, list: [] }); groups.get(k).list.push(c); });
@@ -253,7 +253,7 @@ const tableHead = () => `<thead><tr><th class="tk"><label><input type="checkbox"
 function caseLeaf(c) {
   if (!c) return '<p class="mute empty">Choose a case to read it here.</p>';
   const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, v)).join(''), it = esc(c.id);
-  return `<div class="lh"><p class="mute">${op ? 'Procedure' : 'Clerkship'}, ${nice(c.date)}</p><button class="shut" data-desk="closeleaf" aria-label="Close">Close</button></div><h2 class="what">${esc(op ? c.proc : c.dx)}</h2>
+  return `<div class="lh"><p class="mute">${op ? 'Procedure' : 'Clerkship'}, ${nice(c.date)}</p><button class="shut" data-desk="closeleaf" aria-label="Close">Close</button></div><h2 class="what">${esc(op ? c.proc : c.dx)}</h2>${nthLine(c)}
     ${op ? `<div class="part5">${[1, 2, 3, 4, 5].map((i) => `<span class="${i === c.role ? 'on' : ''}">${STEP[i - 1]}</span>`).join('')}</div>` : ''}
     ${card(rows([op && ['Diagnosis', esc(c.dx)], asks('ind') && ['Indication', esc(c.ind)], ['Patient', whoText(c)], ['Type', typeText(c)], ...detailRows(c).map(([t, v]) => [esc(t), esc(v)]), asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', esc(c.sup)], ['Hospital', esc(c.hospital)], ['Firm', esc(c.rotation)]]))}
     ${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
@@ -264,7 +264,7 @@ function deskCases() {
   if (!cases.length) return `<section class="sheet"><div class="three begin"><section><h2>No cases yet</h2><p class="mute">Cases you log are listed here, with who signed them.</p><button class="amber" data-go="log">Log a case</button></section><section><h2>Already on your phone?</h2><p class="mute">Save a backup file there and open it here to bring your cases over.</p><button data-go="backup">Bring in my cases</button></section></div></section>`;
   const left = unsigned(), who = bySupervisor(left), hits = deskHits(), c = inLeaf(hits), most = roomW() > 1000 ? 5 : 3;
   // What still needs a signature, by the person who has to give it.
-  const strip = left.length ? `<section class="top due"><p class="num"><b>${left.length}</b><span>${left.length === 1 ? 'case' : 'cases'} not<br>signed yet</span></p><div class="whos">${who.slice(0, most).map(supRow).join('')}${who.length > most ? `<button class="sup more" data-do="sign"><span>${who.length - most} more</span></button>` : ''}</div><button class="amber" data-do="sign">Get signatures</button></section>` : '';
+  const strip = left.length ? `<section class="top due"><p class="num"><b>${left.length}</b><span>${left.length === 1 ? 'case' : 'cases'} not<br>signed yet</span></p><div class="whos">${who.slice(0, most).map(supRow).join('')}${who.length > most ? `<button class="sup more" data-do="sign"><span>${who.length - most} more</span></button>` : ''}</div><button class="amber" data-do="sign">Get signatures</button></section>` : tiedOff() ? `<section class="top due" id="tied">${knotSvg()}${tiedWords()}</section>` : '';
   return `${strip}<section class="sheet book ${leafOpen ? 'reading' : ''}"><div class="leaf list">${exampleNote()}<div class="sieve" id="sieve">${sieve(hits)}</div><table class="log">${tableHead()}<tbody hidden></tbody></table></div><aside class="leaf one" aria-label="The chosen case"><div id="leaf" tabindex="-1">${caseLeaf(c)}</div></aside></section><div id="tickbar" hidden></div>`;
 }
 let onRow = '';
