@@ -193,7 +193,7 @@ async function openScanner(what) {
   const take = what === 'take'; // a case from a colleague (hand.js), not a sign-off
   if (!navigator.mediaDevices?.getUserMedia) return toast(`This browser cannot use the camera here.${take ? '' : ' Type the code instead.'}`);
   const dlg = $('scanner'), v = dlg.querySelector('video');
-  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch (e) { return toast(take ? 'The camera is not available. Allow it in your settings.' : 'The camera is not available. Allow it in your phone settings, or type the code.'); }
+  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', ...(take ? { width: { ideal: 1280 }, height: { ideal: 720 } } : {}) }, audio: false }); } catch (e) { return toast(take ? 'The camera is not available. Allow it in your settings.' : 'The camera is not available. Allow it in your phone settings, or type the code.'); }
   dlg.querySelector('p').textContent = take ? 'Point the camera at the code on your colleague’s screen.' : 'Point the camera at the trainee’s QR code.'; dlg.classList.toggle('taking', take);
   v.srcObject = camera; dlg.showModal();
   await v.play().catch(() => {});
@@ -201,13 +201,14 @@ async function openScanner(what) {
   try { if (window.BarcodeDetector && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) native = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { /* use the other reader */ }
   if (!native) { try { await loadScript('vendor/jsqr.min.js'); } catch (e) { closeScanner(); return toast(`The scanner could not load.${take ? '' : ' Type the code instead.'}`); } }
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  let tries = 0; // a case is a dense code: a size of picture that fails is followed by another
   const look = async () => {
     if (!camera) return;
     let text = '';
     if (v.videoWidth) {
       try {
         if (native) text = (await native.detect(v))[0]?.rawValue || '';
-        else { const k = Math.min(1, (take ? 900 : 640) / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cx.drawImage(v, 0, 0, cv.width, cv.height); const im = cx.getImageData(0, 0, cv.width, cv.height); text = jsQR(im.data, im.width, im.height, { inversionAttempts: 'dontInvert' })?.data || ''; }
+        else { const k = Math.min(1, (take ? [900, 1120, 720][tries++ % 3] : 640) / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cx.drawImage(v, 0, 0, cv.width, cv.height); const im = cx.getImageData(0, 0, cv.width, cv.height); text = jsQR(im.data, im.width, im.height, { inversionAttempts: 'dontInvert' })?.data || ''; }
       } catch (e) { /* try the next frame */ }
     }
     if (!camera) return;
