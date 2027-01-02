@@ -95,7 +95,9 @@ function bind(box) {
   box.addEventListener('contextmenu', (e) => { if (matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
 }
 document.addEventListener('pointerdown', (e) => {
-  quietClick = false; if (now && !e.target.closest?.('#tag')) { const was = pinned; letGo(); if (was) { const box = boxOf(e.target); if (box) quietClick = true; } }
+  // A mouse pressed on a stitch that is already followed keeps its thread.
+  quietClick = false; const stays = now && !pinned && e.pointerType === 'mouse' && boxOf(e.target) === now.box;
+  if (now && !stays && !e.target.closest?.('#tag')) { const was = pinned; letGo(); if (was) { const box = boxOf(e.target); if (box) quietClick = true; } }
   const box = e.pointerType === 'mouse' && e.button === 0 && boxOf(e.target); if (box) press(box, e.clientX, e.clientY, false);
 });
 document.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && release()) quietClick = true; });
