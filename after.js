@@ -40,7 +40,7 @@ function afterTally() {
 function afterDone() {
   const t = afterTally(), left = afterDue().length;
   return `<section class="cloth vis ask30"><p class="sum">${t.known ? `<b>${t.well}</b> of ${pl(t.known, 'patient')} ${t.well === 1 ? 'was' : 'were'} well after 30 days` : 'Nobody to ask about yet'}</p><p class="pace">${left ? `${left === 1 ? 'One is' : `${left} are`} left to ask about.` : t.n ? 'That is everyone for now.' : 'A month after a major operation you are asked here how the patient did.'}</p></section>${t.rows}
-    ${left > asked30.passed.length ? '<button class="main wide" data-after="">Go on</button><button class="wide" data-go="home">Back to Home</button>' : '<button class="main wide" data-go="home">Back to Home</button>'}<button class="link wide" data-how="off">Stop asked30 me</button>`;
+    ${left > asked30.passed.length ? '<button class="main wide" data-after="">Go on</button><button class="wide" data-go="home">Back to Home</button>' : '<button class="main wide" data-go="home">Back to Home</button>'}<button class="link wide" data-how="off">Stop asking me</button>`;
 }
 // In Progress, under Patients.
 const afterSection = () => { const t = afterTally(); return t.n ? `<div class="head"><h2>After 30 days</h2></div><p class="mute">${t.well} of ${pl(t.known, 'patient')} ${t.well === 1 ? 'was' : 'were'} well. Only you see this.</p>${t.rows}` : ''; };
