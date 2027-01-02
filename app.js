@@ -88,8 +88,8 @@ const chooser = (name, title, value, shownAs = value) => `<div data-f="${name}">
 const views = {
   home() {
     return `<section class="cloth">${calendarCloth()}</section>${exampleNote()}${homeNote()}
-      ${draftNote()}${backupNote()}
-      ${cases.length ? `${homeExam()}${homeGoals()}`
+      ${draftNote()}${afterNote()}${backupNote()}
+      ${cases.length ? `${homeExam()}${homeGoals()}${nextNote()}${vivaLink()}`
         : `<h2>Your goals will show here</h2><p class="mute">The first case takes about a minute. After that, the app remembers your hospital, supervisors and most-used procedures.</p><button class="main wide" data-go="log">Log a case</button>${inClaude ? '<p></p><button data-do="examples">Fill with example cases</button>' : ''}`}`;
   },
 
@@ -117,6 +117,10 @@ const views = {
 
   target() { return targetView(); },
 
+  after() { return afterView(); },
+
+  viva() { return vivaView(); },
+
   volumes() { return volumesView(); },
 
   log() {
@@ -126,7 +130,7 @@ const views = {
     <div data-f="kind" role="radiogroup" aria-label="What are you logging?">${chips('kind', [['clerked', 'Clerkship'], ['procedure', 'Procedure']], f.kind, 'chips words')}</div>
     ${card(`${op ? `<div data-f="proc"><button type="button" class="r" id="proc"><span class="lab">Procedure</span><span class="val ${f.proc ? 'set' : ''}">${f.proc ? esc(f.proc) : 'Choose'}</span>${icon('next')}</button></div>` : ''}
       ${area('dx', 'Diagnosis', f.dx, 'maxlength="200" aria-describedby="priv"')}${op && asks('ind') ? area('ind', 'Indication', f.ind, 'maxlength="200"') : ''}<p class="tip" id="priv">No names, phone numbers or hospital numbers.</p>`, op ? 'The procedure' : 'The case')}
-    ${opsCard(f)}${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>`).replace('<span class="lab" aria-hidden="true">Your part</span>', '') + typeFields(f) + partsRow(f), 'Your part') : ''}
+    ${opsCard(f)}${op ? card(scale('role', 'Your part', ROLES.map((x, i) => [i + 1, SHORT[x[0]] || x[0]]), f.role, `<p class="tip" id="roletip">${roleTip(f.role)}</p>${nextTip(f)}`).replace('<span class="lab" aria-hidden="true">Your part</span>', '') + typeFields(f) + partsRow(f), 'Your part') : ''}
     ${patientCard(f, 'Age', 'The patient')}
     ${card(`${whereFields(f)}
       <details class="place" ${placed ? '' : 'open'}><summary>${placed ? `<span>${esc(f.hospital)}, ${esc(f.rotation)}</span><b>Change</b>` : '<span>Hospital and firm</span>'}</summary>${field('hospital', 'Hospital', f.hospital, 'maxlength="100"')}${field('rotation', 'Firm', f.rotation, 'maxlength="80"')}</details>`, 'When and where')}
@@ -143,10 +147,10 @@ const views = {
     const op = c.kind === 'procedure', rows = (a) => a.filter((r) => r && r[1]).map(([t, v]) => fact(t, esc(v))).join('');
     return `<button class="link back" data-go="cases">${icon('back')}Cases</button><h2 class="what">${esc(op ? c.proc : 'Clerkship')}</h2>
       ${card(rows([['Diagnosis', c.dx], asks('ind') && ['Indication', c.ind], ['Patient', whoText(c)]]))}
-      ${card(rows([['Date', nice(c.date)], op && ['Your part', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]))}
+      ${card(rows([['Date', nice(c.date)], op && ['Your part', `${c.role}. ${ROLES[c.role - 1][0]}`], ['Type', typeText(c)], asks('setting') && ['Setting', c.setting], asks('sup') && ['Supervisor', c.sup], ['Hospital', c.hospital], ['Firm', c.rotation]]) + afterRow(c))}
       ${detailRows(c).length ? card(rows(detailRows(c)), op ? 'The operation' : 'More') : ''}${c.notes && asks('notes') ? card(`<p class="in">${esc(c.notes)}</p>`, 'Notes') : ''}
-      ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p><button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
-      ${subCard(c)}<div class="stack">${signButtons(c)}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
+      ${c.sign && asks('sup') ? card(`${inkSvg(c.sign.ink, `role="img" aria-label="Signature of ${esc(c.sign.name)}"`)}<p class="signer"><b>${esc(c.sign.name)}</b><span class="mute">${esc(c.sign.post)}${c.sign.post ? '. ' : ''}Signed on ${signedOn(c.sign)}</span></p>${nextSaid(c.sign)}<button class="link" data-unsign="${esc(c.id)}">Remove signature</button>`, 'Signed off', 'signed') : ''}
+      ${subCard(c)}<div class="stack">${signButtons(c)}<button class="main wide" data-edit="${esc(c.id)}">Edit</button><button class="wide" data-viva="case" data-v="${esc(c.id)}">Be asked about this case</button><button class="wide" data-copy="${esc(c.id)}">Log another for this patient</button><button class="link wide danger" data-del="${esc(c.id)}">Delete</button></div>`;
   },
 
   progress() { return progressView(); },
@@ -382,8 +386,8 @@ function show(focus = true) {
   const first = onboarding(at); // the first-run and sign-in screens, or ''
   if (first === null) return;
   if (at !== 'inbox') review = null; if (at !== 'people') openPerson = null; if (at !== 'hub') { hub.info = null; hub.sure = false; } if (at !== 'verify') receipt = null;
-  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', ...Object.keys(PAGES), 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap', ...(wide() ? Object.keys(WEB) : [])].includes(at) ? at : 'home');
-  if (v !== 'cases') openCase = null;
+  const v = first ? 'onboard' : open || (!me ? 'hub' : ['cases', 'log', 'progress', 'profile', ...Object.keys(PAGES), 'post', 'sign', 'goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'after', 'viva', ...(wide() ? Object.keys(WEB) : [])].includes(at) ? at : 'home');
+  if (v !== 'cases') openCase = null; if (v !== 'after') asked30 = null; if (v !== 'viva') viva = null;
   if (['home', 'progress', 'profile', 'aim', 'goals'].includes(v)) cameFrom = v;
   if (!first) keepBadges();
   if (v === 'log' && !form) form = blank();
@@ -396,19 +400,19 @@ function show(focus = true) {
   const signs = SRV && session && wide(), menu = { '#inbox': signs && canSign(), '#people': signs && !!runs(), '#hub': signs && !me };
   document.querySelectorAll('#nav .signs').forEach((a) => { a.hidden = !menu[a.hash]; }); document.querySelector('.navn').textContent = inbox?.waiting.length || '';
   $('nav').hidden = (!me && !signs) || !!first;
-  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('#nav a').forEach((a) => (a.hash === '#' + (v === 'evaluation' ? 'inbox' : editing ? 'people' : ['hub', 'mysign'].includes(v) ? (me ? 'profile' : 'hub') : v === 'sign' || v === 'send' ? 'cases' : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'notices', 'after', 'viva'].includes(v) && ['home', 'progress'].includes(cameFrom) ? cameFrom : ['goal', 'target', 'volumes', 'badges', 'badge', 'recap', 'post', ...Object.keys(PAGES)].includes(v) ? 'profile' : ['after', 'viva'].includes(v) ? 'home' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (v !== 'home') zoom = ''; if (v !== 'recap') recapSewn = '';
-  document.body.className = first ? `ob ob-${first}${cameBack(first) ? ' isback' : ''}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v;
-  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
+  document.body.className = first ? `ob ob-${first}${cameBack(first) ? ' isback' : ''}` : !me ? `solo ${v}` : v === 'log' ? 'logging' : v === 'cases' && !openCase && unsigned().length ? 'cases tosign' : v === 'viva' && viva ? 'viva examining' : v;
+  $('title').textContent = { ...WEB, home: 'Home', cases: 'Cases', progress: 'Progress', profile: 'Profile', ...PAGES, aim: v === 'aim' ? aimTitle() : '', field: fieldForm?.id ? 'Edit field' : 'Add a field', badges: 'Badges', badge: 'Badge', recap: 'Share', after: 'After 30 days', viva: 'The examiner', post: 'Your post', sign: 'Sign-off', target: 'Exam target', volumes: 'Your numbers', goal: goalForm?.id ? 'Edit goal' : 'Set a goal', hub: 'Institution', inbox: 'Sign off', people: 'People', mysign: 'Your signature', evaluation: 'Evaluation', send: 'Sign-off', verify: 'Check a sign-off', log: form && `${form.id ? 'Edit' : 'New'} ${form.kind === 'procedure' ? 'procedure' : 'clerkship'}` }[v] || '';
   placeStitch();
   document.documentElement.style.setProperty('--tissue', `url(tissue/${tissueOf(me)}-tile.png)`);
   const place = me && (me.hospital.match(/\(([^()]+)\)$/)?.[1] || me.hospital);
-  $('who').innerHTML = !me ? '' : v === 'field' ? '<button class="patch" data-go="format">Cancel</button>' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
+  $('who').innerHTML = !me ? '' : v === 'field' ? '<button class="patch" data-go="format">Cancel</button>' : ['goal', 'target', 'volumes'].includes(v) ? `<button class="patch" data-go="${cameFrom}">Cancel</button>` : ['after', 'viva'].includes(v) ? `<button class="patch" data-go="home">Close</button>` : v === 'profile' && !held() ? bell() : v === 'notices' ? '<button class="patch" data-go="alerts">Settings</button>' : v === 'log' ? `<button class="patch" ${form.id ? 'data-do="clearform">Cancel' : 'data-go="home">Close'}</button>`
     : `${['home', 'cases', 'progress', 'profile'].includes(v) && !openCase ? bell() : ''}<button class="patch mine ${tester ? 'trial' : ''}" ${held() ? 'data-acc="open" aria-haspopup="dialog"' : 'data-go="profile"'} aria-label="Your profile: ${tester ? 'test, ' : ''}${esc(me.hospital)}, ${esc(levelText(me))}"><b>${tester ? 'Test · ' : ''}${esc(place)}</b><span>${me.level === 'registrar' ? 'Registrar or GP' : me.level === 'resident' && me.year ? `Resident, year ${me.year}` : LEVELS[me.level]}</span></button>`;
   $('testbar').hidden = !(held() && !me); $('testname').textContent = tester ? 'Test account: new user' : 'My logbook';
   liftOff();
   $('main').innerHTML = wide() ? deskView(v, first) : first ? screens[first]() : openCase ? views.case(openCase) : (views[v] || iViews[v])();
-  countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn();
+  countLeft(); grow(); tickCount(); if (v === 'inbox') evCount(); drawBar(); showHeat(heatKind); if (v === 'progress') progressDrawn(); if (v === 'badge') badgeDrawn(); if (v === 'recap') recapDrawn(); if (v === 'viva') vivaDrawn();
   if (wide()) deskDrawn(v, first);
   if (focus) { loadFor(v); if (!wide() || !deskStays(v)) scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
   land(first ? '' : [v, v === 'progress' && angle + single, openCase, form?.kind].join()); drawnNow();
@@ -526,7 +530,7 @@ async function saveCase(sure) {
   if (!f.id && !f.dateSet) f.date = day();
   if (!mark($('case'), problems(f))) return;
   const old = cases.find((c) => c.id === f.id);
-  const c = clean({ ...f, own: ownFor(f), id: f.id || uid(), made: old ? old.made : Date.now(), sign: null, sub: null });
+  const c = clean({ ...f, own: ownFor(f), id: f.id || uid(), made: old ? old.made : Date.now(), sign: null, sub: null, after: old?.after });
   // A signature covers the case as it was signed. If that changes, the signature goes.
   if (old && sameCase(old, c)) { if (old.sign) c.sign = old.sign; if (old.sub) c.sub = old.sub; }
   else if (old) {
@@ -568,6 +572,7 @@ function clean(c) {
   const own = cleanOwn(c.own); if (Object.keys(own).length) out.own = own;
   if (c.example) out.example = true;
   const sign = cleanSign(c.sign); if (sign) out.sign = sign;
+  const after = cleanAfter(c.after); if (after && op) out.after = after;
   const sent = cleanSub(c.sub); if (sent) out.sub = sent;
   return out;
 }
@@ -684,7 +689,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, format, cases };
+    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, format, viva: vivaBook, cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); savedAs = asNow(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -711,7 +716,7 @@ const actions = {
   closepick() { $('picker').close(); },
   async wipe() {
     if ($('sure').value.trim() !== 'DELETE') return toast('Type DELETE in the box first.');
-    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); reviews = []; format = cleanFormat(null); batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; aside = []; ob = {}; theme = ''; letters = true; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
+    try { clearTimeout(draftTimer); await Store.wipe(); if (!tester && held()) { await dropTesters(); localStorage.removeItem(HELD); } cases = []; posts = []; goals = []; target = null; volumes = {}; kept = cleanKept(); alerts = cleanAlerts(null); vivaBook = cleanViva(null); reviews = []; format = cleanFormat(null); batch = meet = null; calendar = ''; session = null; places = []; inbox = staff = null; me = form = lastBackup = null; aside = []; ob = {}; theme = ''; letters = true; groupBy = 'month'; try { localStorage.removeItem('logbook-theme'); } catch (x) { /* nothing stored */ } applyTheme(); go('home'); show(); toast('Everything was deleted'); } catch (e) { failed(e); }
   },
   async examples() { const x = examples(); try { await Store.put(x); cases = cases.concat(x); show(); } catch (e) { failed(e); } },
   async noexamples() { const x = cases.filter((c) => c.example); try { await Store.del(x.map((c) => c.id)); cases = cases.filter((c) => !c.example); show(); } catch (e) { failed(e); } },
@@ -721,7 +726,7 @@ async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.test && !tester) throw new Error('Not a backup of a real logbook');
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews), format: d.format ? cleanFormat(d.format) : null };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews), format: d.format ? cleanFormat(d.format) : null, viva: cleanViva(d.viva) };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
@@ -736,6 +741,7 @@ async function addBackup(d) {
   if (d.target && (!target || target.auto)) { target = d.target; await Store.set('target', target); }
   if (Object.keys(d.volumes).some((k) => !Object.hasOwn(volumes, k))) { volumes = { ...d.volumes, ...volumes }; await Store.set('volumes', volumes); }
   kept = mergeKept(kept, d.badges); await Store.set('badges', kept);
+  if (d.viva.look.some((l) => !vivaBook.look.some((x) => x.q === l.q && x.id === l.id))) { vivaBook.look = vivaBook.look.concat(d.viva.look.filter((l) => !vivaBook.look.some((x) => x.q === l.q && x.id === l.id))); await keepViva(); }
   if (!me && d.alerts) await keepAlerts(d.alerts);
   if (!me && d.profile) {
     me = d.profile;
@@ -804,7 +810,7 @@ document.addEventListener('click', async (e) => {
     toast('Left out. It stays unsigned.', 'Undo', () => { if (signing !== at || !$('signform')) return; at.name = $('sname').value; at.post = $('spost').value; if (at.ink !== ink) at.ink = ''; at.ids.add(d.leave); again(); }); }
   else if (d.tickall) { const t = [...document.querySelectorAll(`[data-g="${d.tickall}"]`)], on = !t.every((x) => x.checked), was = t.filter((x) => !x.checked); t.forEach((x) => { x.checked = on; signing.ids[on ? 'add' : 'delete'](x.dataset.tick); }); tickCount(); if (on) sewDown(was.map((x) => x.nextElementSibling)); }
   else if (d.edit) editCase(d.edit);
-  else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }
+  else if (d.copy) { const c = cases.find((x) => x.id === d.copy), was = form; startForm({ ...blank(), ...c, id: '', made: 0, example: false, sign: null, sub: null, after: null, kind: 'procedure', proc: '', group: '', list: '', size: '', role: '', ind: '', notes: '', own: {}, ...NO_DETAILS, urgency: c.urgency || '', dateSet: true }); go('log'); putAside(was); }
   else if (d.del) {
     const c = cases.find((x) => x.id === d.del);
     try { await Store.del(c.id); } catch (x) { return failed(x); }
@@ -882,7 +888,7 @@ addEventListener('resize', drawBar);
   try {
     await Store.open();
     if (tester) await fillTester();
-    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format, aside, letters] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format'), Store.get('aside'), Store.get('letters')]); letters = letters !== 'off';
+    [cases, me, lastBackup, form, theme, groupBy, posts, session, places, ob, goals, calendar, target, volumes, kept, alerts, reviews, batch, meet, format, aside, letters, vivaBook] = await Promise.all([Store.cases(), Store.get('me'), Store.get('backup'), Store.get('draft'), Store.get('theme'), Store.get('groupBy'), Store.get('posts'), Store.get('session'), Store.get('places'), Store.get('setup'), Store.get('goals'), Store.get('calendar'), Store.get('target'), Store.get('volumes'), Store.get('badges'), Store.get('alerts'), Store.get('reviews'), Store.get('batch'), Store.get('meeting'), Store.get('format'), Store.get('aside'), Store.get('letters'), Store.get('viva')]); letters = letters !== 'off'; vivaBook = cleanViva(vivaBook);
     session = (SRV && session) || null; places = (session && places) || []; ob = ob || {};
     format = cleanFormat(format); posts = posts || []; goals = cleanGoals(goals); calendar = ['week', 'long', 'last', 'all'].includes(calendar) ? calendar : ''; reviews = cleanReviews(reviews); meet = cleanMeet(meet); target = cleanTarget(target); volumes = cleanVolumes(volumes); kept = cleanKept(kept);
     if (!alerts) await Store.set('alerts', cleanAlerts(null)).catch(() => {});

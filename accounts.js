@@ -1,6 +1,6 @@
 // Test accounts, one for each cadre, for whoever holds the code. Nobody else sees them.
 // Each is a logbook in a storage of its own, so nothing done in one can reach the real logbook on this phone.
-const APP_VERSION = 48; // the number in sw.js, shown at the foot of Profile
+const APP_VERSION = 49; // the number in sw.js, shown at the foot of Profile
 const MASTER = 'aab3212c7dd0b5a8690433b705b01b1261ff7d209cbb9f65a54189ee4dc489cb'; // SHA-256 of the code, never the code
 const ago = (n) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 // People, hospitals' staff and cases are all made up. "span" is how many days the cases cover and "n" how many there are.
@@ -138,8 +138,19 @@ function testCases(t, who) {
     if (!signed.has(k)) { let x = 60; const y = () => 40 + Math.floor(rnd() * 140); signed.set(k, { id: uid(), name: man[0], post: man[1], at: 0, ink: `M${x} ${y()}${[...Array(16)].map(() => `L${(x += 12 + Math.floor(rnd() * 20))} ${y()}`).join('')}` }); }
     const sign = signed.get(k); sign.at = Math.max(sign.at, new Date(`${c.date}T15:00`).getTime()); c.sign = sign;
   });
-  return withDetails(out).map(clean);
+  return withLater(withDetails(out)).map(clean);
 }
+// How the patients did after a month, except the last few, who are still to be asked about, and what the supervisors want to see next.
+function withLater(list) {
+  let q = 9; const r = () => ((q = (q * 48271) % 2147483647) / 2147483647), ops = list.filter((c) => c.kind === 'procedure'), due = ops.filter((c) => c.size === 'Major' && c.role >= 2 && c.date <= ago(30)), wait = new Set(due.filter((c) => c.date > ago(70)).slice(-6));
+  const next = new Map(); [...ops].reverse().forEach((c) => { if (c.sign && c.role < 5 && c.role > 1 && next.size < 2 && !next.has(c.proc) && !ops.some((x) => x.proc === c.proc && x.made > c.sign.at)) next.set(c.proc, c); });
+  return list.map((c) => {
+    const out = { ...c }; if (next.get(c.proc) === c) out.sign = { ...c.sign, next: Math.min(5, c.role + 1) };
+    if (!due.includes(c) || wait.has(c) || c.after) return out; const x = r(), bad = c.urgency === 'Emergency' ? .17 : .08;
+    return { ...out, after: { at: c.date, how: x < bad * .35 ? 'died' : x < bad + .05 ? 'problem' : x > .95 ? 'lost' : 'well', what: [pickWhat(r())] } };
+  });
+}
+const pickWhat = (x) => WHATS[Math.floor(x * 4)];
 // Time falls as someone does more of a procedure, so that Technique has something to show.
 function withDetails(list) {
   let q = 5; const r = () => ((q = (q * 48271) % 2147483647) / 2147483647), usual = { 'Burr holes for chronic subdural haematoma': 75, 'CSF shunt insertion': 95, 'ICP catheter insertion': 35, 'Carpal tunnel decompression': 40, Tracheostomy: 40, Appendicectomy: 60, 'Repair of inguinal hernia': 65, 'Exploratory laparotomy': 130 }, seen = {};
@@ -158,17 +169,17 @@ function withDetails(list) {
 async function fillTester() {
   const t = TESTERS[tester];
   const filled = await Store.get('filled');
-  if (!t?.me || filled === 3) return;
+  if (!t?.me || filled === 4) return;
   // Accounts filled before version 26 get the operation details and keep everything else.
   if (filled) {
-    const l = await Store.cases(), bare1 = l.filter((c) => c.example && !c.mins); if (filled !== 2) await Store.put(withDetails(bare1).map(clean));
-    await firstReview(l); return Store.set('filled', 3);
+    const l = await Store.cases(), bare1 = l.filter((c) => c.example && !c.mins); if (filled < 2) await Store.put(withDetails(bare1).map(clean));
+    await Store.put(withLater((await Store.cases()).filter((c) => c.example).sort((a, b) => a.made - b.made)).map(clean)); await firstReview(l); return Store.set('filled', 4);
   }
   const who = tidyPost({ name: `Test ${t.name.split(',')[0].toLowerCase()}`, ...t.me() });
   const made = testCases(t, who); await Store.put(made); await firstReview(made);
   await Store.set('posts', (t.past?.() || []).map((p) => ({ ...tidyPost({ ...p, name: who.name }), end: p.end })));
   await Store.set('goals', t.goals.map(([what, n, when]) => cleanGoal({ what, n, when, from: ago(75), by: ago(-30) })));
-  await Store.set('me', who); await Store.set('filled', 3);
+  await Store.set('me', who); await Store.set('filled', 4);
 }
 // A review meeting held three months ago, for the accounts that go back far enough. It agreed on two things that were still rare then.
 async function firstReview(list) {
