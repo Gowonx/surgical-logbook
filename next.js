@@ -3,8 +3,8 @@
 const NEXT_MOST = 3; // at most this many operations are asked about at one signing, or the page gets long
 const nextOps = () => byOp(toCheck().filter((c) => c.kind === 'procedure')).map(([k, l]) => ({ k, c: orderly(l).pop() })).filter((x) => x.c.role < 5).sort((a, b) => b.c.date.localeCompare(a.c.date)).slice(0, NEXT_MOST);
 function nextFields() {
-  const l = nextOps(); if (!l.length) return ''; const now = signing.next || {};
-  return `<fieldset class="nextsteps" aria-describedby="nexttip"><legend class="cap">Next time</legend><p class="mute small" id="nexttip">If you like, say how far ${me.name ? esc(me.name.split(' ')[0]) : 'your trainee'} goes the next time.</p>${l.map(({ k, c }, i) => scale(`next${i}`, esc(c.proc), ROLES.map((x, j) => [j + 1, SHORT[x[0]] || x[0]]).slice(1), now[k] || '').replace('class="scale"', `class="scale" data-next="${esc(k)}"`)).join('')}</fieldset>`;
+  const l = nextOps(); if (!l.length) return ''; const now = signing.next || {}, first = (me.name || '').replace(/^((dr|prof|professor|mr|mrs|ms|miss)\b\.?\s*)+/i, '').split(' ')[0];
+  return `<fieldset class="nextsteps" aria-describedby="nexttip"><legend class="cap">Next time</legend><p class="mute small" id="nexttip">If you like, say how far ${first ? esc(first) : 'your trainee'} goes the next time.</p>${l.map(({ k, c }, i) => scale(`next${i}`, esc(c.proc), ROLES.map((x, j) => [j + 1, SHORT[x[0]] || x[0]]).slice(1), now[k] || '').replace('class="scale"', `class="scale" data-next="${esc(k)}"`)).join('')}</fieldset>`;
 }
 // The newest thing a supervisor asked for, for each operation, while it is still to come.
 function nextSteps() {
