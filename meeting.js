@@ -150,7 +150,7 @@ function addLine(l) {
 // What is typed is looked for among the counts and the procedures. A number in front says how many. Anything else is kept as words.
 function findWhat(typed) {
   const m = typed.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/), n = m ? Math.min(GOAL_MAX, Math.max(1, +m[1])) : 0, said = plain(m ? m[2] : typed), words = said.split(' ').filter((w) => w && !['more', 'of', 'the', 'a', 'cases', 'case'].includes(w)).map((w) => (w.endsWith('ies') ? w.slice(0, -3) : w.length > 4 ? w.replace(/s$/, '') : w));
-  mtPool ||= [...Object.keys(COUNTS).map((k) => ({ what: k, name: goalName(k), n: 0 })), ...procPool().map((p) => ({ what: `p:${p.name}`, name: p.name, n: p.n }))];
+  mtPool ||= [...Object.keys(COUNTS).filter((k) => k !== 'exam' || hasTarget()).map((k) => ({ what: k, name: goalName(k), n: 0 })), ...procPool().map((p) => ({ what: `p:${p.name}`, name: p.name, n: p.n }))];
   const fits = (p) => { const w = plain(p.name).split(' '); return words.every((x) => w.some((y) => y.startsWith(x))); }, short = SAID[said];
   const hits = words.length ? [...mtPool.filter((p) => p.name === short), ...mtPool.filter((p) => p.name !== short && fits(p)).sort((a, b) => b.n - a.n)].slice(0, 6) : [];
   return hits.map((p) => ({ ...p, n: n || 3, times: p.n }));

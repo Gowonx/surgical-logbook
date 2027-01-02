@@ -18,6 +18,7 @@ const COUNTS = {
   major: ['Major procedures', (c) => c.kind === 'procedure' && c.size === 'Major'],
   minor: ['Minor procedures', (c) => c.kind === 'procedure' && c.size === 'Minor'],
   minorSeen: ['Minor procedures observed', (c) => c.size === 'Minor' && role(c, 1)],
+  exam: ['Cases that count for the exam', (c) => (target ? counts(c) : role(c, 2, 5))],
 };
 const goalName = (what) => (what.startsWith('p:') ? what.slice(2) : COUNTS[what][0]);
 const goalHit = (what) => (what.startsWith('p:') ? (c) => c.kind === 'procedure' && c.proc === what.slice(2) : COUNTS[what][1]);
@@ -107,7 +108,7 @@ function ownView() {
 function goalOptions(now) {
   const opt = (v, t) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`, seen = new Set();
   const names = (list) => list.filter((n) => !seen.has(n) && seen.add(n)).map((n) => opt(`p:${n}`, n)).join('');
-  const kinds = Object.keys(COUNTS).map((k) => opt(k, goalName(k))).join(''), group = (t, body) => (body ? `<optgroup label="${esc(t)}">${body}</optgroup>` : '');
+  const kinds = Object.keys(COUNTS).filter((k) => k !== 'exam' || hasTarget() || now === k).map((k) => opt(k, goalName(k))).join(''), group = (t, body) => (body ? `<optgroup label="${esc(t)}">${body}</optgroup>` : '');
   const logged = names([...(now.startsWith('p:') ? [now.slice(2)] : []), ...favourites(30).map((c) => c.proc)]);
   return `${group('Cases', kinds)}${group('Procedures you log', logged)}${pickerParts().parts.map((p) => group(p.title, names(p.groups.flatMap((g) => g.items.map((i) => i.name))))).join('')}`;
 }
