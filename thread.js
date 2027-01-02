@@ -6,7 +6,7 @@
 const { threads, dropThread, pulling } = (() => {
 const CHARTS = ':is([data-chart=heat],[data-chart=cloth])', CROSS = /^M(\S+) (\S+?)l(\S+)/;
 const HOLD = 320, SLACK = 9; // how long a finger rests before it pulls, and how far it may drift meanwhile
-let now = null, later = 0, pinned = false, seen = { box: null, at: 0, marks: [] };
+let now = null, later = 0, next = null, pinned = false, seen = { box: null, at: 0, marks: [] };
 const boxOf = (t) => { const svg = t.closest?.('.year,svg.weave.small'); return svg && svg.closest('main') && (svg.matches(CHARTS) || svg.querySelector(CHARTS)) ? svg : null; };
 
 /* ---------- where the stitches are, on the page ---------- */
@@ -43,7 +43,8 @@ function pull(box, m, touch) {
   const kin = family(m.of[m.of.length - 1]), ids = new Set(kin.list.map((c) => c.id)), when = (x) => x.of.find((c) => ids.has(c.id)), lit = marksIn(box).filter(when).sort((a, b) => { const p = when(a), q = when(b); return p.date.localeCompare(q.date) || p.made - q.made; });
   if (now && now.key === kin.key && now.box === box) { now.at = m; return; }
   letGo(); clearTimeout(later);
-  const pad = 40, xs = lit.map((p) => p.x), ys = lit.map((p) => p.y), x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0, at = lit.map((p) => ({ x: p.x - x0, y: p.y - y0, r: p.r })), last = at[at.length - 1], R = Math.max(3, Math.min(7, last.r * 1.08)), f1 = (v) => +v.toFixed(1);
+  // It never reaches past the edge of the page: a phone would make the whole page smaller to show it.
+  const pad = 40, xs = lit.map((p) => p.x), ys = lit.map((p) => p.y), x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.min(...ys) - pad, w = Math.min(document.documentElement.clientWidth, Math.max(...xs) + pad) - x0, h = Math.max(...ys) + pad - y0, at = lit.map((p) => ({ x: p.x - x0, y: p.y - y0, r: p.r })), last = at[at.length - 1], R = Math.max(3, Math.min(7, last.r * 1.08)), f1 = (v) => +v.toFixed(1);
   // On the cloth of Progress the cases lie in rows, like words on a page: there the thread runs along each row, and goes behind the cloth to get to the next.
   const rows = [], b = box.getBoundingClientRect(), L = b.left + scrollX - x0, E = L + b.width; if (box.matches('.weave')) at.forEach((q) => { const l = rows[rows.length - 1]; if (l && Math.abs(l[0].y - q.y) < 2) l.push(q); else rows.push([q]); });
   const lines = rows.length ? rows.map((l, i) => [i ? { x: L, y: l[0].y } : null, ...l, i < rows.length - 1 ? { x: E, y: l[0].y } : null].filter(Boolean)).filter((l) => l.length > 1) : at.length > 1 ? [at] : [];
@@ -61,7 +62,7 @@ function place(m, top, foot) {
   t.style.left = `${x}px`; t.style.top = `${up > scrollY + 8 ? up : foot + gap + 6}px`;
 }
 function letGo() {
-  clearTimeout(later); if (!now) return;
+  clearTimeout(later); next = null; if (!now) return;
   now.box.classList.remove('pulled'); document.documentElement.classList.remove('pulling'); $('pulled')?.remove(); $('tag')?.remove(); now = null; pinned = false;
 }
 // After letting go it stays, and the words get their way to the cases.
@@ -106,11 +107,11 @@ document.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return; const box = boxOf(e.target);
   if (holding) return now && drag(now.box, e.clientX, e.clientY, false);
   if (e.buttons) return box && drag(box, e.clientX, e.clientY, false);
-  if (pinned || (!box && !now)) return clearTimeout(later);
-  const m = box && !document.getElementById('air') && nearest(box, e.pageX, e.pageY, 8); clearTimeout(later);
-  if (m && now?.key === family(m.of[m.of.length - 1]).key && now.box === box) return;
+  if (pinned || (!box && !now)) { next = null; return clearTimeout(later); }
+  const m = box && !document.getElementById('air') && nearest(box, e.pageX, e.pageY, 8), to = m ? family(m.of[m.of.length - 1]).key : ''; if (next === to) return; clearTimeout(later); next = null;
+  if (m && now?.key === to && now.box === box) return;
   // It waits a moment, so that a pointer on its way to somewhere else pulls nothing.
-  later = setTimeout(() => { if (m && box.isConnected) pull(box, m, false); else letGo(); }, m ? (now ? 60 : 130) : 160);
+  next = to; later = setTimeout(() => { next = null; if (m && box.isConnected) pull(box, m, false); else letGo(); }, m ? (now ? 60 : 130) : 160);
 }, { passive: true });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') letGo(); });
 addEventListener('resize', letGo); addEventListener('blur', () => { clearHold(); });
