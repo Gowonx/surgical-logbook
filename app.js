@@ -534,7 +534,7 @@ async function saveCase(sure) {
   if (planned(f)) return layOut();
   if (!mark($('case'), problems(f))) return;
   const old = cases.find((c) => c.id === f.id);
-  const c = clean({ ...f, own: ownFor(f), id: f.id || uid(), made: old ? old.made : Date.now(), sign: null, sub: null });
+  const c = clean({ ...f, own: ownFor(f), id: f.id || (f.laid && !cases.some((x) => x.id === f.laid) ? f.laid : uid()), made: old ? old.made : Date.now(), sign: null, sub: null });
   // A signature covers the case as it was signed. If that changes, the signature goes.
   if (old && sameCase(old, c)) { if (old.sign) c.sign = old.sign; if (old.sub) c.sub = old.sub; }
   else if (old) {
@@ -691,7 +691,7 @@ const actions = {
     b.disabled = false;
   },
   async backup() {
-    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, format, cases };
+    const data = { app: 'surgical-logbook', version: 1, ...(tester && { test: true }), saved: new Date().toISOString(), profile: me, posts, goals, target, volumes, badges: kept, alerts, reviews, format, ...(laid.length && { laid }), cases };
     try {
       if (!(await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `logbook-backup-${day()}.json`))) return;
       lastBackup = Date.now(); savedAs = asNow(); await Store.set('backup', lastBackup); show(false); toast('Backup file created');
@@ -728,7 +728,7 @@ async function readBackup(file) {
   const d = JSON.parse(await file.text());
   if (d.test && !tester) throw new Error('Not a backup of a real logbook');
   if (d.app !== 'surgical-logbook' || !Array.isArray(d.cases)) throw new Error('Not a backup');
-  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews), format: d.format ? cleanFormat(d.format) : null };
+  return { ...d, cases: d.cases.map(clean), profile: d.profile && (LEVELS[d.profile.level] || WAS[d.profile.level]) ? tidyPost(d.profile) : null, goals: cleanGoals(d.goals), target: cleanTarget(d.target), volumes: cleanVolumes(d.volumes), badges: cleanKept(d.badges), alerts: d.alerts ? cleanAlerts(d.alerts) : null, reviews: cleanReviews(d.reviews), laid: cleanLaid(d.laid), format: d.format ? cleanFormat(d.format) : null };
 }
 // Adds what is new and says how many cases that was. Nothing already on the phone is changed.
 async function addBackup(d) {
@@ -738,6 +738,8 @@ async function addBackup(d) {
   const more = d.goals.filter((g) => !goals.some((x) => x.id === g.id));
   if (more.length) { goals = goals.concat(more).slice(0, 30); await Store.set('goals', goals); }
   if (d.reviews.some((r) => !reviews.some((x) => x.id === r.id))) { reviews = reviews.concat(d.reviews.filter((r) => !reviews.some((x) => x.id === r.id))); await Store.set('reviews', reviews); }
+  const ahead = d.laid.filter((x) => ![...laid, ...cases].some((y) => y.id === x.id)); // one that was done since is a case with the same id
+  if (ahead.length) { laid = laid.concat(ahead).slice(-LAID_MOST); await keepLaid(); }
   // A logbook without a format of its own takes the one in the file. Otherwise only the fields it does not know are added.
   if (d.format && formatSays() === 'Standard' && !Object.keys(format.print).length) await keepFormat(d.format); else if (d.format?.own.some((x) => !format.own.some((y) => y.id === x.id))) await keepFormat({ ...format, own: format.own.concat(d.format.own.filter((x) => !format.own.some((y) => y.id === x.id)).map((x) => ({ ...x, gone: true }))) });
   if (d.target && (!target || target.auto)) { target = d.target; await Store.set('target', target); }

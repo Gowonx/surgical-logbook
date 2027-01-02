@@ -125,11 +125,11 @@ const sayRow = (f) => { if (of !== f) { of = f; told = ''; had = new Set(); } sa
 const plainTip = () => (wide() && hovers.matches ? 'Write the whole case in one line, then press Enter.' : 'Write the whole case in one line, or say it with your keyboard’s microphone.');
 const tip = () => told || (said.trim() && fields(readLine(said, form.kind)) ? 'Marked words go to their own fields.' : plainTip());
 const fields = (r) => new Set(r.marks.map((m) => m.k).filter((k) => k !== 'kind')).size;
-const go1 = () => { const n = said.trim() ? fields(readLine(said, form.kind)) : 0; return `<button type="button" data-line="fill" id="saygo" ${n ? '' : 'hidden'}>Fill in ${n === 1 ? '1 field' : `${n} fields`}</button>`; };
+const go1 = () => { const n = said.trim() ? fields(readLine(said, form.kind)) : 0; return `<button type="button" data-told="fill" id="saygo" ${n ? '' : 'hidden'}>Fill in ${n === 1 ? '1 field' : `${n} fields`}</button>`; };
 // A copy of the line lies under the one you write in. It gives the line its height and carries the marks.
 function inked(text) {
   if (!text) return esc(example()).replace(/^/, '<i>').concat('</i>');
-  let out = '', i = 0; const now = new Set(); readLine(text, form.kind).marks.forEach((m) => { if (m.a < i) return; now.add(m.k); out += `${esc(text.slice(i, m.a))}<mark data-k="${m.k}" class="${had.has(m.k) ? '' : 'new'}">${esc(text.slice(m.a, m.b))}</mark>`; i = m.b; }); had = now;
+  let out = '', i = 0; const now = new Set(); readLine(text, form.kind).marks.forEach((m) => { if (m.a < i) return; now.add(m.k); out += `${esc(text.slice(i, m.a))}<mark data-part="${m.k}" class="${had.has(m.k) ? '' : 'new'}">${esc(text.slice(m.a, m.b))}</mark>`; i = m.b; }); had = now;
   return `${out}${esc(text.slice(i))}\u200b`;
 }
 function sayInput(t) { said = form.line = t.value.replace(/\n/g, ' '); if (said !== t.value) { t.value = said; return sayFill(); } told = ''; $('sayink').innerHTML = inked(said); $('sayit').placeholder = example(); const t2 = tip(); if (shown1 !== t2) $('saytip').innerHTML = t2; shown1 = t2; $('saygo').outerHTML = go1(); keepDraft(); }
@@ -140,20 +140,20 @@ let which = null; // the procedures to choose from, when the words fit more than
 function takeProc(p) { const c = p.c; if (form.proc !== p.name) form.approach = ''; Object.assign(form, c ? { proc: c.proc, group: c.group, list: c.list, size: c.size, setting: form.setting || c.setting } : procAt(p.at, p.name)); }
 function leftToFill(f = form) {
   const gaps = Object.keys(problems(f)), name = (k) => names[k] || nameOf(k).toLowerCase();
-  return `${f.line ? 'The rest found no place. ' : ''}${gaps.length ? `Still to fill in: ${gaps.slice(0, 4).map((k) => `<button type="button" data-line="to" data-k="${k}">${esc(name(k))}</button>`).join(', ')}${gaps.length > 4 ? ` and ${gaps.length - 4} more` : ''}.` : planned(f) ? 'That is enough to lay it out.' : 'Every field is filled in. Read it through, then save.'}`;
+  return `${f.line ? 'The rest found no place. ' : ''}${gaps.length ? `Still to fill in: ${gaps.slice(0, 4).map((k) => `<button type="button" data-told="to" data-part="${k}">${esc(name(k))}</button>`).join(', ')}${gaps.length > 4 ? ` and ${gaps.length - 4} more` : ''}.` : planned(f) ? 'That is enough to lay it out.' : 'Every field is filled in. Read it through, then save.'}`;
 }
 // The words leave the line and go to their fields.
 function sayFill() {
   const text = said.trim() ? said : $('sayit')?.value || '', r = readLine(text, form.kind), s = r.set, on = (k) => k in s && (k === 'dx' || asks(k));
   if (!fields(r)) { told = text.trim() ? 'None of this was understood. Start with the operation, then a comma.' : ''; $('saytip').innerHTML = tip(); return $('sayit')?.focus(); }
-  const spots = [...document.querySelectorAll('#sayink mark')].map((m) => { const b = m.getClientRects()[0]; return b && { k: m.dataset.k, text: m.textContent, x: b.left, y: b.top, w: b.width, h: b.height }; }).filter(Boolean), look = $('sayink') && getComputedStyle($('sayink'));
+  const spots = [...document.querySelectorAll('#sayink mark')].map((m) => { const b = m.getClientRects()[0]; return b && { k: m.dataset.part, text: m.textContent, x: b.left, y: b.top, w: b.width, h: b.height }; }).filter(Boolean), look = $('sayink') && getComputedStyle($('sayink'));
   if (s.kind) form.kind = s.kind;
   if (s.proc) takeProc(s.proc);
   ['dx', 'ind', 'age', 'sex', 'urgency', 'size', 'role', 'setting', 'sup'].forEach((k) => { if (on(k)) form[k] = s[k]; });
   if (s.date) Object.assign(form, { date: s.date, dateSet: true });
   said = form.line = r.rest.join(', '); had = new Set();
   which = r.which && !form.proc ? r.which : null; const order = fieldOrder(form, problems(form)), gaps = Object.keys(problems(form));
-  told = r.priv ? 'The number was left out, because it could be a hospital number.' : which ? `<span class="ways3">Which ${esc(r.word.toLowerCase())}? ${which.map((p, i) => `<button type="button" data-line="which" data-i="${i}">${esc(p.name)}</button>`).join('')}<button type="button" data-line="other" data-w="${esc(r.word)}">Another one</button></span>` : leftToFill();
+  told = r.priv ? 'The number was left out, because it could be a hospital number.' : which ? `<span class="ways3">Which ${esc(r.word.toLowerCase())}? ${which.map((p, i) => `<button type="button" data-told="which" data-nth="${i}">${esc(p.name)}</button>`).join('')}<button type="button" data-told="other" data-typed="${esc(r.word)}">Another one</button></span>` : leftToFill();
   keepDraft(); $('sayit')?.blur(); const y = scrollY; show(false); scrollTo(0, y);
   carryWords(spots, look, order);
   if (wide() && hovers.matches) { const k = gaps[0]; setTimeout(() => (k ? fieldBox(k) : $('saveit'))?.focus({ preventScroll: true }), 30); }
@@ -179,10 +179,10 @@ function carryWords(spots, look, order) {
     if (seen) el.animate([{ opacity: 0 }, { opacity: 0, offset: .92 }, { opacity: 1 }], { duration: late + LONG + 80 });
   });
 }
-document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-line]'); if (!b) return; const d = b.dataset;
-  if (d.line === 'fill') sayFill(); else if (d.line === 'to') jumpTo(d.k);
-  else if (d.line === 'which') { takeProc(which[d.i]); which = null; told = leftToFill(); keepDraft(); const y = scrollY; show(false); scrollTo(0, y); }
-  else { told = ''; if (wide()) { const t = $('proc'); t.value = d.w; t.focus(); t.dispatchEvent(new Event('input', { bubbles: true })); } else { openPicker(); const t = $('psearch'); t.value = d.w; drawPicker(); } } });
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-told]'); if (!b) return; const d = b.dataset;
+  if (d.told === 'fill') sayFill(); else if (d.told === 'to') jumpTo(d.part);
+  else if (d.told === 'which') { takeProc(which[d.nth]); which = null; told = leftToFill(); keepDraft(); const y = scrollY; show(false); scrollTo(0, y); }
+  else { told = ''; if (wide()) { const t = $('proc'); t.value = d.typed; t.focus(); t.dispatchEvent(new Event('input', { bubbles: true })); } else { openPicker(); const t = $('psearch'); t.value = d.typed; drawPicker(); } } });
 document.addEventListener('keydown', (e) => { if (e.target.id !== 'sayit') return; if (e.key === 'Enter' && !e.isComposing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (said.trim()) sayFill(); } }, true);
 return { readLine, sayRow, sayInput, sayFill, sayLeft, sayTell, carryWords };
 })();
